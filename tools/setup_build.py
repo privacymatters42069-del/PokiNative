@@ -247,6 +247,13 @@ STEP_INPUTS = {
     'icon': ['tools/game_icon.py'],
     'lift': ['recomp/**/*.py', 'tools/lift.py'],
     'build': ['runtime/**/*', 'tools/build_game.py', 'tools/romfs_index.py'],
+    # Only what decides the seed, the translations and the prepared list: a rebuild of karpur.exe for any other
+    # runtime change alone must not redo the census, the translations and the driver warm (issue #137: hours on
+    # every update). The game files are covered by the fingerprint reset in main(); vk_pipeline.c by its library
+    # state, vk_caps.c by the host answers mixed into the translator identity (gfx_shader.c) and the shipped
+    # totk_xlate.id by every translator change (tools/build_xlate.py identity()).
+    'shaders': ['runtime/gfx_shader.c', 'runtime/gfx.h', 'runtime/shader_census.c', 'runtime/vk_caps.c',
+                'runtime/vk_pipeline.c', 'build/xlate/totk_xlate.id'],
 }
 STEP_OUTPUTS = {
     'extract': ['game/extracted/update/exefs/main', 'game/report/m1-report.txt'],
@@ -260,12 +267,15 @@ STEP_OUTPUTS = {
     'shaders': ['build/game/shader-prepared.bin'],
 }
 DEPENDENTS = {
-    'extract': ['romfs', 'dlc', 'fps', 'lift', 'build', 'selftest'],
-    'romfs': ['build', 'selftest'],
+    'extract': ['romfs', 'dlc', 'fps', 'lift', 'build', 'selftest', 'shaders'],
+    'romfs': ['build', 'selftest', 'shaders'],
     'fps': ['lift', 'build', 'selftest'],
     'icon': ['build', 'selftest'],
     'lift': ['build', 'selftest'],
-    'build': ['selftest', 'shaders'],
+    'build': ['selftest'],
+    # Not 'shaders' for build: a rebuild alone does not change the seed, the translations or the prepared list (issue #137);
+    # the shaders step reruns on its own inputs above, on a fresh game (the fingerprint reset) and when extract or
+    # romfs produced new game data. Missed preparation only costs first-draw compiles, never correctness.
 }
 INFO = ROOT / 'build' / 'setup_info.json'
 GAMES = {'01008F6008C5E000': 'violet', '0100A3D008C5C000': 'scarlet'}
@@ -324,8 +334,14 @@ def plan(state, fonts=True):
         current = inputs_hash(step)
         if step not in done or not outputs_present(step) or hashes.get(step, current) != current:
             work.add(step)
-    for step in list(work):
-        work.update(DEPENDENTS.get(step, []))
+    expanded = True
+    while expanded:   # every step that uses a planned step's result, transitively (romfs -> build -> selftest)
+        expanded = False
+        for step in list(work):
+            new = [s for s in DEPENDENTS.get(step, []) if s not in work]
+            if new:
+                work.update(new)
+                expanded = True
     if 'build' in work and not (ROOT / 'generated' / 'layout.json').is_file():
         work.update(['lift', 'fps'])   # build_game.py compiles from generated/: an older install's cleanup removed it
     if 'selftest' not in done:
