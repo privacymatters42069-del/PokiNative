@@ -24,6 +24,16 @@ Everything derived from the mod (the copied plugin, the capture, the patch set) 
 python tools/mod_plugin.py "path/to/Some_Mod" --name somemod
 ```
 
+On Linux, run it from the install folder with the install's Python and start `build/game/karpur`:
+
+```
+toolchain/python/bin/python3 tools/mod_plugin.py "path/to/Some_Mod" --name somemod
+```
+
+It builds with the toolchain `tools/setup_build.py` used for the install (the AppImage's portable Zig toolchain, else
+the system compiler), so it needs the toolchain the launcher's "Clean setup files" removes; run a repair first if that
+was done.
+
 Then start the game with `--mod somemod` (or `TOTK_MOD_PACK=somemod`). The plugin loads only with its mod pack;
 without `--mod` the game runs unchanged. The mod's `romfs/` folder, if it has one, becomes the pack's RomFS overlay
 (`tools/mod_overlay.py`). `--step setup|lift|capture|hooks|relift` runs one step; `--force` captures again.

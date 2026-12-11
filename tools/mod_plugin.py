@@ -19,10 +19,11 @@ The capture is cached: hooks.txt records the SHA-256 of the plugin and of main i
 relift steps are skipped when both are unchanged (--force runs them anyway). Everything derived from the plugin
 stays under build/ and generated/.
 
-The game is run with `karpur.exe --mod <name>`. When build/game/karpur.exe is running (locked), the build links
-build/game/karpur-new.exe instead and the capture runs that.
+The game is run with `karpur.exe --mod <name>` (`karpur` on Linux). When build/game/karpur.exe is running (locked), the
+build links build/game/karpur-new.exe instead and the capture runs that.
 """
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -35,7 +36,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'recomp'))
+sys.path.append(str(ROOT / 'tools'))   # setup_build, build_game: PYTHONSAFEPATH leaves this folder off sys.path
 import plugins  # noqa: E402
+import setup_build  # noqa: E402
+from build_game import EXE, WIN  # noqa: E402
 
 EXEFS = ROOT / 'game' / 'extracted' / 'update' / 'exefs'
 GAME = ROOT / 'build' / 'game'
@@ -102,6 +106,10 @@ def locked(exe):
             return False
     except PermissionError:
         return True
+    except OSError as e:   # Linux: a running executable cannot be opened for writing
+        if e.errno == errno.ETXTBSY:
+            return True
+        raise
 
 
 def run(cmd, **kw):
@@ -114,8 +122,19 @@ def run(cmd, **kw):
 
 def toolchain_env():
     """KARPUR_UCRT for tools/build_game.py: the toolchain the existing build.ninja compiles with (another path would
-    change every compile command and rebuild every object), else the repository's toolchain/msys2/ucrt64."""
+    change every compile command and rebuild every object), else the repository's toolchain/msys2/ucrt64. On Linux
+    the environment tools/setup_build.py builds with: the portable Zig toolchain when the install has one, else the
+    system compiler with toolchain/linux."""
     env = dict(os.environ)
+    if not WIN:
+        env.pop('KARPUR_UCRT', None)
+        if setup_build.ZIG.is_file():
+            env.pop('KARPUR_LINUX_PREFIX', None)
+            env['KARPUR_PORTABLE_ZIG'] = '1'
+            env['ZIG_GLOBAL_CACHE_DIR'] = str(ROOT / 'build' / 'zig-cache')
+        else:
+            env['KARPUR_LINUX_PREFIX'] = str(setup_build.LINUX_PREFIX)
+        return env
     if env.get('KARPUR_UCRT'):
         return env
     ucrt = ROOT / 'toolchain' / 'msys2' / 'ucrt64'
@@ -126,6 +145,14 @@ def toolchain_env():
             ucrt = Path(m.group(1))
     env['KARPUR_UCRT'] = str(ucrt)
     return env
+
+
+def toolchain_args():
+    """tools/build_game.py's toolchain arguments as tools/setup_build.py passes them (none on Windows)."""
+    if WIN or not setup_build.ZIG.is_file():
+        return []
+    return ['--toolchain', setup_build.PORTABLE, '--ninja', setup_build.PORTABLE / 'bin' / 'ninja',
+            '--deps', setup_build.PORTABLE_DEPS]
 
 
 def below_normal():
@@ -158,26 +185,47 @@ def included_sources():
 
 def build():
     """Compiles what changed and links karpur.exe, or karpur-new.exe when karpur.exe is running. Returns the exe."""
-    exe = GAME / 'karpur.exe'
+    exe = GAME / EXE
+    new = GAME / EXE.replace('karpur', 'karpur-new')
     if not locked(exe):
-        run([sys.executable, ROOT / 'tools' / 'build_game.py', *included_sources()], env=toolchain_env(), **below_normal())
+        run([sys.executable, ROOT / 'tools' / 'build_game.py', *toolchain_args(), *included_sources()],
+            env=toolchain_env(), **below_normal())
         return exe
     # karpur.exe is in use: compile only, then the same link to karpur-new.exe (only the output and map names change)
-    run([sys.executable, ROOT / 'tools' / 'build_game.py', '--compile-only', *included_sources()], env=toolchain_env(), **below_normal())
+    run([sys.executable, ROOT / 'tools' / 'build_game.py', '--compile-only', *toolchain_args(), *included_sources()],
+        env=toolchain_env(), **below_normal())
     env = toolchain_env()
-    env['PATH'] = str(Path(env['KARPUR_UCRT']) / 'bin') + os.pathsep + env.get('PATH', '')
-    ninja = shutil.which('ninja', path=env['PATH']) or 'ninja'
-    cmds = subprocess.run([ninja, '-f', str(GAME / 'build.ninja'), '-t', 'commands', str(GAME / 'karpur.exe')],
-                          cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout.splitlines()
-    link = cmds[-1]
-    if '-o build/game/karpur.exe' not in link or 'karpur.map' not in link:
+    if WIN:
+        env['PATH'] = str(Path(env['KARPUR_UCRT']) / 'bin') + os.pathsep + env.get('PATH', '')
+        ninja = shutil.which('ninja', path=env['PATH']) or 'ninja'
+    else:
+        ninja = str(setup_build.PORTABLE / 'bin' / 'ninja') if setup_build.ZIG.is_file() else shutil.which('ninja') or 'ninja'
+    target = f'build/game/{EXE}'   # Ninja's name for it: relative to the repository (tools/build_game.py ninja_path)
+    ninja_tool = lambda *tool: subprocess.run([ninja, '-f', str(GAME / 'build.ninja'), '-t', *tool, target], cwd=ROOT,
+                                              env=env, capture_output=True, encoding='utf-8', check=True).stdout.splitlines()
+    link = ninja_tool('commands')[-1]
+    # the portable Zig link writes no map (tools/build_game.py)
+    if f'-o {target}' not in link or f'@{target}.rsp' not in link or 'Map=' in link and 'karpur.map' not in link:
         raise ModError('unexpected link command: ' + link[:200])
-    link = link.replace('-o build/game/karpur.exe', '-o build/game/karpur-new.exe').replace('karpur.map', 'karpur-new.map')
-    print('> link build/game/karpur-new.exe (build/game/karpur.exe is running)', flush=True)
-    r = subprocess.run(link, cwd=ROOT, env=env, shell=True, **below_normal())
+    # Ninja deletes the link's response file (its object list) after the link: write the list again for karpur-new
+    inputs, section = [], None
+    for line in ninja_tool('query'):
+        if line.startswith('  ') and not line.startswith('    '):
+            section = line.split(':')[0].strip()
+        elif section == 'input' and not line.strip().startswith('|'):
+            inputs.append(line.strip())
+    rsp = GAME / f'{new.name}.rsp'
+    rsp.write_text('\n'.join(inputs) + '\n', encoding='utf-8', newline='\n')   # as Ninja writes it
+    link = (link.replace(f'@{target}.rsp', f'@build/game/{rsp.name}')
+            .replace(f'-o {target}', f'-o build/game/{new.name}').replace('karpur.map', 'karpur-new.map'))
+    print(f'> link build/game/{new.name} (build/game/{EXE} is running)', flush=True)
+    try:
+        r = subprocess.run(link, cwd=ROOT, env=env, shell=True, **below_normal())
+    finally:
+        rsp.unlink(missing_ok=True)
     if r.returncode:
         raise ModError(f'link failed with exit code {r.returncode}')
-    return GAME / 'karpur-new.exe'
+    return new
 
 
 def entry_of(name):
@@ -276,7 +324,7 @@ def main():
             lift([entry['module']])
             exe = build()
         if 'capture' in steps:
-            exe = exe or (GAME / 'karpur-new.exe' if locked(GAME / 'karpur.exe') else GAME / 'karpur.exe')
+            exe = exe or (GAME / EXE.replace('karpur', 'karpur-new') if locked(GAME / EXE) else GAME / EXE)
             capture(exe, entry, cap)
         if 'hooks' in steps:
             run([sys.executable, ROOT / 'tools' / 'plugin_hooks.py', cap, '--set', entry['set'],
