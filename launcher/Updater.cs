@@ -31,12 +31,35 @@ static class Updater
         r.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync(cancel));
         string tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
-        if (!Version.TryParse(tag.TrimStart('v', 'V'), out var v)) return null;
+        if (!TryParseTag(tag, out var v)) return null;
         string? url = null;
         foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
             if (a.GetProperty("name").GetString() == Asset) url = a.GetProperty("browser_download_url").GetString();
         string notes = doc.RootElement.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
         return url == null ? null : new Release(v, tag, url, notes);
+    }
+
+    static bool TryParseTag(string tag, out Version version)
+    {
+        version = new Version();
+        string[] fields = tag.Trim().TrimStart('v', 'V').Split('.');
+        if (fields.Length is < 2 or > 4) return false;
+
+        int[] numbers = new int[4];
+        for (int i = 0; i < fields.Length; i++)
+            if (!int.TryParse(fields[i], out numbers[i]) || numbers[i] < 0) return false;
+
+        for (int i = fields.Length; i < numbers.Length; i++)
+            numbers[i] = 0;
+        version = fields.Length switch
+        {
+            2 => new Version(numbers[0], numbers[1]),
+            3 => new Version(numbers[0], numbers[1], numbers[2]),
+            _ => new Version(numbers[0], numbers[1], numbers[2], numbers[3]),
+        };
+        version = new Version(version.Major, version.Minor, Math.Max(0, version.Build),
+            Math.Max(0, version.Revision));
+        return true;
     }
 
     public static bool Newer(Release r) =>

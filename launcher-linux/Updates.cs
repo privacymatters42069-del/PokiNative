@@ -32,7 +32,7 @@ static class Updates
         using var json = JsonDocument.Parse(await reply.Content.ReadAsStringAsync(token));
         JsonElement release = json.RootElement;
         string tag = release.GetProperty("tag_name").GetString() ?? "";
-        if (!Version.TryParse(tag.TrimStart('v', 'V'), out var version)) return null;
+        if (!TryParseTag(tag, out var version)) return null;
         var assets = release.GetProperty("assets").EnumerateArray().ToArray();
         var appImage = assets.FirstOrDefault(a => IsSupportedAppImageAsset(a.GetProperty("name").GetString() ?? ""));
         if (appImage.ValueKind == JsonValueKind.Undefined) return null;
@@ -41,6 +41,27 @@ static class Updates
             .Select(a => a.GetProperty("browser_download_url").GetString()).FirstOrDefault();
         return new(version, imageName, appImage.GetProperty("browser_download_url").GetString()!, checksum,
             release.GetProperty("html_url").GetString()!);
+    }
+
+    static bool TryParseTag(string tag, out Version version)
+    {
+        version = new Version();
+        string[] fields = tag.Trim().TrimStart('v', 'V').Split('.');
+        if (fields.Length is < 2 or > 4) return false;
+
+        int[] numbers = new int[4];
+        for (int i = 0; i < fields.Length; i++)
+            if (!int.TryParse(fields[i], out numbers[i]) || numbers[i] < 0) return false;
+
+        for (int i = fields.Length; i < numbers.Length; i++)
+            numbers[i] = 0;
+        version = fields.Length switch
+        {
+            2 => new Version(numbers[0], numbers[1], 0, 0),
+            3 => new Version(numbers[0], numbers[1], numbers[2], 0),
+            _ => new Version(numbers[0], numbers[1], numbers[2], numbers[3]),
+        };
+        return true;
     }
 
     public static async Task<string> Download(LinuxRelease release, string root, byte[] icon,

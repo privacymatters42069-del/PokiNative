@@ -1,5 +1,13 @@
 # Progress
 
+## Normalize short launcher release tags (2026-12-11)
+
+- Fixed the Windows and Linux launcher update parsers for release tags with only major/minor components, such as `0.6`. They now normalize to a four-component `0.6.0.0` version so comparisons and Windows' three-component display are safe; invalid, empty, negative, and overly long tags remain ignored.
+- Changed: `launcher/Updater.cs`, `launcher-linux/Updates.cs`, and this entry. No build workflows or game runtime code changed.
+- Verification: targeted source review and pending Windows/Linux launcher builds. The screenshot's `Argument must be between 0 and 2 (fieldCount)` error occurs because `0.6` has two fields but the Windows UI requests a three-component string.
+- Limitation: the live update check still needs to be run after rebuilding/replacing the launcher.
+- Next: rebuild both launchers, publish or test a short-tag release, and confirm the update is offered and installs correctly.
+
 Older entries are preserved in [progress-archive.md](./progress-archive.md). Search that archive for a specific historical topic; do not read it in full.
 
 ## Keep the 60 FPS patch active with FSR 3 frame generation (2026-12-10)
