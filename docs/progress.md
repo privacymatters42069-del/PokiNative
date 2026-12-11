@@ -1,5 +1,13 @@
 # Progress
 
+## Keep the Windows elapsed timer visible (2026-12-11)
+
+- The Windows Setup timer label now disables automatic sizing so its fixed, right-anchored bounds are honored while its text changes. It displays the requested `Elapsed 00:00:00` format without a colon after “Elapsed”; Linux uses the same wording.
+- Changed: `launcher/MainForm.cs`, `launcher-linux/MainWindow.cs`, `tools/check_launcher.py`, `tests/test_check_launcher_elapsed.py`, and this entry.
+- Verification: `python tests\test_check_launcher_elapsed.py` passed; `.venv\Scripts\python.exe tools\check_launcher.py` passed; the Windows and Linux launcher projects built with 0 warnings and 0 errors; the Linux launcher self-check passed all 55 checks; `git diff --check` passed.
+- Limitation: the Windows timer still needs visual confirmation during a live Build or Repair on the maintainer's PC.
+- Next: rebuild the Windows launcher and confirm the full `Elapsed 00:00:00` label remains visible and increments beside the Setup status.
+
 ## Stop redoing all shader preparation after unrelated rebuilds (2026-12-11, issue #137)
 
 - Issue #137 (0.6.0, GTX 1650 Super, i3-9100F): recompiling the shaders after every update takes hours. Cause found in the build planning, not in the shader caches: `tools/setup_build.py` planned the `shaders` step after every `build` step (`DEPENDENTS['build']` held `shaders`, and the step had no inputs of its own), so any launcher update that changed a file under `runtime/` re-ran the whole preparation - the census (a full single-threaded Oodle decode of `data.trpfs`), every translation lookup for the ~36,000 prepared variants and the driver warm of all of them - although the game data, the translator and the shader code were unchanged and both caches (the on-disk SPIR-V cache keyed by translator identity in `runtime/gfx_shader.c`, and the driver's own library cache) would have hit. The maintainer's warm-cache run of the step took 72 s on a many-core PC; on a 4-core PC the same forced rerun is the reported hours.

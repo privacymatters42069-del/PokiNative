@@ -23,6 +23,12 @@ class ElapsedCheckTests(unittest.TestCase):
                         variant = source.replace('internal static string FormatElapsed', f'{modifier} string FormatElapsed')
                         path.write_text(variant, encoding='utf-8')
                         self.assertEqual(check_launcher.build_elapsed_problems(), [])
+                        path.write_text(variant.replace('elapsedStatus.AutoSize = false;', ''), encoding='utf-8')
+                        self.assertTrue(any('elapsedStatus.AutoSize = false;' in error
+                                            for error in check_launcher.build_elapsed_problems()))
+                        path.write_text(variant.replace('Elapsed {FormatElapsed', 'Elapsed: {FormatElapsed'), encoding='utf-8')
+                        self.assertTrue(any('Elapsed {FormatElapsed' in error
+                                            for error in check_launcher.build_elapsed_problems()))
                         path.write_text(variant.replace('elapsedTimer.Stop();', ''), encoding='utf-8')
                         self.assertTrue(any('elapsedTimer.Stop();' in error
                                             for error in check_launcher.build_elapsed_problems()))

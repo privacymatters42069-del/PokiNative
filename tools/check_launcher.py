@@ -242,6 +242,8 @@ def build_elapsed_problems():
             problems.append(f'Build elapsed timer is missing: {expected}')
     for expected in (
         'readonly Label elapsedStatus = Theme.Label("", 9.5f, muted: true);',
+        'elapsedStatus.AutoSize = false;',
+        'elapsedStatus.Text = $"Elapsed {FormatElapsed(elapsedWatch.Elapsed)}";',
         'elapsedStatus.Anchor = AnchorStyles.Top | AnchorStyles.Right;',
         'status.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;',
     ):

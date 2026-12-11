@@ -494,6 +494,7 @@ partial class MainForm : Form
         status.Location = new Point(0, 8);
         status.Size = new Size(Math.Max(0, statusPanel.ClientSize.Width - 168), 18);
         status.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        elapsedStatus.AutoSize = false;
         elapsedStatus.Size = new Size(158, 18);
         elapsedStatus.Location = new Point(statusPanel.ClientSize.Width - elapsedStatus.Width, 8);
         elapsedStatus.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -1332,7 +1333,7 @@ partial class MainForm : Form
         var inputs = new Inputs(baseBox.Text, updateBox.Text, dlcBox.Text, keysBox.Text, targetBox.Text, firmwareBox.Text);
         var elapsedWatch = Stopwatch.StartNew();
         using var elapsedTimer = new System.Windows.Forms.Timer { Interval = 1000 };
-        void UpdateElapsed() => elapsedStatus.Text = $"Elapsed: {FormatElapsed(elapsedWatch.Elapsed)}";
+        void UpdateElapsed() => elapsedStatus.Text = $"Elapsed {FormatElapsed(elapsedWatch.Elapsed)}";
         elapsedTimer.Tick += (_, _) => UpdateElapsed();
         UpdateElapsed();
         elapsedTimer.Start();

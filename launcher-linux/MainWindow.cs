@@ -1029,7 +1029,7 @@ sealed class MainWindow : Window
         var args = NupPacking.Arguments(output, basePath, update, dlc, keys, compress);
         var elapsedWatch = Stopwatch.StartNew();
         var elapsedTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        void UpdateElapsed() => elapsedStatus.Text = $"Elapsed: {FormatElapsed(elapsedWatch.Elapsed)}";
+        void UpdateElapsed() => elapsedStatus.Text = $"Elapsed {FormatElapsed(elapsedWatch.Elapsed)}";
         elapsedTimer.Tick += (_, _) => UpdateElapsed();
         UpdateElapsed();
         elapsedTimer.Start();
@@ -1149,7 +1149,7 @@ sealed class MainWindow : Window
         state.Save();
         var elapsedWatch = Stopwatch.StartNew();
         var elapsedTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        void UpdateElapsed() => elapsedStatus.Text = $"Elapsed: {FormatElapsed(elapsedWatch.Elapsed)}";
+        void UpdateElapsed() => elapsedStatus.Text = $"Elapsed {FormatElapsed(elapsedWatch.Elapsed)}";
         elapsedTimer.Tick += (_, _) => UpdateElapsed();
         UpdateElapsed();
         elapsedTimer.Start();
