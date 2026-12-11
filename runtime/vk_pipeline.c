@@ -3212,8 +3212,10 @@ int vk_pipeline_prepare_shaders(void) {
     if (!cut) return 1;
     *cut = 0;
     int cpus = (int)plat_cpu_usable();
-    const char *pe = cfg_get("TOTK_PREWARM_XLATE");   // no fixed default: half the CPUs, at most 16, when unset
-    int procs = pe && *pe ? atoi(pe) : cpus / 2 > 16 ? 16 : cpus / 2;
+    const char *pe = cfg_get("TOTK_PREWARM_XLATE");   // no fixed default: every CPU, at most 16, when unset (the
+    // boot prewarm above keeps half: a game is starting there; the preparation runs no game, and on a 4-core PC
+    // half left two translator children where four fit, doubling the translation phase of every preparation)
+    int procs = pe && *pe ? atoi(pe) : cpus > 16 ? 16 : cpus;
     int rc = gfx_shader_prepare_seed(dir, cpus, procs < 1 ? 1 : procs);
     if (!rc) lb_warm_prepared(dir);
     return rc;
