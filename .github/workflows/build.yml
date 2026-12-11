@@ -139,9 +139,12 @@ jobs:
 
           version = os.environ["VERSION"]
           previous_tag = os.environ["PREVIOUS_TAG"]
+          previous_version = (
+              f"{previous_tag}.0" if len(previous_tag.split(".")) == 2 else previous_tag
+          )
           readme = Path("README.md")
           text = readme.read_text(encoding="utf-8")
-          old_notes = f"[{previous_tag} release notes](docs/releases/{previous_tag}.md)"
+          old_notes = f"[{previous_version} release notes](docs/releases/{previous_version}.md)"
           new_notes = f"[{version} release notes](docs/releases/{version}.md)"
           notes_count = text.count(old_notes)
           if notes_count > 1:
@@ -161,7 +164,7 @@ jobs:
 
           replacements = (
               (
-                  f"PokiNative-{previous_tag}-linux-x86_64.AppImage",
+                  f"PokiNative-{previous_version}-linux-x86_64.AppImage",
                   f"PokiNative-{version}-linux-x86_64.AppImage",
               ),
           )
@@ -173,7 +176,7 @@ jobs:
               text = text.replace(old, new, 1)
 
           readme.write_text(text, encoding="utf-8", newline="")
-          print(f"Updated README.md release references from {previous_tag} to {version}")
+          print(f"Updated README.md release references from {previous_version} to {version}")
           PY
 
       - name: Commit and push the release preparation

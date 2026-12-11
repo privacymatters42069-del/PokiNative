@@ -1,5 +1,13 @@
 # Progress
 
+## Normalize short tags in release preparation (2026-12-11)
+
+- The release workflow now maps a two-part previous tag such as `0.6` to the corresponding three-part release version `0.6.0` when finding the README release-notes and Linux AppImage references. This lets a `0.6.5` preparation update the current README references instead of failing because it searched for a nonexistent `0.6` AppImage.
+- Changed: `.github/workflows/build.yml` and this entry. No release workflow trigger or artifact naming changed.
+- Verification: the embedded README-update step passed isolated checks for previous tags `0.6`, `0.5.0`, and `0.4.6.10`; each updated to `0.6.5`. `git diff --check` passed.
+- Limitation: GitHub Actions has not been run from this workspace; the release workflow still needs a `0.6.5` run on the intended branch.
+- Next: rerun Prepare release with version `0.6.5` and confirm it updates README references and completes the preparation commit.
+
 ## Normalize short launcher release tags (2026-12-11)
 
 - Fixed the Windows and Linux launcher update parsers for release tags with only major/minor components, such as `0.6`. They now normalize to a four-component `0.6.0.0` version so comparisons and Windows' three-component display are safe; invalid, empty, negative, and overly long tags remain ignored.
