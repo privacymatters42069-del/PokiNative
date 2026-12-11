@@ -177,7 +177,7 @@ Its texts are in English, German and Russian.
 
 ## Getting started
 
-1. **Download** `KarPur-Launcher-Windows-x86_x64.exe` for Windows or `PokiNative-0.6.0-linux-x86_64.AppImage` for Linux from the [0.6.0 release notes](docs/releases/0.6.0.md) · [releases page](https://github.com/privacymatters42069-del/PokiNative/releases). Windows may warn that the file is unknown, because it is not signed: choose *More info* → *Run anyway*. Linux instructions are in the [AppImage guide](docs/launcher-linux.md).
+1. **Download** `KarPur-Launcher-Windows-x86_x64.exe` for Windows or `PokiNative-0.6.5-linux-x86_64.AppImage` for Linux from the [0.6.5 release notes](docs/releases/0.6.5.md) · [releases page](https://github.com/privacymatters42069-del/PokiNative/releases). Windows may warn that the file is unknown, because it is not signed: choose *More info* → *Run anyway*. Linux instructions are in the [AppImage guide](docs/launcher-linux.md).
 2. **Choose your files** in the *Setup* tab:
    - the base game (`.xci`, an eShop `.nsp` or a `.nup`; for `.nsp` and `.nup` optionally your console's firmware as a folder or a `.zip`, for the console's own fonts with the button icons)
    - the update and DLC (`.nsp`)

@@ -8,7 +8,7 @@
     <AssemblyTitle>PokiNative Launcher</AssemblyTitle>
     <Product>PokiNative Launcher</Product>
     <RootNamespace>KarPurLinux</RootNamespace>
-    <Version>0.6.0</Version>
+    <Version>0.6.5</Version>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
     <InvariantGlobalization>false</InvariantGlobalization>
