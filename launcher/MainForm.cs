@@ -99,9 +99,11 @@ partial class MainForm : Form
     Updater.Release? release;
 
     readonly LogoMark sidebarLogo = new();
-    readonly Surface content = new() { Dock = DockStyle.Fill, BackColor = Theme.Back };
-    readonly Surface pageHost = new() { Dock = DockStyle.Fill, BackColor = Theme.Back };
-    readonly Surface pageHeader = new() { Dock = DockStyle.Top, Height = 58, BackColor = Theme.Back };
+    readonly Label sidebarEdition = Theme.Label("", 8.5f, muted: true);
+    readonly Surface content = new() { Dock = DockStyle.Fill, BackColor = Theme.Back, Glow = true };
+    readonly Surface pageHost = new() { Dock = DockStyle.Fill, BackColor = Theme.Back, Glow = true };
+    readonly Surface pageHeader = new() { Dock = DockStyle.Top, Height = 82, BackColor = Theme.Back, Glow = true };
+    readonly Label pageCrumb = Theme.Label("", 9.5f, muted: true, style: FontStyle.Bold);
     readonly BadgeLabel pageEdition = new() { Font = new Font("Segoe UI Semibold", 8.5f), ForeColor = Theme.Muted };
     readonly Dictionary<string, (NavButton Nav, Control Page)> pages = new();
     string currentPage = "";
@@ -208,17 +210,28 @@ partial class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch { }
 
+        pageCrumb.AutoSize = false;
+        pageCrumb.Size = new Size(300, 22);
         pageEdition.AutoSize = false;
-        pageEdition.Size = new Size(142, 30);
+        pageEdition.Size = new Size(160, 34);
         pageEdition.TextAlign = ContentAlignment.MiddleCenter;
         pageEdition.BackColor = Color.Transparent;
+        pageHeader.Controls.Add(pageCrumb);
         pageHeader.Controls.Add(pageEdition);
+        pageHeader.Paint += (_, e) =>
+        {
+            using var pen = new Pen(Theme.Border);
+            e.Graphics.DrawLine(pen, 0, pageHeader.Height - 1, pageHeader.Width, pageHeader.Height - 1);
+        };
         pageHeader.Resize += (_, _) => LayoutPageHeader();
         content.Controls.Add(pageHost);
         content.Controls.Add(pageHeader);
         content.Resize += (_, _) => LayoutPageHeader();
         Controls.Add(content);
-        Controls.Add(Sidebar());
+        var sidebar = Sidebar();
+        sidebar.Width = ClientSize.Width < 1120 ? 204 : 232;
+        SizeChanged += (_, _) => sidebar.Width = ClientSize.Width < 1120 ? 204 : 232;
+        Controls.Add(sidebar);
         AddPage("Home", HomePage());
         AddPage("Setup", SetupPage());
         AddPage("Settings", SettingsPage());
@@ -319,54 +332,76 @@ partial class MainForm : Form
 
     Control Sidebar()
     {
-        var side = new Surface { Dock = DockStyle.Left, Width = 190, BackColor = Theme.Panel };
+        var side = new Surface { Dock = DockStyle.Left, Width = 232, BackColor = Theme.Panel };
         var logo = sidebarLogo;
         logo.Size = new Size(40, 40);
-        logo.Location = new Point(14, 18);
-        var title = Theme.Label("PokiNative", 17f, style: FontStyle.Bold);
-        title.Location = new Point(62, 16);
-        var version = Theme.Label($"Version {Program.DisplayVersion}", 11f, muted: true);
-        version.Location = new Point(63, 47);
-        version.AutoSize = false;
-        version.AutoEllipsis = true;
-        version.Size = new Size(side.Width - version.Left - 8, 18);
+        logo.Location = new Point(17, 26);
+        var title = Theme.Label("PokiNative", 15f, style: FontStyle.Bold);
+        title.Location = new Point(70, 27);
+        sidebarEdition.Location = new Point(71, 51);
+        sidebarEdition.AutoSize = false;
+        sidebarEdition.AutoEllipsis = true;
+        sidebarEdition.Size = new Size(side.Width - sidebarEdition.Left - 10, 17);
         side.Controls.Add(logo);
         side.Controls.Add(title);
-        side.Controls.Add(version);
-        var library = Theme.Label("LIBRARY", 8f, muted: true, style: FontStyle.Bold);
-        library.Location = new Point(20, 77);
+        side.Controls.Add(sidebarEdition);
+        var library = Theme.Label("LIBRARY", 8.5f, muted: true, style: FontStyle.Bold);
+        library.Location = new Point(18, 94);
         side.Controls.Add(library);
-        int y = 102;
+        int y = 119;
         foreach (var (name, glyph) in new[] { ("Home", Theme.GlyphHome), ("Setup", Theme.GlyphSetup), ("Settings", Theme.GlyphSettings),
                                                ("Controls", Theme.GlyphGame), ("Saves", Theme.GlyphSave),
                                                ("Mods", ""), ("Tools", Theme.GlyphSetup), ("Update", Theme.GlyphUpdate),
                                                ("Feedback", Theme.GlyphFeedback) })
         {
-            var b = new NavButton { Text = name, Glyph = glyph, Width = side.Width, Location = new Point(0, y) };
+            var b = new NavButton { Text = name, Glyph = glyph, Width = side.Width - 32, Location = new Point(16, y) };
             b.Click += (_, _) => Show(name);
             side.Controls.Add(b);
             pages[name] = (b, new Panel());
-            y += 50;
+            y += 44;
         }
-        playButton.Font = new Font("Segoe UI Semibold", 13f);
-        playButton.Size = new Size(158, 46);
-        ((RoundButton)playButton).Radius = 10;
-        playButton.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
-        side.Controls.Add(playButton);
+        playButton.Font = new Font("Segoe UI Semibold", 10f);
+        playButton.Text = "Play game";
+        playButton.Height = 36;
+        playButton.Margin = Padding.Empty;
+        ((RoundButton)playButton).Radius = 9;
+        var buildLabel = Theme.Label("GAME BUILD", 8.5f, muted: true, style: FontStyle.Bold);
+        buildLabel.Margin = new Padding(0, 0, 0, 4);
+        var launcherVersion = Theme.Label($"PokiNative · v{Program.DisplayVersion}", 8.5f, muted: true);
+        launcherVersion.Margin = new Padding(0, 0, 0, 10);
+        var manageInstallation = Theme.Button("Manage installation", glyph: Theme.GlyphSetup);
+        manageInstallation.Height = 32;
+        manageInstallation.Margin = Padding.Empty;
+        manageInstallation.Click += (_, _) => Show("Setup");
+        var buildContent = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+            BackColor = Theme.Card, Margin = Padding.Empty, Padding = Padding.Empty,
+        };
+        buildContent.Controls.AddRange(new Control[] { buildLabel, launcherVersion, playButton, manageInstallation });
+        var buildCard = new Card { Padding = new Padding(12), Margin = Padding.Empty };
+        buildCard.Controls.Add(buildContent);
+        side.Controls.Add(buildCard);
         side.Controls.Add(padBack);
         void PlaceSidebar()
         {
-            playButton.Location = new Point(16, side.Height - 70);
-            padBack.Location = new Point(18, side.Height - 114);
-            int step = Math.Clamp((side.Height - 102 - 140) / pages.Count, 37, 44), row = 0;
+            sidebarEdition.Width = side.Width - sidebarEdition.Left - 10;
+            buildCard.SetBounds(14, side.Height - 184, side.Width - 28, 140);
+            playButton.Width = manageInstallation.Width = buildCard.ClientSize.Width - buildCard.Padding.Horizontal;
+            padBack.Location = new Point(18, side.Height - 34);
+            int step = Math.Clamp((side.Height - 119 - 192) / pages.Count, 38, 44), row = 0;
             foreach (var (nav, _) in pages.Values)
             {
-                nav.Top = 102 + step * row++;
-                nav.Height = step - 2;
+                nav.SetBounds(16, 119 + step * row++, side.Width - 32, step - 4);
             }
         }
         side.Resize += (_, _) => PlaceSidebar();
         PlaceSidebar();
+        side.Paint += (_, e) =>
+        {
+            using var pen = new Pen(Theme.Border);
+            e.Graphics.DrawLine(pen, side.Width - 1, 0, side.Width - 1, side.Height);
+        };
         return side;
     }
 
@@ -381,7 +416,7 @@ partial class MainForm : Form
         pages[name] = (pages[name].Nav, page);
     }
 
-    static int PageInset(int width) => Math.Max(24, (width - 1220) / 2);
+    static int PageInset(int width) => width < 920 ? 24 : Math.Max(38, (width - 1560) / 2);
 
     static void FitPage(Control page, bool home)
     {
@@ -398,6 +433,7 @@ partial class MainForm : Form
     void LayoutPageHeader()
     {
         int inset = PageInset(pageHost.ClientSize.Width);
+        pageCrumb.Text = $"LAUNCHER  /  {(currentPage == "" ? "HOME" : currentPage).ToUpperInvariant()}";
         pageEdition.Text = Theme.Current.Name switch
         {
             "scarlet" => "Scarlet edition  ⌄",
@@ -405,7 +441,15 @@ partial class MainForm : Form
             _ => "Edition  ⌄",
         };
         pageEdition.ForeColor = Theme.Muted;
-        pageEdition.Location = new Point(Math.Max(inset, pageHost.ClientSize.Width - inset - pageEdition.Width), 14);
+        pageCrumb.Location = new Point(inset, (pageHeader.Height - pageCrumb.Height) / 2);
+        pageEdition.Location = new Point(Math.Max(inset, pageHost.ClientSize.Width - inset - pageEdition.Width),
+                                        (pageHeader.Height - pageEdition.Height) / 2);
+        sidebarEdition.Text = Theme.Current.Name switch
+        {
+            "scarlet" => "Scarlet · Windows",
+            "violet" => "Violet · Windows",
+            _ => "PokiNative · Windows",
+        };
     }
 
     void Show(string name)

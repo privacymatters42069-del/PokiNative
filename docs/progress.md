@@ -1,5 +1,13 @@
 # Progress
 
+## Match the Windows launcher shell to the Linux design (2026-12-11)
+
+- Updated the Windows sidebar and page top bar to follow the mockup and Linux launcher: responsive sidebar width, edition branding, selected-page breadcrumb, centered edition badge, and a compact installation/action card. Matched the Windows Home hero height and text scale to the mockup, refined navigation and primary-button styling, and fixed the larger hero title's line spacing after checking a local screenshot. Existing launcher actions and pages remain in place.
+- Changed: `launcher/MainForm.cs`, `launcher/Home.cs`, `launcher/Theme.cs`, and this entry. Reviewed the Linux launcher and mockup; no Linux code or mockup content changed.
+- Verification: Windows launcher build succeeded with 0 warnings and 0 errors; `tools/check_launcher.py` passed every check; a local Windows Home screenshot confirmed the layout and headline fit; `git diff --check` passed.
+- Limitation: Setup and minimum-window layouts still need visual confirmation.
+- Next: review the rebuilt Windows Setup page and all pages at the minimum window size.
+
 ## Put the Pack NUP action below its description (2026-12-11)
 
 - Reordered the Windows Tools card so the Pack NUP Archive button appears below its explanatory text. The Linux Tools page already places its Pack NUP action below the description and form, so it did not need a change.

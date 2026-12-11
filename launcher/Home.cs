@@ -112,10 +112,10 @@ class Hero : Panel
             float scale = Math.Min((float)box.Width / image.Width, (float)box.Height / image.Height);
             g.DrawImage(image, box.Left, box.Top, image.Width * scale, image.Height * scale);
         }
-        int copyWidth = Math.Min(430, Width / 2 - 30);
+        int copyWidth = Math.Min(510, Width / 2 - 30);
         int copyX = p.Name == "violet" ? Width - copyWidth - 28 : 28;
-        Logo(p.Name == "neutral" ? "scarlet" : p.Name, new Rectangle(copyX, 36, 200, 74));
-        if (p.Name == "neutral") Logo("violet", new Rectangle(copyX + 205, 36, 150, 74));
+        Logo(p.Name == "neutral" ? "scarlet" : p.Name, new Rectangle(copyX, 58, 220, 74));
+        if (p.Name == "neutral") Logo("violet", new Rectangle(copyX + 225, 58, 150, 74));
     }
 
     void PaintViolet(Graphics g, RectangleF r, Theme.Palette p)
@@ -276,7 +276,7 @@ class HomeFact : Control
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.ResizeRedraw, true);
-        Height = 66;
+        Height = 73;
         Dock = DockStyle.Fill;
         Margin = new Padding(0, 0, 14, 0);
     }
@@ -296,7 +296,7 @@ class HomeFact : Control
         using var captionFont = new Font("Segoe UI", 8f);
         using var valueFont = new Font("Segoe UI Semibold", 9.5f);
         using var subFont = new Font("Segoe UI", 7.5f);
-        var icon = new Rectangle(12, (Height - 32) / 2, 32, 32);
+        var icon = new Rectangle(15, (Height - 34) / 2, 34, 34);
         using (var iconPath = Theme.Rounded(icon, 9))
         {
             using var iconFill = new SolidBrush(Theme.Alpha(Theme.Accent, 24));
@@ -306,7 +306,7 @@ class HomeFact : Control
         }
         TextRenderer.DrawText(g, Glyph, iconFont, icon, Theme.Accent,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-        int textX = 54;
+        int textX = 58;
         TextRenderer.DrawText(g, Caption, captionFont, new Rectangle(textX, 7, Math.Max(0, Width - textX - 10), 16), Theme.Muted,
             TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         TextRenderer.DrawText(g, Value, valueFont, new Rectangle(textX, 24, Math.Max(0, Width - textX - 10), 19), Theme.Text,
@@ -389,9 +389,9 @@ class TeamCard : Control
 
 partial class MainForm
 {
-    readonly Hero hero = new() { Dock = DockStyle.Top, Height = 274 };
+    readonly Hero hero = new() { Dock = DockStyle.Top, Height = 330 };
     readonly Label heroText = Theme.Label("", 10.5f, muted: true);
-    readonly Label heroTitle = Theme.Label("", 17f, style: FontStyle.Bold);
+    readonly Label heroTitle = Theme.Label("", 20f, style: FontStyle.Bold);
     readonly Label heroStatus = Theme.Label("", 9f, style: FontStyle.Bold);
     readonly HomeFact versionFact = new() { Caption = "Game version", Glyph = Theme.GlyphCheck };
     readonly HomeFact dlcFact = new() { Caption = "Additional content", Glyph = Theme.GlyphGame };
@@ -460,13 +460,13 @@ partial class MainForm
     Control HomePage()
     {
         var page = new Surface { BackColor = Theme.Back, Glow = false };
-        hero.Height = 274;
+        hero.Height = 330;
         heroText.BackColor = heroTitle.BackColor = heroStatus.BackColor = Color.Transparent;
         heroText.AutoSize = heroTitle.AutoSize = heroStatus.AutoSize = false;
-        heroPlay.Font = new Font("Segoe UI Semibold", 13f);
-        heroPlay.Size = new Size(145, 44);
-        heroSetup.Size = new Size(160, 44);
-        heroFolder.Size = new Size(190, 44);
+        heroPlay.Font = new Font("Segoe UI Semibold", 10.5f);
+        heroPlay.Size = new Size(145, 42);
+        heroSetup.Size = new Size(160, 42);
+        heroFolder.Size = new Size(190, 42);
         foreach (var button in new[] { heroPlay, heroSetup, heroFolder })
         {
             button.BackColor = Color.Transparent;
@@ -477,7 +477,7 @@ partial class MainForm
         foreach (var button in new[] { heroPlay, heroSetup, heroFolder }) button.VisibleChanged += (_, _) => PlaceHeroControls();
         var body = new Surface { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 14, 0, 20),
             BackColor = Theme.Back, Glow = false };
-        var facts = new TableLayoutPanel { Dock = DockStyle.Top, Height = 66, ColumnCount = 3, BackColor = Theme.Back };
+        var facts = new TableLayoutPanel { Dock = DockStyle.Top, Height = 73, ColumnCount = 3, BackColor = Theme.Back };
         for (int i = 0; i < 3; i++) facts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
         playedFact.Margin = Padding.Empty;
         facts.Controls.Add(versionFact, 0, 0);
@@ -507,16 +507,16 @@ partial class MainForm
 
     void PlaceHeroControls()
     {
-        int copyWidth = Math.Max(1, Math.Min(430, hero.ClientSize.Width / 2 - 30));
+        int copyWidth = Math.Max(1, Math.Min(510, hero.ClientSize.Width / 2 - 30));
         int x = Theme.Current.Name == "violet" ? hero.ClientSize.Width - copyWidth - 28 : 28;
-        heroStatus.SetBounds(x, 12, copyWidth, 18);
-        heroTitle.SetBounds(x, 110, copyWidth, 60);
-        heroText.SetBounds(x, 174, copyWidth, 40);
+        heroStatus.SetBounds(x, 38, copyWidth, 18);
+        heroTitle.SetBounds(x, 141, copyWidth, 72);
+        heroText.SetBounds(x, 220, copyWidth, 42);
         heroPlay.Width = copyWidth < 350 ? 110 : 145;
         heroFolder.Width = copyWidth < 350 ? 160 : 190;
         foreach (var button in new[] { heroPlay, heroSetup, heroFolder }.Where(b => b.Visible))
         {
-            button.Location = new Point(x, 220);
+            button.Location = new Point(x, 271);
             x += button.Width + 10;
         }
     }

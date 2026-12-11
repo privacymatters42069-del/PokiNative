@@ -172,7 +172,7 @@ class RoundButton : Button
         if (BackColor.A == 255) g.Clear(Parent?.BackColor ?? Theme.Back);
         else if (FindHero() is Hero hero) hero.PaintBehind(g, this);   // on the hero: its scene behind the rounded corners
         Color fill = !Enabled ? Theme.Mix(Theme.Field, Theme.Back, 0.4f)
-            : Primary ? Theme.Mix(Theme.Accent, Color.White, hover ? 0.43f : 0.34f)
+            : Primary ? Theme.Mix(Theme.Accent, Color.White, hover ? 0.68f : 0.56f)
             : hover ? Theme.Mix(Theme.Field, Theme.Accent, 0.14f) : Theme.Mix(Theme.Panel, Theme.Accent, 0.08f);
         using (var path = Theme.Rounded(new RectangleF(0, 0, Width - 1, Height - 1), Radius))
         {
@@ -299,11 +299,17 @@ class NavButton : Control
         g.Clear(Theme.Panel);
         if (selected || hover)
         {
-            using var path = Theme.Rounded(new RectangleF(10, 3, Width - 21, Height - 7), 8);
+            var bounds = new RectangleF(10, 3, Width - 21, Height - 7);
+            using var path = Theme.Rounded(bounds, 8);
             using var b = new LinearGradientBrush(ClientRectangle,
-                selected ? Theme.Mix(Theme.Panel, Theme.Accent, 0.26f) : Theme.Field,
-                selected ? Theme.Mix(Theme.Panel, Theme.Accent, 0.09f) : Theme.Panel, 0f);
+                selected ? Theme.Mix(Theme.Panel, Theme.Accent, 0.18f) : Theme.Field,
+                selected ? Theme.Mix(Theme.Panel, Theme.Accent, 0.08f) : Theme.Panel, 0f);
             g.FillPath(b, path);
+            if (selected)
+            {
+                using var edge = new Pen(Theme.Alpha(Theme.Accent, 38));
+                g.DrawPath(edge, path);
+            }
         }
         if (padCursor)
         {
@@ -317,7 +323,7 @@ class NavButton : Control
             using var b = new SolidBrush(Theme.Accent);
             g.FillPath(b, pill);
         }
-        Color fore = selected ? Theme.Text : Theme.Muted;
+        Color fore = selected ? Theme.Mix(Theme.Accent, Color.White, 0.28f) : Theme.Muted;
         using var gf = new Font(Theme.IconFont, 12f);
         TextRenderer.DrawText(g, Glyph, gf, new Rectangle(26, 0, 28, Height), selected ? Theme.Accent : fore,
                               TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
