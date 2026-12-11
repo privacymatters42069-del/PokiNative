@@ -453,13 +453,13 @@ partial class MainForm : Form
 
     static Control Spacer(int h, Color? back = null) => new Panel { Dock = DockStyle.Top, Height = h, BackColor = back ?? Theme.Back };
 
-    static Control Header(string title, string subtitle)
+    static Control Header(string title, string subtitle, int height = 108, int subtitleY = 68)
     {
-        var p = new Surface { Dock = DockStyle.Top, Height = 108, BackColor = Theme.Back };
+        var p = new Surface { Dock = DockStyle.Top, Height = height, BackColor = Theme.Back };
         var t = Theme.Label(title, 27f, style: FontStyle.Bold);
         t.Location = new Point(0, 2);
         var s = Theme.Label(subtitle, 10f, muted: true);
-        s.Location = new Point(3, 68);
+        s.Location = new Point(3, subtitleY);
         p.Controls.Add(t);
         p.Controls.Add(s);
         return p;
@@ -486,7 +486,7 @@ partial class MainForm : Form
         FileRow(grid, "Target folder", targetBox, PickFolder);
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Theme.Card, Margin = new Padding(0) };
-        details.Margin = new Padding(6, 10, 0, 0);
+        details.Margin = new Padding(6, 0, 0, 0);
         buttons.Controls.AddRange(new Control[] { buildButton, repairButton, cancelButton, details });
         var statusPanel = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = Theme.Card };
         status.AutoSize = false;
@@ -522,13 +522,15 @@ partial class MainForm : Form
         cleanupCard.Visible = false;
 
         page.Controls.Add(logPanel);
-        page.Controls.Add(Spacer(10));
+        page.Controls.Add(Spacer(6));
         page.Controls.Add(CardOf(buttons, Spacer(16, Theme.Card), progress, statusPanel));
-        page.Controls.Add(Spacer(14));
+        page.Controls.Add(Spacer(8));
         page.Controls.Add(cleanupCard);
-        page.Controls.Add(Spacer(14));
-        page.Controls.Add(CardOf(grid));
-        page.Controls.Add(Header("Setup", "Choose your own dumps and keys and a folder for the game. Everything stays on your PC."));
+        page.Controls.Add(Spacer(8));
+        var filesCard = CardOf(grid);
+        filesCard.Padding = new Padding(18, 10, 18, 10);
+        page.Controls.Add(filesCard);
+        page.Controls.Add(Header("Setup", "Choose your own dumps and keys and a folder for the game. Everything stays on your PC.", 84, 54));
         foreach (Control c in new Control[] { buttons, statusPanel }) c.BackColor = Theme.Card;
         return page;
     }
@@ -539,7 +541,7 @@ partial class MainForm : Form
         var l = Theme.Label(label);
         l.Margin = new Padding(0, 13, 16, 0);
         grid.Controls.Add(l, 0, row);
-        grid.Controls.Add(new Field(box), 1, row);
+        grid.Controls.Add(new Field(box) { Height = 40, Margin = new Padding(0, 1, 10, 1) }, 1, row);
         if (browseZip == null)
         {
             var b = Theme.Button("Browse", glyph: Theme.GlyphFolder);
@@ -1021,7 +1023,7 @@ partial class MainForm : Form
         descRow.Controls.Add(toolsDesc);
         
         page.Controls.Add(Spacer(14));
-        page.Controls.Add(CardOf(toolsRow, descRow));
+        page.Controls.Add(CardOf(descRow, toolsRow));
         page.Controls.Add(Header("Tools", "Utilities for managing game files and formats."));
         
         return page;

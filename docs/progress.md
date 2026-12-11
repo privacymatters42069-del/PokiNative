@@ -1,5 +1,29 @@
 # Progress
 
+## Put the Pack NUP action below its description (2026-12-11)
+
+- Reordered the Windows Tools card so the Pack NUP Archive button appears below its explanatory text. The Linux Tools page already places its Pack NUP action below the description and form, so it did not need a change.
+- Changed: `launcher/MainForm.cs` and this entry.
+- Verification: `dotnet build launcher\KarPurLauncher.csproj --no-restore` succeeded with 0 warnings and 0 errors; `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `git diff --check` passed.
+- Limitation: the updated Windows Tools page still needs visual confirmation.
+- Next: open the rebuilt Windows launcher and confirm the description appears above the Pack NUP Archive button.
+
+## Give the Setup log more room (2026-12-11)
+
+- Compacted the Windows Setup header, file rows, card padding, and vertical gaps so the log panel gets more height while the file fields and actions remain visible.
+- Changed: `launcher/MainForm.cs` and this entry. Reviewed the Linux launcher; it shows logs on a separate page and has no corresponding inline Setup log to resize.
+- Verification: `dotnet build launcher\KarPurLauncher.csproj --no-restore` succeeded with 0 warnings and 0 errors; `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `git diff --check` passed.
+- Limitation: the compacted Setup page still needs visual confirmation with "Show details" selected.
+- Next: open the rebuilt Windows launcher, select "Show details", and confirm the log is easier to read without obscuring the Setup fields.
+
+## Align the Setup details checkbox (2026-12-11)
+
+- Removed the extra top margin from the Windows Setup page's "Show details" checkbox so it sits higher beside the Build, Repair, and Cancel buttons.
+- Changed: `launcher/MainForm.cs` and this entry. The Linux launcher uses a separate Logs page and has no equivalent checkbox.
+- Verification: `dotnet build launcher\KarPurLauncher.csproj --no-restore` succeeded with 0 warnings and 0 errors; `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `git diff --check` passed.
+- Limitation: the rebuilt Windows Setup page still needs visual confirmation.
+- Next: open the rebuilt Windows launcher and confirm "Show details" aligns with the action buttons.
+
 ## Keep the Windows elapsed timer visible (2026-12-11)
 
 - The Windows Setup timer label now disables automatic sizing so its fixed, right-anchored bounds are honored while its text changes. It displays the requested `Elapsed 00:00:00` format without a colon after “Elapsed”; Linux uses the same wording.
