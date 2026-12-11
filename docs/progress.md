@@ -1,5 +1,21 @@
 # Progress
 
+## Hide the Windows console from the F1 menu (2026-12-11)
+
+- Added **Hide console window** under F1 > Logs, enabled by default on Windows. The choice is saved and applies while playing; it does not change runtime logging. Shared terminals stay visible, as does the console if logging is enabled but no log file is available. Linux has no console-window setting.
+- Changed: `runtime/cfg.c`, `runtime/main.c`, `runtime/platform/platform.h`, `runtime/platform/win32.c`, `runtime/ui/menu.cpp`, `runtime/ui_text.c`, `runtime/ui_text.h`, `tests/test_console_window.py`, `docs/launcher.md`, and this entry.
+- Verification: Windows console policy tests and the existing menu palette tests passed; Pylance found no syntax errors in the new test. `tools/check_content.py` and `git diff --check` passed. The runtime syntax check passed 134 of 135 files; `runtime/ui/menu.cpp` failed on the pre-existing undeclared `menu_accent` in the separate edition-palette changes. The menu syntax passed when that declaration was supplied temporarily for the check.
+- Limitations: the game has not been rebuilt or tested interactively. Existing game logs retain their 64 MiB limit. The unrelated pre-existing menu compile error remains.
+- Next: resolve the existing menu declaration error, rebuild the game, and verify startup, toggling, saved preference, and logging on Windows.
+
+## Add edition colours to the F1 menu (2026-12-11)
+
+- The in-game F1/menu now uses the installed game's edition palette. Scarlet builds use wine, red, and coral accents; Violet builds use indigo, purple, and lavender accents. Unknown or unsupported builds keep the existing neutral fallback palette.
+- Changed: `runtime/ui/menu.cpp`, `tests/test_menu_edition_palette.py`, and this entry.
+- Verification: targeted palette source tests pass; `git diff --check` passes. Runtime compilation and a live F1 visual check still need the project build environment and a real Scarlet or Violet installation.
+- Limitation: the colour branch is detected from the embedded Scarlet or Violet application title ID, and has not yet been visually confirmed in gameplay.
+- Next: rebuild the runtime and open F1 in each edition to confirm the panels, tabs, title, controls, software keyboard, and save views use the intended palette.
+
 ## Move Open game folder to the sidebar (2026-12-11)
 
 - Replaced Manage installation with Open game folder in the Windows and Linux sidebars and removed the folder action from the Home artwork. The pre-installation Setup action remains on Home; the sidebar folder action reports when setup is needed. Both launchers allow controller selection of the sidebar action.

@@ -63,6 +63,7 @@ int romfs_xbox_prompts_ready(void);
 int romfs_xbox_prompts_active(void);
 extern const char rt_port_version[];
 extern const char rt_game_version_text[];
+extern const uint64_t rt_application_id;
 }
 
 // Roboto Medium (Apache-2.0, ui/fonts/LICENSE-Roboto.txt) with Latin and Cyrillic glyphs.
@@ -306,7 +307,7 @@ static void layout_text_entry(uint32_t w, uint32_t h, float scale) {
     ImGui::SetNextWindowSize(ImVec2(ww, wh), ImGuiCond_Always);
     ImGui::Begin("##software-keyboard", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                                        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize);
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", ui_text(UI_SWKBD_TITLE));
+    ImGui::TextColored(menu_accent(), "%s", ui_text(UI_SWKBD_TITLE));
     ImGui::TextWrapped("%s", g_text_entry_prompt[0] ? g_text_entry_prompt : ui_text(UI_SWKBD_PROMPT));
     ImGui::Spacing();
     ImGui::SetNextItemWidth(-FLT_MIN);
@@ -352,27 +353,65 @@ static float menu_scale(uint32_t h) {
     return ((float)h >= least ? (float)h : least) / 1080.0f;
 }
 
-// SavageWindRecomp's colours: dark green panels, gold accents.
+// Edition colours: Violet uses indigo and purple; Scarlet uses wine and coral.
+enum MenuEdition { MENU_EDITION_UNKNOWN, MENU_EDITION_VIOLET, MENU_EDITION_SCARLET };
+
+static MenuEdition menu_edition(void) {
+    if (rt_application_id == 0x01008F6008C5E000ULL) return MENU_EDITION_VIOLET;
+    if (rt_application_id == 0x0100A3D008C5C000ULL) return MENU_EDITION_SCARLET;
+    return MENU_EDITION_UNKNOWN;
+}
+
+static ImVec4 menu_accent(void) {
+    switch (menu_edition()) {
+    case MENU_EDITION_VIOLET: return ImVec4(0.706f, 0.604f, 1.0f, 1);
+    case MENU_EDITION_SCARLET: return ImVec4(1.0f, 0.502f, 0.435f, 1);
+    default: return ImVec4(0.93f, 0.76f, 0.33f, 1);
+    }
+}
+
+static ImVec4 menu_accent_hover(void) {
+    switch (menu_edition()) {
+    case MENU_EDITION_VIOLET: return ImVec4(0.36f, 0.25f, 0.50f, 1);
+    case MENU_EDITION_SCARLET: return ImVec4(0.55f, 0.18f, 0.22f, 1);
+    default: return ImVec4(0.15f, 0.36f, 0.25f, 1);
+    }
+}
+
 static void style_init(ImGuiStyle &s) {
     ImGui::StyleColorsDark(&s);
     s.WindowRounding = 14; s.FrameRounding = 8; s.GrabRounding = 8; s.TabRounding = 8; s.ChildRounding = 10;
     s.WindowPadding = ImVec2(28, 22); s.FramePadding = ImVec2(14, 8); s.ItemSpacing = ImVec2(14, 12);
     s.WindowBorderSize = 0; s.ScrollbarSize = 18;
     ImVec4 *c = s.Colors;
-    ImVec4 gold(0.93f, 0.76f, 0.33f, 1), green(0.15f, 0.36f, 0.25f, 1);
-    c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.09f, 0.08f, 0.94f);
+    ImVec4 accent = menu_accent(), hovered = menu_accent_hover();
+    c[ImGuiCol_WindowBg] = menu_edition() == MENU_EDITION_VIOLET ? ImVec4(0.06f, 0.055f, 0.10f, 0.94f)
+                          : menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.09f, 0.035f, 0.047f, 0.94f)
+                          : ImVec4(0.06f, 0.09f, 0.08f, 0.94f);
     c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
     c[ImGuiCol_Text] = ImVec4(0.96f, 0.94f, 0.88f, 1);
-    c[ImGuiCol_TextDisabled] = ImVec4(0.62f, 0.64f, 0.58f, 1);
-    c[ImGuiCol_Button] = ImVec4(0.14f, 0.22f, 0.18f, 1);
-    c[ImGuiCol_ButtonHovered] = green;
-    c[ImGuiCol_ButtonActive] = ImVec4(0.21f, 0.50f, 0.34f, 1);
-    c[ImGuiCol_Tab] = ImVec4(0.12f, 0.18f, 0.15f, 1);
-    c[ImGuiCol_TabHovered] = green;
-    c[ImGuiCol_TabSelected] = ImVec4(0.21f, 0.44f, 0.31f, 1);
-    c[ImGuiCol_TabSelectedOverline] = gold;
-    c[ImGuiCol_NavCursor] = gold;
-    c[ImGuiCol_Separator] = ImVec4(0.30f, 0.36f, 0.30f, 1);
+    c[ImGuiCol_TextDisabled] = menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.68f, 0.60f, 0.60f, 1)
+                             : menu_edition() == MENU_EDITION_VIOLET ? ImVec4(0.64f, 0.62f, 0.70f, 1)
+                             : ImVec4(0.62f, 0.64f, 0.58f, 1);
+    c[ImGuiCol_Button] = menu_edition() == MENU_EDITION_VIOLET ? ImVec4(0.14f, 0.12f, 0.22f, 1)
+                       : menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.22f, 0.09f, 0.11f, 1)
+                       : ImVec4(0.14f, 0.22f, 0.18f, 1);
+    c[ImGuiCol_ButtonHovered] = hovered;
+    c[ImGuiCol_ButtonActive] = menu_edition() == MENU_EDITION_VIOLET ? ImVec4(0.50f, 0.36f, 0.76f, 1)
+                             : menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.82f, 0.28f, 0.32f, 1)
+                             : ImVec4(0.21f, 0.50f, 0.34f, 1);
+    c[ImGuiCol_Tab] = menu_edition() == MENU_EDITION_VIOLET ? ImVec4(0.11f, 0.09f, 0.17f, 1)
+                    : menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.16f, 0.06f, 0.08f, 1)
+                    : ImVec4(0.12f, 0.18f, 0.15f, 1);
+    c[ImGuiCol_TabHovered] = hovered;
+    c[ImGuiCol_TabSelected] = menu_edition() == MENU_EDITION_VIOLET ? ImVec4(0.29f, 0.20f, 0.48f, 1)
+                            : menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.48f, 0.14f, 0.18f, 1)
+                            : ImVec4(0.21f, 0.44f, 0.31f, 1);
+    c[ImGuiCol_TabSelectedOverline] = accent;
+    c[ImGuiCol_NavCursor] = accent;
+    c[ImGuiCol_Separator] = menu_edition() == MENU_EDITION_VIOLET ? ImVec4(0.36f, 0.32f, 0.48f, 1)
+                          : menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.42f, 0.27f, 0.29f, 1)
+                          : ImVec4(0.30f, 0.36f, 0.30f, 1);
 }
 
 static void make_context(void) {
@@ -1230,6 +1269,9 @@ static void tab_logs(float scale) {
     static ActionNote log_note;
     opt_begin("##logs", scale);
     opt_group(UI_MENU_GROUP_LOGS);
+#ifdef _WIN32
+    opt_toggle("TOTK_HIDE_CONSOLE", UI_MENU_HIDE_CONSOLE, UI_MENU_HIDE_CONSOLE_DESC);
+#endif
     opt_text(UI_MENU_LOGS_HELP);
     char dir[512];
     if (sysinfo_log_folder(dir, sizeof dir)) {
@@ -1269,21 +1311,30 @@ static int g_focus_page = -1;   // this tab's first row takes the cursor once it
 // bar with the title on top and one with the way back below, the rows on dark blue. TOTK_MENU_LOCK=1 selects this page.
 static void layout_controls(uint32_t w, uint32_t h, float scale) {
     const float bar = floorf(84 * scale), foot = floorf(72 * scale), fw = (float)w, fh = (float)h;
-    const ImU32 purple = IM_COL32(122, 40, 176, 255), yellow = IM_COL32(238, 194, 10, 255), white = IM_COL32(255, 255, 255, 255);
+    const ImU32 purple = menu_edition() == MENU_EDITION_SCARLET ? IM_COL32(255, 128, 111, 255)
+                       : menu_edition() == MENU_EDITION_VIOLET ? IM_COL32(180, 154, 255, 255)
+                       : IM_COL32(122, 40, 176, 255);
+    const ImU32 yellow = menu_edition() == MENU_EDITION_SCARLET ? IM_COL32(244, 166, 133, 255)
+                       : menu_edition() == MENU_EDITION_VIOLET ? IM_COL32(211, 196, 255, 255)
+                       : IM_COL32(238, 194, 10, 255);
+    const ImU32 white = IM_COL32(255, 255, 255, 255);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(fw, fh), ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(64 * scale, 0));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.11f, 0.11f, 0.26f, 1));
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.16f, 0.16f, 0.34f, 1));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.13f, 0.045f, 0.06f, 1)
+                        : ImVec4(0.11f, 0.11f, 0.26f, 1));
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.23f, 0.09f, 0.11f, 1)
+                        : ImVec4(0.16f, 0.16f, 0.34f, 1));
     ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, ImVec4(0, 0, 0, 0));
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, ImVec4(1, 1, 1, 0.75f));
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, ImVec4(1, 1, 1, 0.9f));
-    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, ImVec4(0.93f, 0.76f, 0.04f, 1));
-    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0.93f, 0.76f, 0.04f, 1));
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.48f, 0.16f, 0.69f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.56f, 0.22f, 0.78f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.93f, 0.76f, 0.04f, 1));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, menu_accent());
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, menu_accent());
+    ImGui::PushStyleColor(ImGuiCol_Button, menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.48f, 0.16f, 0.20f, 1)
+                        : ImVec4(0.48f, 0.16f, 0.69f, 1));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, menu_accent_hover());
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, menu_accent());
     ImGui::Begin("##controls_page", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                                  ImGuiWindowFlags_NoSavedSettings);
     ImDrawList *dl = ImGui::GetWindowDrawList();
@@ -1413,20 +1464,30 @@ static void slot_detail(const FsSlotInfo *s, char *out, size_t cap) {
 
 static void layout_saves(uint32_t w, uint32_t h, float scale) {
     const float bar = floorf(84 * scale), foot = floorf(72 * scale), fw = (float)w, fh = (float)h;
-    const ImU32 purple = IM_COL32(122, 40, 176, 255), yellow = IM_COL32(238, 194, 10, 255), white = IM_COL32(255, 255, 255, 255);
+    const ImU32 purple = menu_edition() == MENU_EDITION_SCARLET ? IM_COL32(255, 128, 111, 255)
+                       : menu_edition() == MENU_EDITION_VIOLET ? IM_COL32(180, 154, 255, 255)
+                       : IM_COL32(122, 40, 176, 255);
+    const ImU32 yellow = menu_edition() == MENU_EDITION_SCARLET ? IM_COL32(244, 166, 133, 255)
+                       : menu_edition() == MENU_EDITION_VIOLET ? IM_COL32(211, 196, 255, 255)
+                       : IM_COL32(238, 194, 10, 255);
+    const ImU32 white = IM_COL32(255, 255, 255, 255);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(fw, fh), ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(64 * scale, 0));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.11f, 0.11f, 0.26f, 1));
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.16f, 0.16f, 0.34f, 1));
-    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0.93f, 0.76f, 0.04f, 1));
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.48f, 0.16f, 0.69f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.56f, 0.22f, 0.78f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.93f, 0.76f, 0.04f, 1));
-    ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.18f, 0.18f, 0.40f, 1));
-    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.48f, 0.16f, 0.69f, 1));
-    ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(0.93f, 0.76f, 0.04f, 1));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.13f, 0.045f, 0.06f, 1)
+                        : ImVec4(0.11f, 0.11f, 0.26f, 1));
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.23f, 0.09f, 0.11f, 1)
+                        : ImVec4(0.16f, 0.16f, 0.34f, 1));
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, menu_accent());
+    ImGui::PushStyleColor(ImGuiCol_Button, menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.48f, 0.16f, 0.20f, 1)
+                        : ImVec4(0.48f, 0.16f, 0.69f, 1));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, menu_accent_hover());
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, menu_accent());
+    ImGui::PushStyleColor(ImGuiCol_Header, menu_edition() == MENU_EDITION_SCARLET ? ImVec4(0.28f, 0.10f, 0.13f, 1)
+                        : ImVec4(0.18f, 0.18f, 0.40f, 1));
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, menu_accent_hover());
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, menu_accent());
     ImGui::Begin("##saves_page", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                               ImGuiWindowFlags_NoSavedSettings);
     ImDrawList *dl = ImGui::GetWindowDrawList();
@@ -1485,7 +1546,7 @@ static void layout_saves(uint32_t w, uint32_t h, float scale) {
     }
     if (*g_slot_msg) {
         ImGui::Spacing();
-        ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", g_slot_msg);
+        ImGui::TextColored(menu_accent(), "%s", g_slot_msg);
     }
 
     // a slot's actions, then the confirmation of the one chosen
@@ -1602,7 +1663,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     ImGui::SetNextWindowSize(ImVec2(ww, wh), ImGuiCond_Always);
     ImGui::Begin("##menu", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                         ImGuiWindowFlags_NoSavedSettings);
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(UI_MENU_TITLE));
+    ImGui::TextColored(menu_accent(), "%s", menu_text(UI_MENU_TITLE));
     // the port version and the game update, right-aligned on the title line: what a bug report needs first
     char version[96];
     snprintf(version, sizeof version, menu_text(UI_MENU_VERSION), rt_port_version, rt_game_version_text);
@@ -1654,7 +1715,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     float y = ImGui::GetCursorPosY();
     if (!cfg_last_save_ok()) {   // stays until a save succeeds; the settings hold for the session
         ImGui::SetCursorPosY(y + st.FramePadding.y);
-        ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", menu_text(UI_MENU_SAVE_FAILED));
+        ImGui::TextColored(menu_accent(), "%s", menu_text(UI_MENU_SAVE_FAILED));
     }
     const char *cont = menu_text(UI_MENU_CONTINUE), *quit = menu_text(UI_MENU_QUIT);
     float bw = fmaxf(ImGui::CalcTextSize(cont).x, ImGui::CalcTextSize(quit).x) + st.FramePadding.x * 4;
@@ -1949,6 +2010,14 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     *shot = NULL;
     if (!g_test.parsed) test_parse();
     if (g_test.next_set < g_test.n_sets && frame >= g_test.sets[g_test.next_set].frame) test_apply_sets(frame);
+#ifdef _WIN32
+    static int console_hidden = -1;
+    int hide_console = cfg_bool("TOTK_HIDE_CONSOLE");
+    if (hide_console != console_hidden) {
+        console_hidden = hide_console;
+        plat_console_hide(hide_console);
+    }
+#endif
     if (g_perf_save.exchange(0)) cfg_save();
     perf_tick(plat_now_ns(), t);
     bool text_entry = menu_text_entry_active();

@@ -296,6 +296,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_LOGGING] = "Runtime logging",
     [UI_MENU_LOGGING_DESC] = "Stops routine messages from being written to the log and console. Fatal and crash "
                              "reports remain available; performance tracing and input recording are separate.",
+    [UI_MENU_HIDE_CONSOLE] = "Hide console window",
+    [UI_MENU_HIDE_CONSOLE_DESC] = "Hides the game's Windows console without changing logging. Shared terminals and "
+                                  "consoles needed when the log file is unavailable stay visible.",
     [UI_MENU_DYN_DELTA] = "Skip unchanged Vulkan state",
     [UI_MENU_DYN_DELTA_DESC] = "Records only graphics pipeline state that changed since the previous draw. Turn off if a driver renders incorrectly.",
     [UI_MENU_ASYNC_PREEMPT] = "Virtual core preemption",
@@ -701,6 +704,9 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_LOGGING] = "Журналирование игры",
     [UI_MENU_LOGGING_DESC] = "Отключает запись обычных сообщений в журнал и консоль. Сообщения о критических "
                              "ошибках и сбоях остаются; запись производительности и ввода настраивается отдельно.",
+    [UI_MENU_HIDE_CONSOLE] = "Скрыть окно консоли",
+    [UI_MENU_HIDE_CONSOLE_DESC] = "Скрывает консоль игры в Windows, не отключая журнал. Общие терминалы и консоли "
+                                  "остаются видимыми, если файл журнала недоступен.",
     [UI_MENU_DYN_DELTA] = "Пропуск неизменённых состояний Vulkan",
     [UI_MENU_DYN_DELTA_DESC] = "Записывает только состояние графического конвейера, изменившееся с прошлого вызова. Выключите, если драйвер неверно отображает графику.",
     [UI_MENU_ASYNC_PREEMPT] = "Вытеснение на виртуальных ядрах",

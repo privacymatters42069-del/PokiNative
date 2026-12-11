@@ -16,11 +16,47 @@
 #include <wchar.h>
 #include <wctype.h>
 
+#include "cfg.h"
 #include "host.h"
 #include "platform.h"
 
 _Static_assert(sizeof(PlatMutex) == sizeof(SRWLOCK), "PlatMutex holds an SRWLOCK");
 _Static_assert(sizeof(PlatCond) == sizeof(CONDITION_VARIABLE), "PlatCond holds a CONDITION_VARIABLE");
+
+void plat_console_hide(int hide) {
+    static int hidden_by_game;
+    HWND window = GetConsoleWindow();
+    if (!window) return;
+    if (!hide) {
+        if (hidden_by_game) {
+            ShowWindow(window, SW_SHOWNOACTIVATE);
+            if (!IsWindowVisible(window)) {
+                rt_log_force("console: could not show the window");
+                return;
+            }
+            hidden_by_game = 0;
+        }
+        return;
+    }
+    if (hidden_by_game || !IsWindowVisible(window)) return;
+    DWORD processes[2];
+    DWORD count = GetConsoleProcessList(processes, 2);
+    if (count != 1) {
+        rt_log_force("console: not hiding a shared or unavailable console");
+        return;
+    }
+    char path[PLAT_PATH_MAX * 3];
+    if (cfg_bool("TOTK_LOGGING") && !rt_log_path() && !plat_stderr_path(path, sizeof path)) {
+        rt_log_force("console: keeping the window visible because the log file is unavailable");
+        return;
+    }
+    ShowWindow(window, SW_HIDE);
+    if (IsWindowVisible(window)) {
+        rt_log_force("console: could not hide the window");
+        return;
+    }
+    hidden_by_game = 1;
+}
 
 // ---- threads
 

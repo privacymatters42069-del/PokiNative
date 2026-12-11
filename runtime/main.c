@@ -732,6 +732,9 @@ int main(int argc, char **argv) {
     if (cfg.seconds && mode) return usage(argv[0]);
     log_open(!mode);
     if (!mode) {
+#ifdef _WIN32
+        plat_console_hide(cfg_bool("TOTK_HIDE_CONSOLE"));
+#endif
         cfg.boot = cfg.seconds > 0;   // --seconds starts the game like --boot, with its checkpoints
         rt_boot();
         return 0;

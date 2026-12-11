@@ -375,6 +375,10 @@ int plat_font_path(const char *lang, char *out, size_t cap);
 int plat_os_version(char *out, size_t cap);
 // The file the process's stderr (the log) goes to, as a UTF-8 path; 0 when stderr is not a file (a console, a pipe).
 int plat_stderr_path(char *out, size_t cap);
+#ifdef _WIN32
+// Hide or restore only this game's own console; never change a console shared with another process.
+void plat_console_hide(int hide);
+#endif
 
 // ---- desktop: the in-game menu's "Copy system info" and "Open log folder"
 int plat_clipboard_set(const char *utf8);                 // replaces the clipboard's text; 1 on success
