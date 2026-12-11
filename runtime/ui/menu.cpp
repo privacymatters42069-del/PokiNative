@@ -300,6 +300,8 @@ static size_t text_entry_units(const char *text) {
     return swkbd_utf8_to_utf16(text, out, sizeof out / sizeof *out);
 }
 
+static ImVec4 menu_accent(void);
+
 static void layout_text_entry(uint32_t w, uint32_t h, float scale) {
     ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)w, (float)h), IM_COL32(0, 0, 0, 160));
     float ww = fminf(640 * scale, w * 0.9f), wh = fminf(260 * scale, h * 0.8f);

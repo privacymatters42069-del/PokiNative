@@ -1,5 +1,13 @@
 # Progress
 
+## Fix the F1 menu accent declaration (2026-12-11)
+
+- Declared `menu_accent` before the software-keyboard layout uses it, fixing the undeclared identifier without changing the edition colours.
+- Changed: `runtime/ui/menu.cpp` and this entry.
+- Verification: `tools/check_compile.py` passed all 135 files on Windows using the installed MSYS2 Clang; both menu palette tests passed; `git diff --check` passed.
+- Limitation: the Linux CI check and the in-game menu have not been retested.
+- Next: rerun CI and verify the edition colours in the rebuilt game.
+
 ## Hide the Windows console from the F1 menu (2026-12-11)
 
 - Added **Hide console window** under F1 > Logs, enabled by default on Windows. The choice is saved and applies while playing; it does not change runtime logging. Shared terminals stay visible, as does the console if logging is enabled but no log file is available. Linux has no console-window setting.
