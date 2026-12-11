@@ -1,5 +1,13 @@
 # Progress
 
+## Add bottom spacing below Settings actions (2026-12-11)
+
+- Added a 14-pixel spacer below the Save settings row, matching the spacing above it so the button is not pressed against the bottom of the scrollable page.
+- Changed: `launcher/MainForm.cs` and this entry. No Linux Settings change was needed.
+- Verification: Windows launcher build, launcher checks, and `git diff --check` passed.
+- Limitation: the Settings page still needs visual confirmation at its scroll bottom.
+- Next: open Settings, scroll to the bottom, and confirm the Save settings row has the same 14-pixel gap below it as above.
+
 ## Match the Windows launcher shell to the Linux design (2026-12-11)
 
 - Updated the Windows sidebar and page top bar to follow the mockup and Linux launcher: responsive sidebar width, edition branding, selected-page breadcrumb, centered edition badge, and a compact installation/action card. Matched the Windows Home hero height and text scale to the mockup, refined navigation and primary-button styling, and fixed the larger hero title's line spacing after checking a local screenshot. Existing launcher actions and pages remain in place.

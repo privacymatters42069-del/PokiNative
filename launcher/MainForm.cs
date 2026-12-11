@@ -761,6 +761,7 @@ partial class MainForm : Form
         settingsNote.Margin = new Padding(6, 10, 0, 0);
         bottom.Controls.Add(saveSettings);
         bottom.Controls.Add(settingsNote);
+        page.Controls.Add(Spacer(14));
         page.Controls.Add(bottom);
         page.Controls.Add(Spacer(14));
         page.Controls.Add(CardOf(look));
