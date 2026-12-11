@@ -10,6 +10,46 @@
 
 Older entries are preserved in [progress-archive.md](./progress-archive.md). Search that archive for a specific historical topic; do not read it in full.
 
+## Run exefs plugin mods on Linux (2026-12-10)
+
+- `tools/mod_plugin.py` assumed Windows. On Linux it now names the program `karpur` (`build_game.EXE`). It builds with
+  the toolchain `tools/setup_build.py` used for the install: the portable Zig toolchain (`--toolchain`, `--ninja`,
+  `--deps`, `KARPUR_PORTABLE_ZIG`), else the system compiler with `KARPUR_LINUX_PREFIX`. It treats `ETXTBSY` (a
+  running executable) as locked, and accepts a link line without a map. Before, its build passed no toolchain, so on
+  Linux it recompiled with another compiler or stopped where none is installed (Steam Deck), and a running game
+  crashed the lock check with an unhandled `OSError`.
+- The karpur-new link (the game is running) now asks Ninja for the relative target name and writes the object list to
+  its own response file. Before, `ninja -t commands` got an absolute path (`unknown target`), and the link read
+  `karpur.rsp`, which Ninja deletes after each link. This also applies on Windows.
+  That response file is written as Ninja writes it (UTF-8, `\n` line ends), not in the locale's codec and line
+  ends (cp1252 and CRLF on Windows), and Ninja's output is read as UTF-8.
+- Changed: `tools/mod_plugin.py`, `docs/exefs-plugins.md`, new `tests/test_mod_plugin.py`, and this entry.
+- Verification (Ubuntu 24.04 under WSL2, toolchain from `tools/make_appimage.py --prepare-only`, Scarlet 4.0.0; the
+  lift there also needed the separate `tools/hostmem.py` change that sizes gen.py's workers by free memory on Linux):
+  - The vanilla `tools/setup_build.py` build passed `selftest`.
+  - `mod_plugin.py --name compass` with Compass 2.1.1.1 ran the capture. `hooks.txt` (6 sites), `hooks.json`,
+    `capture.txt` and `plugins.json` are identical to a Windows build of the same inputs, apart from line endings.
+  - The relinked `karpur` passed `selftest`.
+  - A second run compiled and linked nothing, so it uses the install's own toolchain.
+  - With `karpur` running, the build linked `karpur-new`, byte-identical to `karpur`.
+  - A headless boot with `--mod compass` loaded the plugin and its patch set and checked the overlay.
+  - Windows (the 0.6 build with the same inputs, Git Bash):
+    - The new tests pass.
+    - `mod_plugin.py --name compass --force` gave `plugins.json`, `hooks.txt`, `hooks.json` and `capture.txt`
+      byte-identical to 0.6's.
+    - `karpur.exe --selftest` passed.
+    - With `karpur.exe` running, the build reported it locked and linked `karpur-new.exe` (same size; it differs
+      only in the link timestamp and its own image name), and left no response file.
+  - The new tests fail on the 0.6 code and pass now. They cover both Linux toolchains (the portable Zig one with
+    `--toolchain`, `--ninja` and `--deps`, and `KARPUR_LINUX_PREFIX`), and the karpur-new link on Linux and with a
+    Windows link line (map renamed; a link with an unexpected map stops).
+  - `tools/check_content.py --staged` passed.
+- Limitations:
+  - Steam Deck gameplay with the pack is not yet confirmed.
+  - The Linux launcher still has no Mods page, so the tool is run from a terminal.
+  - Hooks a plugin installs after its init (Compass's Exp. Share switch) are still not captured.
+- Next: confirm on a Steam Deck (boot, Compass intro, first battle, save and reload with `--mod compass`).
+
 ## Keep the 60 FPS patch active with FSR 3 frame generation (2026-12-10)
 
 - FSR 3 frame generation now prefers Vulkan's V-Synced mailbox present mode instead of FIFO. This avoids FIFO back-pressure from presenting both an interpolated frame and its original, which could cut the configured 60 FPS game rate in half. If mailbox is unavailable, the runtime logs that FSR 3 is using FIFO.

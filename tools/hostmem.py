@@ -1,11 +1,13 @@
-"""Memory the machine can still give to new processes, for sizing worker pools (stdlib only, Windows)."""
+"""Memory the machine can still give to new processes, for sizing worker pools (stdlib only, Windows and Linux)."""
 import ctypes
 import ctypes.wintypes as wt
 import sys
+from pathlib import PurePosixPath
 
 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 LIMIT_PROCESS_MEMORY = 0x100
 LIMIT_JOB_MEMORY = 0x200
+CGROUP = PurePosixPath('/sys/fs/cgroup')   # the cgroup v2 hierarchy (a Linux path on any host)
 
 
 class _MemStatus(ctypes.Structure):
@@ -40,8 +42,51 @@ def _job_headroom():
     return None
 
 
+def _read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def _cgroup_headroom():
+    """Bytes left under the tightest cgroup v2 memory limit (memory.max less memory.current) of this process's cgroup
+    and the cgroups above it, or None without such a limit."""
+    try:
+        own = next((line[3:].strip() for line in _read('/proc/self/cgroup').splitlines() if line.startswith('0::')),
+                   '/')
+    except OSError:
+        own = '/'
+    group, headroom = CGROUP / own.lstrip('/'), None
+    while True:
+        try:
+            limit = _read(group / 'memory.max').strip()
+            if limit != 'max':
+                room = max(0, int(limit) - int(_read(group / 'memory.current')))
+                headroom = room if headroom is None else min(headroom, room)
+        except (OSError, ValueError):
+            pass
+        if group == CGROUP or CGROUP not in group.parents:
+            return headroom
+        group = group.parent
+
+
+def _linux_available():
+    """MemAvailable of /proc/meminfo, capped by the cgroup memory limit if there is one."""
+    try:
+        line = next(line for line in _read('/proc/meminfo').splitlines() if line.startswith('MemAvailable:'))
+        avail = int(line.split()[1]) * 1024
+    except (OSError, StopIteration, ValueError, IndexError):
+        return None
+    headroom = _cgroup_headroom()
+    return avail if headroom is None else min(avail, headroom)
+
+
 def available_ram():
-    """Physical memory not in use right now, capped by the job memory limit if there is one. None off Windows."""
+    """Bytes of physical memory new processes can still get, or None where unknown (not Windows or Linux).
+
+    Windows: free physical memory, capped by the memory limit of the job object the process runs in. Linux:
+    MemAvailable, capped by the cgroup v2 memory limit of the process's cgroup and its parents."""
+    if sys.platform.startswith('linux'):
+        return _linux_available()
     if sys.platform != 'win32':
         return None
     status = _MemStatus()
