@@ -1,5 +1,29 @@
 # Progress
 
+## Add default settings actions to both launchers (2026-12-11)
+
+- Added a Default settings button beside Save settings in the Windows and Linux launchers. It restores the launcher's platform-specific game defaults and saves them immediately; launcher colour is unchanged.
+- Changed: `launcher/MainForm.cs`, `launcher-linux/MainWindow.cs`, and this entry.
+- Verification: Windows and Linux launcher builds succeeded with 0 warnings and 0 errors; `tools/check_launcher.py` passed; the Linux launcher self-check passed all 55 checks; `git diff --check` passed.
+- Limitation: the rebuilt Settings pages still need visual confirmation.
+- Next: open both launchers, confirm the buttons sit together, and verify default values save on an installed game.
+
+## Add bottom spacing below Controls actions (2026-12-11)
+
+- Added a 14-pixel spacer below Save controls and Default keys, matching the Settings page's action-row spacing.
+- Changed: `launcher/ControlsPage.cs` and this entry. No Linux change was needed.
+- Verification: Windows launcher build, launcher checks, and `git diff --check` passed.
+- Limitation: the Controls page still needs visual confirmation at the bottom.
+- Next: open Controls, scroll to the bottom, and confirm the buttons have the same bottom gap as Settings.
+
+## Separate the sidebar game actions (2026-12-11)
+
+- Added an 8-pixel gap between Play game and Manage installation in the Windows sidebar and increased the card height to keep its lower padding.
+- Changed: `launcher/MainForm.cs` and this entry. No Linux change was needed.
+- Verification: Windows launcher build succeeded with 0 warnings and 0 errors; `tools/check_launcher.py` passed every check; `git diff --check` passed.
+- Limitation: the adjusted sidebar still needs visual confirmation in the rebuilt launcher.
+- Next: open the Windows launcher and confirm the two actions are visibly separated at normal and minimum window sizes.
+
 ## Add bottom spacing below Settings actions (2026-12-11)
 
 - Added a 14-pixel spacer below the Save settings row, matching the spacing above it so the button is not pressed against the bottom of the scrollable page.

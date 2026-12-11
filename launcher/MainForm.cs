@@ -84,6 +84,7 @@ partial class MainForm : Form
     readonly TrackBar sharpness = new FocusSlider { Minimum = 0, Maximum = 100, TickFrequency = 10, Width = 280, BackColor = Theme.Card };
     readonly Label sharpnessValue = Theme.Label("80");
     readonly Label settingsNote = Theme.Label("", 9.5f, muted: true);
+    readonly Button defaultSettings = Theme.Button("Default settings");
     readonly Button saveSettings = Theme.Button("Save settings", true, "");
     readonly Button applyPerformancePreset = Theme.Button("Apply preset");
     readonly Button applyNvidiaPerformancePreset = Theme.Button("Apply NVIDIA preset");
@@ -251,6 +252,7 @@ partial class MainForm : Form
         details.CheckedChanged += (_, _) => log.Visible = details.Checked;
         targetBox.TextChanged += (_, _) => Refresh_();
         sharpness.ValueChanged += (_, _) => sharpnessValue.Text = sharpness.Value.ToString();
+        defaultSettings.Click += (_, _) => RestoreDefaultGameSettings();
         saveSettings.Click += (_, _) => SaveGameSettings();
         applyPerformancePreset.Click += (_, _) => ApplyPerformancePreset();
         applyNvidiaPerformancePreset.Click += (_, _) => ApplyNvidiaPerformancePreset();
@@ -363,7 +365,7 @@ partial class MainForm : Form
         playButton.Font = new Font("Segoe UI Semibold", 10f);
         playButton.Text = "Play game";
         playButton.Height = 36;
-        playButton.Margin = Padding.Empty;
+        playButton.Margin = new Padding(0, 0, 0, 8);
         ((RoundButton)playButton).Radius = 9;
         var buildLabel = Theme.Label("GAME BUILD", 8.5f, muted: true, style: FontStyle.Bold);
         buildLabel.Margin = new Padding(0, 0, 0, 4);
@@ -386,7 +388,7 @@ partial class MainForm : Form
         void PlaceSidebar()
         {
             sidebarEdition.Width = side.Width - sidebarEdition.Left - 10;
-            buildCard.SetBounds(14, side.Height - 184, side.Width - 28, 140);
+            buildCard.SetBounds(14, side.Height - 192, side.Width - 28, 148);
             playButton.Width = manageInstallation.Width = buildCard.ClientSize.Width - buildCard.Padding.Horizontal;
             padBack.Location = new Point(18, side.Height - 34);
             int step = Math.Clamp((side.Height - 119 - 192) / pages.Count, 38, 44), row = 0;
@@ -759,6 +761,7 @@ partial class MainForm : Form
         SettingRow(look, "Launcher colour", colour);
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Theme.Back };
         settingsNote.Margin = new Padding(6, 10, 0, 0);
+        bottom.Controls.Add(defaultSettings);
         bottom.Controls.Add(saveSettings);
         bottom.Controls.Add(settingsNote);
         page.Controls.Add(Spacer(14));
@@ -898,7 +901,7 @@ partial class MainForm : Form
         if (gpuCacheExe == exe && gpuCacheItems != null)
         {
             Fill(gpu, gpuCacheItems);
-            Select(gpu, wantName, "");
+            Select(gpu, defaultGameSettingsSelected ? "" : wantName, "");
             UpdateGpuLock();
             return;
         }
@@ -935,7 +938,7 @@ partial class MainForm : Form
         gpuCacheExe = exe;
         gpuCacheItems = items;
         Fill(gpu, items);
-        Select(gpu, wantName, "");
+        Select(gpu, defaultGameSettingsSelected ? "" : wantName, "");
         gpu.Enabled = true;
         UpdateGpuLock();
     }
@@ -979,7 +982,7 @@ partial class MainForm : Form
     async Task ApplyProbeSettings(string exe)
     {
         var map = await ProbeSettings(exe);
-        if (map == null || targetBox.Text == "" || Builder.Exe(targetBox.Text) != exe) return;
+        if (map == null || defaultGameSettingsSelected || targetBox.Text == "" || Builder.Exe(targetBox.Text) != exe) return;
         void SelectProbe(ComboBox c, string key, string fallback)
         {
             if (!c.Enabled || !map.TryGetValue(key, out var f) || f.Value == "" || f.Source is not ("profile" or "default")) return;
@@ -1562,6 +1565,7 @@ partial class MainForm : Form
 
     void LoadGameSettings()
     {
+        defaultGameSettingsSelected = false;
         bool built = targetBox.Text != "" && File.Exists(Builder.Exe(targetBox.Text));
         var ini = new Ini(built ? Builder.Ini(targetBox.Text) : "");
         fullscreen.Checked = (built ? ini.Get("fullscreen") : null) == "1";
@@ -1613,6 +1617,7 @@ partial class MainForm : Form
         sharpness.Value = int.TryParse(built ? ini.Get("sharpness") : null, out int s) ? Math.Clamp(s, 0, 100) : 80;
         foreach (Control c in new Control[] { fullscreen, windowSize, fpsLimit, present, opMode, upscaler, antiAliasing, addDlss, dlssModel, frameGen, addStreamline, fsr3FrameGen, overlay, population, peopleShown, peopleDetail, pokemonDetail, ao, indirectLight, noExclusives, noTradeEvo, shadowRes, stutter, runAhead, replayAsync, safeSubmit, keepHotMemory, sharpness, performancePreset, applyPerformancePreset, nvidiaPerformancePreset, applyNvidiaPerformancePreset, saveSettings })
             c.Enabled = built;
+        defaultSettings.Enabled = built;
         UpdateAntiAliasingEnabled();
         windowSize.Enabled = built && !fullscreen.Checked;
         renderScale.Enabled = built && Builder.HasRenderScale(targetBox.Text);
@@ -1622,6 +1627,51 @@ partial class MainForm : Form
         FgStatus();
         _ = DetectGpus(built ? Builder.Exe(targetBox.Text) : "", built ? ini.Get("gpu_name") : null);
         if (built) _ = ApplyProbeSettings(Builder.Exe(targetBox.Text));
+    }
+
+    void RestoreDefaultGameSettings()
+    {
+        defaultGameSettingsSelected = true;
+        loadingGame = true;
+        fullscreen.Checked = false;
+        Select(windowSize, "1920x1080", "1920x1080");
+        Select(renderScale, "1920x1080", "1920x1080");
+        Select(fpsLimit, "60", "60");
+        Select(present, "mailbox", "mailbox");
+        Select(gpu, "", "");
+        Select(opMode, "docked", "docked");
+        Select(antiAliasing, "0", "0");
+        Select(upscaler, "fsr", "fsr");
+        Select(dlssModel, "5", "5");
+        Select(frameGen, "0", "0");
+        Select(fsr3FrameGen, "0", "0");
+        sharpness.Value = 80;
+        Select(overlay, "off", "off");
+        Select(shadowRes, "0", "0");
+        Select(population, "switch", "switch");
+        Select(peopleShown, "12", "12");
+        Select(peopleDetail, "1", "1");
+        Select(pokemonDetail, "1", "1");
+        Select(ao, "0", "0");
+        Select(indirectLight, "0", "0");
+        noExclusives.Checked = false;
+        noTradeEvo.Checked = false;
+        Select(stutter, "aggressive", "aggressive");
+        Select(runAhead, "1", "1");
+        replayAsync.Checked = true;
+        safeSubmit.Checked = false;
+        keepHotMemory.Checked = false;
+        Select(performancePreset, "Balanced", "Balanced");
+        Select(nvidiaPerformancePreset, "dlss", "dlss");
+        loadingGame = false;
+
+        UpdateRows();
+        UpdateAntiAliasingEnabled();
+        DlssStatus();
+        FgStatus();
+        UpdateGpuLock();
+        windowSize.Enabled = saveSettings.Enabled;
+        SaveGameSettings();
     }
 
     // ---- DLSS Frame Generation: Streamline is downloaded from NVIDIA only after the player accepts its licenses.
@@ -1639,6 +1689,7 @@ partial class MainForm : Form
         ("NVIDIA Reflex SDK license", "https://github.com/NVIDIA-RTX/Streamline/blob/v2.14.16/external/reflex-sdk-vk/reflex.license.txt"),
     };
     bool loadingGame;
+    bool defaultGameSettingsSelected;
     bool dlssDownloading;
     bool frameGenDownloading;
 

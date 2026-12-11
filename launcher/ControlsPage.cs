@@ -157,6 +157,7 @@ partial class MainForm
             controlsNote.Text = "Press Save controls to keep it.";
         };
 
+        page.Controls.Add(Spacer(14));
         page.Controls.Add(bottom);
         page.Controls.Add(Spacer(14));
         page.Controls.Add(CardOf(keys));

@@ -64,6 +64,7 @@ sealed class MainWindow : Window
     bool busy;
     bool buildComplete;
     bool packing;
+    bool defaultSettingsSelected;
     bool packInitialized;
     string packBase = "", packUpdate = "", packDlc = "", packOutput = "";
     bool packCompress;
@@ -1229,6 +1230,7 @@ sealed class MainWindow : Window
 
     void Settings()
     {
+        defaultSettingsSelected = false;
         var ini = new Ini(Path.Combine(state.Target, "build", "game", "karpur.ini"));
         var fps = ChoiceBox(["30", "40", "45", "60", "90", "120", "144", "display"], ini.Get("fps_limit") ?? "60");
         var size = ChoiceBox(["800x450", "854x480", "960x720", "1080x1920", "1200x800", "1280x720", "1280x800",
@@ -1315,6 +1317,41 @@ sealed class MainWindow : Window
             IsChecked = ini.Get("fsr3_out") == "window", IsEnabled = fsr3Active };
         var fsr3FrameGen = ChoiceBox(["Off", "2x (AMD FSR 3)"],
             ini.Get("fsr3_fg") == "1" ? "2x (AMD FSR 3)" : "Off");
+        void RestoreDefaultSettings()
+        {
+            defaultSettingsSelected = true;
+            fps.SelectedItem = "60";
+            size.SelectedItem = "1280x800";
+            renderScale.SelectedItem = "1920x1080";
+            scale.SelectedItem = "fsr";
+            shadow.SelectedItem = "0";
+            ao.SelectedItem = "0";
+            indirectLight.SelectedItem = "0";
+            population.SelectedItem = "switch";
+            peopleShown.SelectedItem = "12";
+            peopleDetail.SelectedIndex = 0;
+            pokemonDetail.SelectedIndex = 0;
+            performancePreset.SelectedItem = "Balanced";
+            stutter.SelectedItem = "aggressive";
+            runAhead.SelectedItem = "1";
+            replayAsync.IsChecked = false;
+            present.SelectedItem = "mailbox";
+            overlay.SelectedItem = "off";
+            gpu.SelectedItem = "";
+            sharpness.Value = 80;
+            handheld.IsChecked = false;
+            fullscreen.IsChecked = false;
+            noExclusives.IsChecked = false;
+            noTradeEvo.IsChecked = false;
+            safeSubmit.IsChecked = false;
+            keepHotMemory.IsChecked = false;
+            fsr2.IsChecked = false;
+            fsr2Window.IsChecked = false;
+            fsr3.IsChecked = false;
+            fsr3Window.IsChecked = false;
+            fsr3FrameGen.SelectedIndex = 0;
+            size.IsEnabled = true;
+        }
         foreach (var option in new[] { handheld, fullscreen, noExclusives, noTradeEvo, safeSubmit, keepHotMemory,
                      fsr2, fsr2Window, fsr3, fsr3Window })
             StyleOption(option);
@@ -1328,6 +1365,34 @@ sealed class MainWindow : Window
             fsr3Window.IsEnabled = fsr3.IsChecked == true;
             if (fsr3.IsChecked == true) fsr2.IsChecked = false;
         };
+        Task SaveSettings()
+        {
+            if (File.Exists(Install.Game(state.Target)))
+                Install.SaveSettings(state.Target, (string)fps.SelectedItem!, (string)size.SelectedItem!, handheld.IsChecked == true,
+                    (string)scale.SelectedItem!, (string)present.SelectedItem!, (string)overlay.SelectedItem!, fullscreen.IsChecked == true,
+                    (string)shadow.SelectedItem!, (string)population.SelectedItem!, noExclusives.IsChecked == true,
+                    noTradeEvo.IsChecked == true, (string)stutter.SelectedItem!, (int)sharpness.Value,
+                    (string)gpu.SelectedItem!, safeSubmit.IsChecked == true,
+                    fsr2.IsChecked == true, fsr2Window.IsChecked == true,
+                    peopleLevels[peopleDetail.SelectedIndex], pokemonLevels[pokemonDetail.SelectedIndex],
+                    (string)peopleShown.SelectedItem!, (string)ao.SelectedItem!, (string)indirectLight.SelectedItem!,
+                    keepHotMemory.IsChecked == true, (string)renderScale.SelectedItem!,
+                    (string)runAhead.SelectedItem!, replayAsync.IsChecked == true,
+                    fsr3.IsChecked == true, fsr3Window.IsChecked == true,
+                    fsr3FrameGen: fsr3FrameGen.SelectedIndex == 1);
+            state.Colour = (string)colour.SelectedItem!;
+            state.Save();
+            ApplyEdition();
+            Report(File.Exists(Install.Game(state.Target)) ? "Settings saved. They apply the next time the game starts." :
+                "Launcher settings saved. Game settings can be saved after installation."); return Task.CompletedTask;
+        }
+        var settingsActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        settingsActions.Children.Add(Action("Default settings", () =>
+        {
+            RestoreDefaultSettings();
+            return SaveSettings();
+        }));
+        settingsActions.Children.Add(Action("Save settings", SaveSettings, true));
         Page("Settings", "Display and performance", Card(Stack(
             Text("Performance preset", 14), performancePreset,
             applyPresetButton,
@@ -1364,27 +1429,7 @@ sealed class MainWindow : Window
             Text("Keep hot memory active sets hot_cool = 0; turning it off restores 300. It may reduce performance over longer play.", 13, "#B9AECF"),
             noExclusives, noTradeEvo,
             Text("Launcher colour", 14), colour,
-            Action("Save settings", () =>
-            {
-                if (File.Exists(Install.Game(state.Target)))
-                    Install.SaveSettings(state.Target, (string)fps.SelectedItem!, (string)size.SelectedItem!, handheld.IsChecked == true,
-                        (string)scale.SelectedItem!, (string)present.SelectedItem!, (string)overlay.SelectedItem!, fullscreen.IsChecked == true,
-                        (string)shadow.SelectedItem!, (string)population.SelectedItem!, noExclusives.IsChecked == true,
-                        noTradeEvo.IsChecked == true, (string)stutter.SelectedItem!, (int)sharpness.Value,
-                        (string)gpu.SelectedItem!, safeSubmit.IsChecked == true,
-                        fsr2.IsChecked == true, fsr2Window.IsChecked == true,
-                        peopleLevels[peopleDetail.SelectedIndex], pokemonLevels[pokemonDetail.SelectedIndex],
-                        (string)peopleShown.SelectedItem!, (string)ao.SelectedItem!, (string)indirectLight.SelectedItem!,
-                        keepHotMemory.IsChecked == true, (string)renderScale.SelectedItem!,
-                        (string)runAhead.SelectedItem!, replayAsync.IsChecked == true,
-                        fsr3.IsChecked == true, fsr3Window.IsChecked == true,
-                        fsr3FrameGen: fsr3FrameGen.SelectedIndex == 1);
-                state.Colour = (string)colour.SelectedItem!;
-                state.Save();
-                ApplyEdition();
-                Report(File.Exists(Install.Game(state.Target)) ? "Settings saved. They apply the next time the game starts." :
-                    "Launcher settings saved. Game settings can be saved after installation."); return Task.CompletedTask;
-            }, true))));
+            settingsActions)));
         _ = DetectGpus(gpu, ini.Get("gpu_name") ?? "");
         string gameExe = Install.Game(state.Target);
         if (File.Exists(gameExe)) _ = ApplyProbe(gameExe);
@@ -1394,7 +1439,7 @@ sealed class MainWindow : Window
         async Task ApplyProbe(string exe)
         {
             var map = await ProbeSettings(exe);
-            if (map == null) return;
+            if (map == null || defaultSettingsSelected) return;
             void SelectProbe(ComboBox c, string key, string[] choices)
             {
                 if (!c.IsEnabled || !map.TryGetValue(key, out var f) || f.Value == "" || f.Source is not ("profile" or "default")) return;
@@ -1525,9 +1570,13 @@ sealed class MainWindow : Window
             }
             if (selected.Length > 0 && !names.Contains(selected)) names.Add(selected);
             combo.ItemsSource = names;
-            combo.SelectedItem = names.Contains(selected) ? selected : "";
+            combo.SelectedItem = defaultSettingsSelected ? "" : names.Contains(selected) ? selected : "";
         }
-        catch { if (selected.Length > 0) { combo.ItemsSource = new[] { "", selected }; combo.SelectedItem = selected; } }
+        catch
+        {
+            if (defaultSettingsSelected) combo.SelectedItem = "";
+            else if (selected.Length > 0) { combo.ItemsSource = new[] { "", selected }; combo.SelectedItem = selected; }
+        }
         finally { combo.IsEnabled = true; }
     }
     void Saves()
