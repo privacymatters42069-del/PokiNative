@@ -93,7 +93,7 @@ The **PokiNative Launcher** does all the building for you.
 | ✅ | M4 | First picture through Vulkan |
 | ✅ | M5 | Playable |
 | ✅ | M6 | Polish : 60 FPS ✅, DLSS / DLAA / Frame Generation ✅ (Frame Generation needs the separate supported Streamline files), FSR 2 ✅, launcher ✅, settings ✅, shader pre-build ✅, DLC ✅, render scale ✅, shadow quality ✅, detail and population controls ✅, Linux Audio Fix ✅|
-| 🔄 | **M7** | PC Extras: , FSR 3 ✅,FSR 3 Framegen 🔄,Steam Controller Support ❌,Ultrawide resolutions ✅,Photo folder for the in-game camera ✅, Mytery Gift support 🔄,Easy Mod Loader❌,Portable Install ✅|
+| 🔄 | **M7** | PC Extras: , FSR 3 ✅,FSR 3 Framegen 🔄,Steam Controller Support 🔄,Ultrawide resolutions ✅,Photo folder for the in-game camera ✅, Mytery Gift support 🔄,Easy Mod Loader🔄,Portable Install ✅|
 
 Details: [docs/roadmap.md](docs/roadmap.md) · daily log: [docs/progress.md](docs/progress.md)
 
