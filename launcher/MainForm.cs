@@ -15,7 +15,8 @@ partial class MainForm : Form
                     repairButton = Theme.Button("Repair", glyph: Theme.GlyphRepair),
                     cancelButton = Theme.Button("Cancel", glyph: Theme.GlyphStop),
                     cleanupButton = Theme.Button("Clean setup files", glyph: Theme.GlyphSetup),
-                    playButton = Theme.Button("Play", true, Theme.GlyphPlay);
+                    playButton = Theme.Button("Play", true, Theme.GlyphPlay),
+                    openGameFolder = Theme.Button("Open game folder", glyph: Theme.GlyphFolder);
     readonly Bar progress = new();
     readonly Label status = Theme.Label("Choose your files and a target folder, then press Build.", 9.5f, muted: true);
     readonly Label elapsedStatus = Theme.Label("", 9.5f, muted: true);
@@ -100,12 +101,11 @@ partial class MainForm : Form
     Updater.Release? release;
 
     readonly LogoMark sidebarLogo = new();
-    readonly Label sidebarEdition = Theme.Label("", 8.5f, muted: true);
+    readonly Label sidebarEdition = Theme.Label("", 10f, muted: true);
     readonly Surface content = new() { Dock = DockStyle.Fill, BackColor = Theme.Back, Glow = true };
     readonly Surface pageHost = new() { Dock = DockStyle.Fill, BackColor = Theme.Back, Glow = true };
     readonly Surface pageHeader = new() { Dock = DockStyle.Top, Height = 82, BackColor = Theme.Back, Glow = true };
     readonly Label pageCrumb = Theme.Label("", 9.5f, muted: true, style: FontStyle.Bold);
-    readonly BadgeLabel pageEdition = new() { Font = new Font("Segoe UI Semibold", 8.5f), ForeColor = Theme.Muted };
     readonly Dictionary<string, (NavButton Nav, Control Page)> pages = new();
     string currentPage = "";
     CancellationTokenSource? cancel;
@@ -213,12 +213,7 @@ partial class MainForm : Form
 
         pageCrumb.AutoSize = false;
         pageCrumb.Size = new Size(300, 22);
-        pageEdition.AutoSize = false;
-        pageEdition.Size = new Size(160, 34);
-        pageEdition.TextAlign = ContentAlignment.MiddleCenter;
-        pageEdition.BackColor = Color.Transparent;
         pageHeader.Controls.Add(pageCrumb);
-        pageHeader.Controls.Add(pageEdition);
         pageHeader.Paint += (_, e) =>
         {
             using var pen = new Pen(Theme.Border);
@@ -371,16 +366,24 @@ partial class MainForm : Form
         buildLabel.Margin = new Padding(0, 0, 0, 4);
         var launcherVersion = Theme.Label($"PokiNative · v{Program.DisplayVersion}", 8.5f, muted: true);
         launcherVersion.Margin = new Padding(0, 0, 0, 10);
-        var manageInstallation = Theme.Button("Manage installation", glyph: Theme.GlyphSetup);
-        manageInstallation.Height = 32;
-        manageInstallation.Margin = Padding.Empty;
-        manageInstallation.Click += (_, _) => Show("Setup");
+        openGameFolder.Height = 32;
+        openGameFolder.Margin = Padding.Empty;
+        openGameFolder.Click += (_, _) =>
+        {
+            string root = Builder.Root(targetBox.Text);
+            if (targetBox.Text == "" || !File.Exists(Builder.Exe(targetBox.Text)) || !Directory.Exists(root))
+            {
+                MessageBox.Show(this, "Set up the game first.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            Process.Start(new ProcessStartInfo(root) { UseShellExecute = true });
+        };
         var buildContent = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
             BackColor = Theme.Card, Margin = Padding.Empty, Padding = Padding.Empty,
         };
-        buildContent.Controls.AddRange(new Control[] { buildLabel, launcherVersion, playButton, manageInstallation });
+        buildContent.Controls.AddRange(new Control[] { buildLabel, launcherVersion, playButton, openGameFolder });
         var buildCard = new Card { Padding = new Padding(12), Margin = Padding.Empty };
         buildCard.Controls.Add(buildContent);
         side.Controls.Add(buildCard);
@@ -389,7 +392,7 @@ partial class MainForm : Form
         {
             sidebarEdition.Width = side.Width - sidebarEdition.Left - 10;
             buildCard.SetBounds(14, side.Height - 192, side.Width - 28, 148);
-            playButton.Width = manageInstallation.Width = buildCard.ClientSize.Width - buildCard.Padding.Horizontal;
+            playButton.Width = openGameFolder.Width = buildCard.ClientSize.Width - buildCard.Padding.Horizontal;
             padBack.Location = new Point(18, side.Height - 34);
             int step = Math.Clamp((side.Height - 119 - 192) / pages.Count, 38, 44), row = 0;
             foreach (var (nav, _) in pages.Values)
@@ -436,16 +439,7 @@ partial class MainForm : Form
     {
         int inset = PageInset(pageHost.ClientSize.Width);
         pageCrumb.Text = $"LAUNCHER  /  {(currentPage == "" ? "HOME" : currentPage).ToUpperInvariant()}";
-        pageEdition.Text = Theme.Current.Name switch
-        {
-            "scarlet" => "Scarlet edition  ⌄",
-            "violet" => "Violet edition  ⌄",
-            _ => "Edition  ⌄",
-        };
-        pageEdition.ForeColor = Theme.Muted;
         pageCrumb.Location = new Point(inset, (pageHeader.Height - pageCrumb.Height) / 2);
-        pageEdition.Location = new Point(Math.Max(inset, pageHost.ClientSize.Width - inset - pageEdition.Width),
-                                        (pageHeader.Height - pageEdition.Height) / 2);
         sidebarEdition.Text = Theme.Current.Name switch
         {
             "scarlet" => "Scarlet · Windows",
@@ -1306,7 +1300,7 @@ partial class MainForm : Form
         bool built = targetBox.Text != "" && File.Exists(Builder.Exe(targetBox.Text));
         Select(fbGame, built && Builder.Game(targetBox.Text) == "scarlet" ? "Scarlet" : "Violet", "Violet");
         Select(fbUpdate, built || updateBox.Text != "" ? "Yes" : "No", "Yes");
-        Select(fbDlc, dlcBox.Text != "" ? "Yes" : "No", "No");
+        Select(fbDlc, (built ? Builder.HasDlc(targetBox.Text) : dlcBox.Text != "") ? "Yes" : "No", "No");
         Select(fbWindows, Feedback.WindowsName(), "Windows 11");
         fbNote.Text = "Reading your PC's hardware …";
         var s = await Feedback.Detect();

@@ -396,8 +396,7 @@ partial class MainForm
     readonly HomeFact versionFact = new() { Caption = "Game version", Glyph = Theme.GlyphCheck };
     readonly HomeFact dlcFact = new() { Caption = "Additional content", Glyph = Theme.GlyphGame };
     readonly HomeFact playedFact = new() { Caption = "Last played", Glyph = Theme.GlyphHistory };
-    readonly Button heroPlay = Theme.Button("Play game", true, Theme.GlyphPlay), heroFolder = Theme.Button("Open game folder", glyph: Theme.GlyphFolder),
-                    heroSetup = Theme.Button("Go to Setup", true, Theme.GlyphSetup);
+    readonly Button heroSetup = Theme.Button("Go to Setup", true, Theme.GlyphSetup);
     readonly FlowLayoutPanel teamRow = new() { Dock = DockStyle.Top, AutoSize = true, BackColor = Theme.Back, WrapContents = true };
     readonly Label teamTitle = Theme.Label("Your current team", 15f, style: FontStyle.Bold);
 
@@ -463,18 +462,12 @@ partial class MainForm
         hero.Height = 330;
         heroText.BackColor = heroTitle.BackColor = heroStatus.BackColor = Color.Transparent;
         heroText.AutoSize = heroTitle.AutoSize = heroStatus.AutoSize = false;
-        heroPlay.Font = new Font("Segoe UI Semibold", 10.5f);
-        heroPlay.Size = new Size(145, 42);
         heroSetup.Size = new Size(160, 42);
-        heroFolder.Size = new Size(190, 42);
-        foreach (var button in new[] { heroPlay, heroSetup, heroFolder })
-        {
-            button.BackColor = Color.Transparent;
-            ((RoundButton)button).Radius = 12;
-        }
-        hero.Controls.AddRange(new Control[] { heroStatus, heroTitle, heroText, heroPlay, heroSetup, heroFolder });
+        heroSetup.BackColor = Color.Transparent;
+        ((RoundButton)heroSetup).Radius = 12;
+        hero.Controls.AddRange(new Control[] { heroStatus, heroTitle, heroText, heroSetup });
         hero.Resize += (_, _) => PlaceHeroControls();
-        foreach (var button in new[] { heroPlay, heroSetup, heroFolder }) button.VisibleChanged += (_, _) => PlaceHeroControls();
+        heroSetup.VisibleChanged += (_, _) => PlaceHeroControls();
         var body = new Surface { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 14, 0, 20),
             BackColor = Theme.Back, Glow = false };
         var facts = new TableLayoutPanel { Dock = DockStyle.Top, Height = 73, ColumnCount = 3, BackColor = Theme.Back };
@@ -494,13 +487,7 @@ partial class MainForm
         body.Controls.Add(facts);
         page.Controls.Add(body);
         page.Controls.Add(hero);
-        heroPlay.Click += (_, _) => Play();
         heroSetup.Click += (_, _) => Show("Setup");
-        heroFolder.Click += (_, _) =>
-        {
-            string root = Builder.Root(targetBox.Text);
-            if (Directory.Exists(root)) Process.Start(new ProcessStartInfo(root) { UseShellExecute = true });
-        };
         teamRow.SizeChanged += (_, _) => LayoutTeam();
         return page;
     }
@@ -512,13 +499,7 @@ partial class MainForm
         heroStatus.SetBounds(x, 38, copyWidth, 18);
         heroTitle.SetBounds(x, 141, copyWidth, 72);
         heroText.SetBounds(x, 220, copyWidth, 42);
-        heroPlay.Width = copyWidth < 350 ? 110 : 145;
-        heroFolder.Width = copyWidth < 350 ? 160 : 190;
-        foreach (var button in new[] { heroPlay, heroSetup, heroFolder }.Where(b => b.Visible))
-        {
-            button.Location = new Point(x, 271);
-            x += button.Width + 10;
-        }
+        heroSetup.Location = new Point(x, 271);
     }
 
     void LayoutTeam()
@@ -545,10 +526,7 @@ partial class MainForm
         heroText.Text = cancel != null ? "Building your PC version…" : built
             ? "Your game is built and ready. Jump back in, or manage your installation."
             : "Choose your own game files to get started.";
-        heroPlay.Visible = built;
-        heroFolder.Visible = built;
         heroSetup.Visible = !built;
-        heroPlay.Enabled = built && cancel == null;
 
         versionFact.Value = built ? "4.0.0" : "Not installed";
         versionFact.Sub = built ? "Latest installed build" : "Selected during setup";

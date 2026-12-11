@@ -59,7 +59,7 @@ sealed class PadMouseFilter(Form owner, Action useMouse) : IMessageFilter
 partial class MainForm
 {
     readonly System.Windows.Forms.Timer padTimer = new() { Interval = 30 };
-    int padIndex;            // the sidebar entry the pad is on: the tabs in order, then Play
+    int padIndex;            // the sidebar entry the pad is on: tabs, Play, then Open game folder
     bool padInPage;          // the pad works inside the page
     ushort padHeld;          // buttons and directions held at the last poll
     bool padArmed;           // wait for neutral after focus loss or reconnect; a held Start must not launch a game
@@ -136,7 +136,7 @@ partial class MainForm
     // ---- the sidebar
     void PadInSidebar(ushort pressed)
     {
-        int count = padTabs.Count + 1;   // + Play
+        int count = padTabs.Count + 2;
         if ((pressed & Pad.Up) != 0) padIndex = (padIndex + count - 1) % count;
         if ((pressed & Pad.Down) != 0) padIndex = (padIndex + 1) % count;
         if ((pressed & (Pad.Up | Pad.Down)) != 0)
@@ -147,6 +147,7 @@ partial class MainForm
         if ((pressed & Pad.A) != 0)
         {
             if (padIndex == padTabs.Count) { if (playButton.Enabled) playButton.PerformClick(); return; }
+            if (padIndex == padTabs.Count + 1) { openGameFolder.PerformClick(); return; }
             Show(padTabs[padIndex]);
             var page = pages[padTabs[padIndex]].Page;
             padInPage = true;
@@ -163,8 +164,10 @@ partial class MainForm
     {
         foreach (var (key, (nav, _)) in pages) nav.PadCursor = Pad.Active && !padInPage && padIndex < padTabs.Count && padTabs[padIndex] == key;
         if (!padInPage && padIndex == padTabs.Count) playButton.Focus();
+        else if (!padInPage && padIndex == padTabs.Count + 1) openGameFolder.Focus();
         else if (!padInPage) ActiveControl = null;
         playButton.Invalidate();
+        openGameFolder.Invalidate();
         padBack.Visible = Pad.Active && padInPage;
     }
 

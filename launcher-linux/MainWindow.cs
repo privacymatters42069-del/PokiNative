@@ -55,7 +55,7 @@ sealed class MainWindow : Window
     FileSystemWatcher? teamWatcher;
     ContentControl? homeTeam;
     LinuxGamepad? gamepad;
-    Button? homePlay;
+    readonly Button openGameFolder;
     int padIndex;
     uint padHeld;
     bool padArmed;
@@ -199,8 +199,16 @@ sealed class MainWindow : Window
             };
             navigation.Add(button); sidebar.Children.Add(button);
         }
-        var manageInstallation = Action("Manage installation", () => { Setup(); return Task.CompletedTask; });
-        manageInstallation.FontSize = 10;
+        openGameFolder = Action("Open game folder", () =>
+        {
+            if (!File.Exists(Install.Game(state.Target)) || !Directory.Exists(state.Target))
+                throw new IOException("Set up the game first.");
+            Install.Open(state.Target); return Task.CompletedTask;
+        });
+        openGameFolder.FontSize = 10;
+        openGameFolder.GotFocus += (_, _) => openGameFolder.BorderBrush = Brush.Parse(AccentBright);
+        openGameFolder.LostFocus += (_, _) =>
+            openGameFolder.BorderBrush = Brush.Parse(Scarlet() ? "#1AFFB8AB" : "#17E0D6FF");
         var installationCard = new Border
         {
             Background = Brush.Parse("#14FFFFFF"),
@@ -208,7 +216,7 @@ sealed class MainWindow : Window
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(13),
             Padding = new Thickness(10),
-            Child = Stack(Text("Linux AppImage", 11), Text("x86-64 · " + Program.DisplayVersion, 9, MutedText), manageInstallation),
+            Child = Stack(Text("Linux AppImage", 11), Text("x86-64 · " + Program.DisplayVersion, 9, MutedText), openGameFolder),
         };
         ((StackPanel)installationCard.Child).Spacing = 6;
         var sidebarFooter = new StackPanel { Spacing = 10, Margin = new Thickness(14, 0, 14, 14), Width = 162 };
@@ -346,21 +354,7 @@ sealed class MainWindow : Window
         {
             Spacing = 14, MaxWidth = 1220, HorizontalAlignment = HorizontalAlignment.Stretch,
         };
-        var header = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            MinHeight = 68, Margin = new Thickness(0, 0, 0, 2),
-        };
-        var badge = new Border
-        {
-            Background = CardSurface, BorderBrush = Brush.Parse(Scarlet() ? "#1AFFB8AB" : "#17E0D6FF"),
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(11, 6),
-            Child = Text((Scarlet() ? "Scarlet" : "Violet") + " edition  ⌄", 10, AccentBright),
-        };
-        Grid.SetColumn(badge, 1);
-        header.Children.Add(badge);
         body.HorizontalAlignment = HorizontalAlignment.Stretch;
-        shell.Children.Add(header);
         shell.Children.Add(body);
         return shell;
     }
@@ -446,7 +440,7 @@ sealed class MainWindow : Window
 
     void PadInSidebar(uint pressed)
     {
-        int count = navigation.Count + 1;
+        int count = navigation.Count + 2;
         if ((pressed & LinuxGamepad.UpButton) != 0) padIndex = (padIndex + count - 1) % count;
         if ((pressed & LinuxGamepad.DownButton) != 0) padIndex = (padIndex + 1) % count;
         if ((pressed & (LinuxGamepad.UpButton | LinuxGamepad.DownButton)) != 0)
@@ -456,6 +450,11 @@ sealed class MainWindow : Window
         if (padIndex == navigation.Count)
         {
             RunControllerAction(StartGame);
+            return;
+        }
+        if (padIndex == navigation.Count + 1)
+        {
+            if (openGameFolder.IsEffectivelyEnabled) openGameFolder.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             return;
         }
         padInPage = true;
@@ -471,7 +470,12 @@ sealed class MainWindow : Window
         {
             SelectNavigation(0);
             navigationPages[0]();
-            if (homePlay != null) FocusController(homePlay);
+            navigation[0].Focus();
+            return;
+        }
+        if (padIndex == navigation.Count + 1)
+        {
+            openGameFolder.Focus();
             return;
         }
         SelectNavigation(padIndex);
@@ -656,9 +660,6 @@ sealed class MainWindow : Window
     void Home()
     {
         bool installed = File.Exists(Install.Game(state.Target));
-        var play = Action(installed ? "▶  Play game" : "Set up now", () =>
-        { StartGame(); return Task.CompletedTask; }, true);
-        homePlay = play;
         var heroBody = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
         var banner = new Border
         {
@@ -671,20 +672,18 @@ sealed class MainWindow : Window
         var logo = new Image { Source = Art("logo-" + (Scarlet() ? "scarlet" : "violet") + ".png"),
             Width = 180, Height = 64, Stretch = Stretch.Uniform,
             HorizontalAlignment = HorizontalAlignment.Left };
-        var actions = new WrapPanel();
-        play.Margin = new Thickness(0, 0, 8, 8);
-        actions.Children.Add(play);
-        if (installed) actions.Children.Add(Action("Open game folder", () =>
-        {
-            if (!Directory.Exists(state.Target)) throw new IOException("Set up the game first.");
-            Install.Open(state.Target); return Task.CompletedTask;
-        }));
         var heroCopy = Stack(
             Text(installed ? "READY TO PLAY  ·  LOCAL BUILD" : "GET STARTED", 9, AccentBright),
             logo,
             Text(installed ? "Your next adventure\nstarts here." : "Build your PC version\nand play.", 22),
-            Text(installed ? "Your game is built and ready. Jump back in, or manage your installation." : "Choose your own game files to get started.", 11, MutedText),
-            actions);
+            Text(installed ? "Your game is built and ready. Jump back in, or manage your installation." : "Choose your own game files to get started.", 11, MutedText));
+        if (!installed)
+        {
+            var setupAction = Action("Set up now", () => { StartGame(); return Task.CompletedTask; }, true);
+            setupAction.HorizontalAlignment = HorizontalAlignment.Left;
+            setupAction.Margin = new Thickness(0, 0, 8, 8);
+            heroCopy.Children.Add(setupAction);
+        }
         heroCopy.Spacing = 6;
         heroCopy.VerticalAlignment = VerticalAlignment.Center;
         var heroPanel = new Border

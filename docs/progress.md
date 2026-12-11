@@ -1,5 +1,45 @@
 # Progress
 
+## Move Open game folder to the sidebar (2026-12-11)
+
+- Replaced Manage installation with Open game folder in the Windows and Linux sidebars and removed the folder action from the Home artwork. The pre-installation Setup action remains on Home; the sidebar folder action reports when setup is needed. Both launchers allow controller selection of the sidebar action.
+- Changed: `launcher/MainForm.cs`, `launcher/Home.cs`, `launcher/PadNav.cs`, `launcher-linux/MainWindow.cs`, `launcher/home-screen-mockup.html`, `docs/launcher.md`, `docs/launcher-linux.md`, and this entry.
+- Verification: Windows and Linux launcher builds succeeded with 0 warnings and 0 errors; `tools/check_launcher.py` passed; the Linux launcher self-check passed all 55 checks; `git diff --check` passed.
+- Limitation: the updated layout, folder action, and controller selection have not been verified interactively on either platform.
+- Next: open the rebuilt launchers, confirm the sidebar layout, and test the folder action with a mouse and controller.
+
+## Remove Play game from the Home banner (2026-12-11)
+
+- Removed the Play game button from the Windows and Linux Home banners. The Windows sidebar Play game button remains; Home still offers Setup before installation and Open game folder after installation. Updated the Linux controller focus guidance and the launcher mockup.
+- Changed: `launcher/Home.cs`, `launcher-linux/MainWindow.cs`, `launcher/home-screen-mockup.html`, `docs/launcher.md`, `docs/launcher-linux.md`, and this entry.
+- Verification: Windows and Linux launcher builds succeeded with 0 warnings and 0 errors; `tools/check_launcher.py` passed every check; source search found no Home-banner Play game controls; `git diff --check` passed.
+- Limitation: the updated Home banners still need visual confirmation in both launchers.
+- Next: open both launchers and confirm the Home banner shows only the intended action.
+
+## Correct DLC detection in Windows feedback (2026-12-11)
+
+- The Windows Feedback page now uses the same installed DLC detection as Home when a game is built, rather than relying on the selected Setup file. Before installation it still uses the selected DLC file, and the field remains editable.
+- Changed: `launcher/MainForm.cs`, `docs/launcher.md`, and this entry. Reviewed Linux; it has no Feedback page.
+- Verification: Windows launcher build succeeded with 0 warnings and 0 errors; `tools/check_launcher.py` passed. A temporary Windows Forms test exercised installed DLC without a selected file, no installed DLC with a selected file, both pre-installation choices, and retaining a manual edit; all passed. `git diff --check` passed.
+- Limitation: Feedback still fills its fields once per launcher session, as before; the change has not been confirmed against the maintainer's installation.
+- Next: open the rebuilt Windows launcher, visit Feedback, and confirm DLC reads Yes for the installed game.
+
+## Remove the top-right edition badge (2026-12-11)
+
+- Removed the edition label and dropdown arrow from the top-right header on the Windows and Linux launchers. Automatic edition theming and manual launcher-colour settings remain unchanged.
+- Changed: `launcher/MainForm.cs`, `launcher-linux/MainWindow.cs`, `docs/launcher.md`, `docs/launcher-linux.md`, and this entry.
+- Verification: Windows and Linux launcher builds succeeded with 0 warnings and 0 errors; `tools/check_launcher.py` passed every check; `git diff --check` passed; source search found no remaining top-right edition labels or arrows.
+- Limitation: the updated headers still need visual confirmation in both launchers.
+- Next: open both launchers and confirm the top-right edition badge is absent.
+
+## Make the Windows edition label easier to read (2026-12-11)
+
+- Increased the Windows sidebar's edition label font slightly, from 7.2 to 8.5 points after theme scaling, so "Violet · Windows" is easier to read. Reviewed Linux; its sidebar subtitle shows "Linux · [version]" rather than the game edition, so no Linux change was needed.
+- Changed: `launcher/MainForm.cs` and this entry.
+- Verification: Windows launcher build succeeded with 0 warnings and 0 errors; `tools/check_launcher.py` passed every check; `git diff --check` passed.
+- Limitation: the updated label still needs visual confirmation in the rebuilt launcher.
+- Next: open the rebuilt Windows launcher and confirm the edition label is slightly easier to read without crowding the title.
+
 ## Add default settings actions to both launchers (2026-12-11)
 
 - Added a Default settings button beside Save settings in the Windows and Linux launchers. It restores the launcher's platform-specific game defaults and saves them immediately; launcher colour is unchanged.
