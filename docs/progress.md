@@ -1,5 +1,13 @@
 # Progress
 
+## Honor frame sync with FSR 3 frame generation (2026-12-12)
+
+- Removed the FSR 3 mailbox override: the shared Vulkan present path now uses the selected FIFO, mailbox, or immediate frame-sync mode. Unsupported selections still fall back to FIFO, with the requested and active modes logged. This applies to Windows and Linux.
+- Changed: `runtime/gfx_present.c`, `docs/launcher.md`, `docs/launcher-linux.md`, `docs/roadmap.md`, and this entry.
+- Verification: `tools/check_compile.py` passed all 135 files; a compiled probe of the present-mode selector passed FIFO, mailbox, immediate, and unavailable-mode fallback cases; `git diff --check` passed.
+- Limitations: the probe uses simulated Vulkan present modes, not a real driver or gameplay. FIFO may constrain source FPS, and neither successful present calls nor this change prove smooth displayed frames.
+- Next: rebuild the game, select 30 FPS, FSR 3 2x, and V-Sync (FIFO) on a 60 Hz display, then check the active mode and measure displayed cadence; compare mailbox and immediate.
+
 ## Fix the F1 menu accent declaration (2026-12-11)
 
 - Declared `menu_accent` before the software-keyboard layout uses it, fixing the undeclared identifier without changing the edition colours.

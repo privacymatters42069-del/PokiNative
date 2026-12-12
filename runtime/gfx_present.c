@@ -250,10 +250,7 @@ static const char *g_present_got = "";   // the TOTK_VK_PRESENT value of the mod
 
 static VkPresentModeKHR pick_present_mode(VkPhysicalDevice pd) {
     const char *e = cfg_value("TOTK_VK_PRESENT");
-    int fsr3_fg = cfg_bool("TOTK_FSR3_FG") && cfg_int("TOTK_FRAMEGEN") < 2;
-    // FIFO can block the source while the generated/original pair waits for two refreshes.
-    VkPresentModeKHR want = fsr3_fg ? VK_PRESENT_MODE_MAILBOX_KHR
-                          : !strcmp(e, "mailbox") ? VK_PRESENT_MODE_MAILBOX_KHR
+    VkPresentModeKHR want = !strcmp(e, "mailbox") ? VK_PRESENT_MODE_MAILBOX_KHR
                           : !strcmp(e, "immediate") ? VK_PRESENT_MODE_IMMEDIATE_KHR : VK_PRESENT_MODE_FIFO_KHR;
     uint32_t n = 0;
     vkGetPhysicalDeviceSurfacePresentModesKHR(pd, g_surface, &n, NULL);
@@ -265,12 +262,13 @@ static VkPresentModeKHR pick_present_mode(VkPhysicalDevice pd) {
     const char *name = got == VK_PRESENT_MODE_MAILBOX_KHR ? "mailbox" : got == VK_PRESENT_MODE_IMMEDIATE_KHR ? "immediate" : "fifo";
     __atomic_store_n(&g_present_got, name, __ATOMIC_RELEASE);
     static int logged = -1;   // the mode last logged: a change from the menu shows in the log
-    if ((int)got != logged) {
+    static char requested[16];
+    if ((int)got != logged || strncmp(requested, e, sizeof requested - 1)) {
         logged = (int)got;
+        snprintf(requested, sizeof requested, "%s", e);
         rt_log("gfx: present mode %s (TOTK_VK_PRESENT=%s)", name, e);
+        if (got != want) rt_log("gfx: requested present mode %s unavailable; using fifo", e);
     }
-    if (fsr3_fg && got != VK_PRESENT_MODE_MAILBOX_KHR)
-        rt_log("gfx: mailbox unavailable; FSR 3 frame generation uses FIFO pacing");
     return got;
 }
 
