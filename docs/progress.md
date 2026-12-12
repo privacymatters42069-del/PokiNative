@@ -1,5 +1,13 @@
 # Progress
 
+## Pass the launcher version into game builds (2026-12-12)
+
+- Fixed the overlay showing `development` instead of a version in packaged builds: the Windows payload excludes the launcher project that the game builder previously used as its fallback. Both Windows and Linux launchers now pass their own version to the game builder, which uses it ahead of source-tree metadata. Changes to the launcher version or test label trigger a game rebuild without forcing shader preparation.
+- Changed: `launcher/Builder.cs`, `launcher-linux/Services.cs`, `tools/build_game.py`, `tools/setup_build.py`, `tests/test_build_game_metadata.py`, `tests/test_setup_shaders_plan.py`, and this entry.
+- Verification: the new packaged-build and rebuild-planning tests failed before the fix and passed afterward; all 15 focused tests passed. Windows and Linux launcher projects built with 0 warnings and 0 errors; Pylance reported no syntax errors in the changed Python files; the launcher check passed in the repository virtual environment; `git diff --check` passed. System Python lacks `lz4` and `cryptography`.
+- Limitations: no packaged launcher or game was built or tested in-game. A direct build without launcher metadata or source version files still displays `development`.
+- Next: package the updated launcher, rebuild the game through it, and confirm the version number and build type in both overlay modes.
+
 ## Show the PokiNative build type in the in-game overlay (2026-12-12)
 
 - Replaced the overlay's `Game build ...` label in both FPS-only and full modes with `PokiNative (<launcher version>) Development Build`. Test launchers pass their existing `TEST` build label into the native build, which displays `PokiNative (<launcher version>) Test Build`; ordinary launchers remain development builds.

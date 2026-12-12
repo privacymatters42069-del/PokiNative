@@ -75,6 +75,23 @@ class ShadersPlanTests(unittest.TestCase):
     def test_nothing_changed_plans_nothing(self):
         self.assertEqual(self.planned(), set())
 
+    def test_launcher_version_change_rebuilds_without_preparing_shaders(self):
+        with mock.patch.dict('os.environ', {'KARPUR_LAUNCHER_VERSION': '0.7.0.8'}):
+            planned = self.planned()
+            self.state['hashes']['build'] = setup_build.inputs_hash('build')
+            self.assertEqual(self.planned(), set())
+        self.assertIn('build', planned)
+        self.assertIn('selftest', planned)
+        self.assertNotIn('shaders', planned)
+
+    def test_build_label_change_rebuilds_without_preparing_shaders(self):
+        with mock.patch.dict('os.environ', {'KARPUR_LAUNCHER_VERSION': '0.7.0', 'KARPUR_BUILD_LABEL': ''}):
+            self.state['hashes']['build'] = setup_build.inputs_hash('build')
+            with mock.patch.dict('os.environ', {'KARPUR_BUILD_LABEL': 'TEST'}):
+                planned = self.planned()
+        self.assertIn('build', planned)
+        self.assertNotIn('shaders', planned)
+
     def test_unrelated_runtime_change_skips_shaders(self):
         self.change('runtime/unrelated.c', 'changed\n')
         planned = self.planned()

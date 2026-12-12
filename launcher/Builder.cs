@@ -168,6 +168,7 @@ class Builder
         psi.Environment["PYTHONIOENCODING"] = "utf-8";
         psi.Environment["PYTHONUNBUFFERED"] = "1";
         psi.Environment["KARPUR_BUILD_LABEL"] = Program.IsTestBuild ? "TEST" : "";
+        psi.Environment["KARPUR_LAUNCHER_VERSION"] = Program.Version;
 
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("Python could not be started");
         using var reg = cancel.Register(() => { try { p.Kill(entireProcessTree: true); } catch { } });

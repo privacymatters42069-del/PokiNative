@@ -283,6 +283,9 @@ GAMES = {'01008F6008C5E000': 'violet', '0100A3D008C5C000': 'scarlet'}
 
 def inputs_hash(step):
     h = hashlib.sha256()
+    if step == 'build' and os.environ.get('KARPUR_LAUNCHER_VERSION'):
+        for key in ('KARPUR_LAUNCHER_VERSION', 'KARPUR_BUILD_LABEL'):
+            h.update(key.encode() + b'\0' + os.environ.get(key, '').encode() + b'\0')
     for pattern in STEP_INPUTS.get(step, []):
         for f in sorted(ROOT.glob(pattern)):
             if f.is_file() and '__pycache__' not in f.parts:

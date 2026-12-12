@@ -371,7 +371,10 @@ def npdm_program_id(exefs):
 
 
 def port_version():
-    """Prefer a release VERSION file, then the launcher project version, then identify an unversioned source tree."""
+    """Use the building launcher version, or fall back to source-tree version metadata."""
+    launcher_version = os.environ.get('KARPUR_LAUNCHER_VERSION', '').strip()
+    if launcher_version:
+        return launcher_version
     path = ROOT / 'VERSION'
     if path.is_file():
         return path.read_text(encoding='utf-8').strip()

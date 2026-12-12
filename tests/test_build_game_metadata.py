@@ -9,6 +9,21 @@ import build_game
 
 
 class BuildGameMetadataTests(unittest.TestCase):
+    def test_launcher_version_is_used_for_packaged_builds_and_overrides_source_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(build_game, "ROOT", root), patch.dict(
+                "os.environ", {"KARPUR_LAUNCHER_VERSION": "0.7.0.8"}
+            ):
+                self.assertEqual(build_game.port_version(), "0.7.0.8")
+                (root / "VERSION").write_text("0.6.0+old", encoding="utf-8")
+                self.assertEqual(build_game.port_version(), "0.7.0.8")
+                with patch.object(build_game, "plugin_entries", return_value=[]):
+                    source = build_game.module_glue(
+                        [], [], {}, {"exefs": Path("exefs"), "romfs": Path("romfs"), "profile": Path("profile")}, 0
+                    )
+                self.assertIn('const char rt_port_version[] = "0.7.0.8";', source)
+
     def test_port_version_prefers_release_file_then_launcher_version(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
