@@ -209,7 +209,7 @@ Your base game is an `.nsp` or `.nup`, or an `.xci` converted from one. The game
 <details>
 <summary><b> Does PokiNative support mods? (Like Compass)</b></summary>
 
-The short answer is yes, Compass for example needs a conversion tool made by @finalpantasy for now https://github.com/privacymatters42069-del/pokinative-compass-converter
+The short answer is yes, Compass for example needs a conversion tool made by @finalpantasy for now [link](https://github.com/privacymatters42069-del/pokinative-compass-converter)
 
 PokiNative can run experimental RomFS replacement mods: mods that replace a file already in the game, such as textures (.bntx), if the game’s file format is supported. You can add them as a folder or .zip in the launcher’s Mods tab. Mods that add new files aren’t supported, and only a few mods have been tested, so they may cause crashes. [See launcher mod notes.](https://github.com/privacymatters42069-del/PokiNative/blob/testing/docs/launcher.md)
 
