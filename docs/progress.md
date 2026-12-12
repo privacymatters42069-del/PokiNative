@@ -1,5 +1,13 @@
 # Progress
 
+## Correct the Linux launcher settings self-check (2026-12-12)
+
+- Updated `launcher-linux/SelfCheck.cs` to expect a fresh Linux run-ahead default of `1` to stay out of the settings file, check that an explicit `0` survives repeated saves, and verify that existing run-ahead and replay-async overrides can return to their defaults. Launcher behavior is unchanged; the Windows default remains `0` and needs no corresponding test change.
+- Changed: `launcher-linux/SelfCheck.cs` and this entry.
+- Verification: the Linux launcher built on Windows with 0 warnings and 0 errors; `git diff --check` passed. The self-check was started, but stopped before reaching the settings checks because a game process was running.
+- Limitations: the corrected self-check has not completed locally; WSL could not start because its virtual disk was missing.
+- Next: close the game and run `dotnet run --project launcher-linux\KarPurLauncher.Linux.csproj -- --self-check` on Windows, then rerun Linux CI.
+
 ## Disable run-ahead by default on Windows (2026-12-12)
 
 - Windows now defaults `RUN_AHEAD` to `0` and `REPLAY_ASYNC` to `0`, with Windows launcher, F1 menu presets, and default-settings fallback selecting both features off. Linux and Steam Deck remain at `RUN_AHEAD=1` and `REPLAY_ASYNC=0`; the Steam Deck profile also keeps its explicit run-ahead value.

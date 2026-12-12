@@ -358,6 +358,7 @@ static class SelfCheck
                 ini.Get("submit_defer") == "0" && ini.Get("hot_cool") == "0" &&
                 ini.Get("readback_guard") == null && ini.Get("fps_limit") == null &&
                 ini.Get("acquire_ahead") == null && ini.Get("core_lazy") == null &&
+                ini.Get("run_ahead") == null && ini.Get("replay_async") == null &&
                 ini.Get("output_res") == "800x450" && ini.Get("svhost_test") == "1" && ini.Get("volume") == "75" &&
                 File.ReadAllText(iniPath).Contains("# keep this"),
                 "settings preserve values and comments, while aggressive stutter and other defaults stay out of the file");
@@ -379,21 +380,25 @@ static class SelfCheck
                 "FSR 3 frame generation works as a separate launcher option and clears conflicting DLSS frame generation");
             Install.SaveSettings(install, "60", "1280x800", true, "fsr", "fifo", "fps",
                 gpu: "Synthetic GPU", safeSubmit: true, keepHotMemory: false, stutter: "off",
-                runAhead: "1", replayAsync: true);
+                runAhead: "0", replayAsync: true);
             var optOut = new Ini(iniPath);
             optOut.Set("performance", "readback_guard", "0");
             optOut.Save();
             Install.SaveSettings(install, "60", "1280x800", true, "fsr", "fifo", "fps",
                 gpu: "Synthetic GPU", safeSubmit: true, keepHotMemory: false, stutter: "off",
-                runAhead: "1", replayAsync: true);
+                runAhead: "0", replayAsync: true);
             var saved = new Ini(iniPath);
             Check(saved.Get("hot_cool") == "300" && saved.Get("readback_guard") == "0" &&
-                saved.Get("run_ahead") == "1" && saved.Get("replay_async") == "1" &&
+                saved.Get("run_ahead") == "0" && saved.Get("replay_async") == "1" &&
                 saved.Get("acquire_ahead") == "0" && saved.Get("core_lazy") == "0" &&
                 saved.Get("fsr3") == "0" && saved.Get("fsr3_out") == "game" &&
                 saved.Get("fsr3_fg") == "0" &&
                 saved.Get("fps_limit") == null,
                 "saved stutter Off and run-ahead values, disabled FSR 3, hot memory reset and readback guard opt-out are preserved");
+            Install.SaveSettings(install, "60", "1280x800", true, "fsr", "fifo", "fps", runAhead: "1");
+            var restoredDefaults = new Ini(iniPath);
+            Check(restoredDefaults.Get("run_ahead") == "1" && restoredDefaults.Get("replay_async") == "0",
+                "existing run-ahead and replay async overrides return to their Linux defaults");
             File.WriteAllText(iniPath, "# keep this\n[display]\nvolume = 75\n");
             Install.SaveSettings(install, "60", "1280x800", true, "fsr", "fifo", "fps", gpu: "Synthetic GPU");
             var pinnedOutput = new Ini(iniPath);
