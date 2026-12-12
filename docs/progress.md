@@ -1,5 +1,13 @@
 # Progress
 
+## Show the PokiNative build type in the in-game overlay (2026-12-12)
+
+- Replaced the overlay's `Game build ...` label in both FPS-only and full modes with `PokiNative (<launcher version>) Development Build`. Test launchers pass their existing `TEST` build label into the native build, which displays `PokiNative (<launcher version>) Test Build`; ordinary launchers remain development builds.
+- Changed: `runtime/host.h`, `runtime/ui/menu.cpp`, `runtime/ui_text.c`, `tools/build_game.py`, `launcher/Program.cs`, `launcher/Builder.cs`, `launcher-linux/Program.cs`, `launcher-linux/Services.cs`, `tools/check_launcher.py`, `tests/test_build_game_metadata.py`, and this entry.
+- Verification: focused metadata and launcher-version tests passed; the launcher consistency check passed all functional checks but reported the pre-existing missing `lz4` and `cryptography` dependencies in the tools check; `git diff --check` passed.
+- Limitations: the game and launchers were not rebuilt or visually tested in-game.
+- Next: rebuild a normal launcher and a test launcher, then confirm the exact overlay text in FPS-only and full performance modes.
+
 ## Correct the Linux launcher settings self-check (2026-12-12)
 
 - Updated `launcher-linux/SelfCheck.cs` to expect a fresh Linux run-ahead default of `1` to stay out of the settings file, check that an explicit `0` survives repeated saves, and verify that existing run-ahead and replay-async overrides can return to their defaults. Launcher behavior is unchanged; the Windows default remains `0` and needs no corresponding test change.

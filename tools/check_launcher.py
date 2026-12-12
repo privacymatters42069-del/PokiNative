@@ -418,9 +418,9 @@ def game_build_overlay_problems():
     for mode, source in (('full', full), ('FPS', fps)):
         if 'menu_text(UI_MENU_OV_BUILD), rt_port_version' not in source:
             problems.append(f'{mode} overlay does not use the executable-embedded game build version')
-    if '[UI_MENU_OV_BUILD] = "Game build %s"' not in ui_text:
+    if '[UI_MENU_OV_BUILD] = "PokiNative (%s) %s Build"' not in ui_text:
         problems.append('English game-build overlay label is missing')
-    if '[UI_MENU_OV_BUILD] = "Сборка игры %s"' not in ui_text:
+    if '[UI_MENU_OV_BUILD] = "PokiNative (%s) Сборка %s"' not in ui_text:
         problems.append('Russian game-build overlay label is missing')
     return problems
 

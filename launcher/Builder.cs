@@ -167,6 +167,7 @@ class Builder
         if (inp.Firmware != "") { psi.ArgumentList.Add("--firmware"); psi.ArgumentList.Add(inp.Firmware); }
         psi.Environment["PYTHONIOENCODING"] = "utf-8";
         psi.Environment["PYTHONUNBUFFERED"] = "1";
+        psi.Environment["KARPUR_BUILD_LABEL"] = Program.IsTestBuild ? "TEST" : "";
 
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("Python could not be started");
         using var reg = cancel.Register(() => { try { p.Kill(entireProcessTree: true); } catch { } });

@@ -18,6 +18,7 @@ static class Program
     static readonly string? SourceRevision = Metadata("KarPurSourceRevision");
     public static string Version => AssemblyVersion.ToString();
     public static string DisplayVersion => string.IsNullOrWhiteSpace(BuildLabel) ? Version : $"{Version} ({BuildLabel})";
+    public static bool IsTestBuild => string.Equals(BuildLabel, "TEST", StringComparison.OrdinalIgnoreCase);
     public static string GameBuildRevision =>
         string.IsNullOrWhiteSpace(SourceRevision) ? Version : $"{Version}+{SourceRevision}";
     public static string BuildRevision => Version;

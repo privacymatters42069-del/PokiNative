@@ -25,6 +25,7 @@ static class Program
             return string.IsNullOrWhiteSpace(BuildLabel) ? Version : $"{Version} ({BuildLabel})";
         }
     }
+    public static bool IsTestBuild => string.Equals(BuildLabel, "TEST", StringComparison.OrdinalIgnoreCase);
 
     // RecompLauncher sets RECOMPLAUNCHER=1 for every program it starts. It installs and updates PokiNative itself, so
     // the launcher's own update check and install stay off then: a replaced launcher would break its version tracking.

@@ -344,6 +344,7 @@ static class Install
         foreach (string arg in args) start.ArgumentList.Add(arg);
         start.Environment["PYTHONUNBUFFERED"] = "1";
         start.Environment["PYTHONIOENCODING"] = "utf-8";
+        start.Environment["KARPUR_BUILD_LABEL"] = Program.IsTestBuild ? "TEST" : "";
         using var process = Process.Start(start) ?? throw new IOException("Could not start the build process.");
         using var registration = token.Register(() => { try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } });
         async Task Read(StreamReader reader)

@@ -28,6 +28,12 @@ class BuildGameMetadataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.object(build_game, "ROOT", Path(directory)):
             self.assertEqual(build_game.port_version(), "development")
 
+    def test_port_build_type_uses_the_launcher_test_label(self):
+        with patch.dict("os.environ", {"KARPUR_BUILD_LABEL": "TEST"}):
+            self.assertEqual(build_game.port_build_type(), "Test")
+        with patch.dict("os.environ", {"KARPUR_BUILD_LABEL": ""}):
+            self.assertEqual(build_game.port_build_type(), "Development")
+
     def test_generated_metadata_separates_display_version_from_runtime_selector(self):
         with patch.object(build_game, "plugin_entries", return_value=[]), patch.object(
             build_game, "port_version", return_value="0.4.6.7"
@@ -43,6 +49,17 @@ class BuildGameMetadataTests(unittest.TestCase):
         self.assertIn("const int rt_game_version = 0;", source)
         self.assertIn('const char rt_game_version_text[] = "4.0.0";', source)
         self.assertIn('const char rt_port_version[] = "0.4.6.7";', source)
+        self.assertIn('const char rt_port_build_type[] = "Development";', source)
+
+        with patch.dict("os.environ", {"KARPUR_BUILD_LABEL": "TEST"}):
+            test_source = build_game.module_glue(
+                [],
+                [],
+                {},
+                {"exefs": Path("exefs"), "romfs": Path("romfs"), "profile": Path("profile")},
+                0,
+            )
+        self.assertIn('const char rt_port_build_type[] = "Test";', test_source)
 
 
 if __name__ == "__main__":

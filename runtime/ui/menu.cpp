@@ -62,6 +62,7 @@ double frame_step_limit_hz(void);
 int romfs_xbox_prompts_ready(void);
 int romfs_xbox_prompts_active(void);
 extern const char rt_port_version[];
+extern const char rt_port_build_type[];
 extern const char rt_game_version_text[];
 extern const uint64_t rt_application_id;
 }
@@ -1987,7 +1988,7 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
     if (s.gpu_name[0]) ImGui::TextDisabled("%s", s.gpu_name);
     if (s.cpu_name[0]) ImGui::TextDisabled("%s", s.cpu_name);
     char build[128];
-    snprintf(build, sizeof build, menu_text(UI_MENU_OV_BUILD), rt_port_version);
+    snprintf(build, sizeof build, menu_text(UI_MENU_OV_BUILD), rt_port_version, rt_port_build_type);
     ImGui::TextDisabled("%s", build);
     ImGui::End();
 }
@@ -1999,7 +2000,7 @@ static void perf_draw(const MenuTarget *t, float scale) {
     // with the menu open: under its window, over the dimming layout_menu drew before
     ImDrawList *dl = g_open.load(std::memory_order_relaxed) ? ImGui::GetBackgroundDrawList() : ImGui::GetForegroundDrawList();
     char build[128];
-    snprintf(build, sizeof build, menu_text(UI_MENU_OV_BUILD), rt_port_version);
+    snprintf(build, sizeof build, menu_text(UI_MENU_OV_BUILD), rt_port_version, rt_port_build_type);
     ImVec2 fps_sz = ImGui::CalcTextSize(g_perf_text);
     ImVec2 build_sz = ImGui::CalcTextSize(build);
     float pad = 6 * scale;

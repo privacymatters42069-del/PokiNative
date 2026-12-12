@@ -334,7 +334,8 @@ def module_glue(layout, linked, hashes, paths, application_id):
     # rt_game_version selects TotK's per-version constants; keep it at 0. The display text is independent.
     out += ['const int rt_game_version = 0;', f'const uint64_t rt_application_id = {application_id:#018x}ull;',
             f'const char rt_game_version_text[] = {c_string(GAME_DISPLAY_VERSION)};',
-            f'const char rt_port_version[] = {c_string(port_version())};', '']
+            f'const char rt_port_version[] = {c_string(port_version())};',
+            f'const char rt_port_build_type[] = {c_string(port_build_type())};', '']
     return '\n'.join(out)
 
 
@@ -380,6 +381,11 @@ def port_version():
         if version and version.strip():
             return version.strip()
     return 'development'
+
+
+def port_build_type():
+    """Return the visible build type supplied by the launcher that built the game."""
+    return 'Test' if os.environ.get('KARPUR_BUILD_LABEL', '').strip().upper() == 'TEST' else 'Development'
 
 
 def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=False, runtime_lib=None, make_lib=False):

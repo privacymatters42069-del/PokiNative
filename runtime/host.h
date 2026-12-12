@@ -251,6 +251,7 @@ extern const uint64_t rt_application_id;                  // the base game's tit
 extern const int rt_game_version;                          // the game build: 111 (1.1.1), 121 (1.2.1) or 143 (1.4.3)
 extern const char rt_game_version_text[];                  // display-only target version; does not select runtime constants
 extern const char rt_port_version[];                       // VERSION at the build's root: 0.1.0, 0.1.0+973c626 in a release
+extern const char rt_port_build_type[];                    // Test or Development, supplied by the launcher build
 #define RT_V111 (rt_game_version == 111)                    // 1.1.1: its own boot constants and data slots
 #define RT_V143 (rt_game_version >= 143)
 
