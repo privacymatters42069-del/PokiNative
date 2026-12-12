@@ -9,7 +9,7 @@
 
 **Quick start:** Use your own `.XCI`,`.NSP` or `.NUP`, the 4.0.0 update only (no other update works), and `prod.keys`; build with PokiNative's launcher or RecompLauncher.
 
-# Thank you all for over 14,000 downloads on Github, over 100 player reports on recomplauncher and 2k saves, Its so exciting and so fulfilling to know we all are enjoying Paldea, hopefully soon we can all enjoy it together! :) 
+# Thank you all for over 15,000 downloads on Github, over 100 player reports on recomplauncher and 2k saves, Its so exciting and so fulfilling to know we all are enjoying Paldea, hopefully soon we can all enjoy it together! :) 
 
 </div>
 
