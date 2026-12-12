@@ -2,6 +2,9 @@
 
 ![PokiNative](docs/images/pokinative-logo.png)
 
+# Read the following before install or if you have any questions, it may solve your issue and clarify the projects goals,limitations and its future
+## Join the discussion on [github!](https://github.com/privacymatters42069-del/PokiNative/discussions) or post an issue [here](https://github.com/privacymatters42069-del/PokiNative/issues) 
+
 
 **Pokémon Scarlet & Violet, recompiled into a native PC game.**
 
