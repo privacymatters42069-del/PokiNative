@@ -2,6 +2,9 @@
 
 ![PokiNative](docs/images/pokinative-logo.png)
 
+# Read the following before install or if you have any questions, it may solve your issue and clarify the projects goals,limitations and its future
+## Join the discussion on [github!](https://github.com/privacymatters42069-del/PokiNative/discussions) or post an issue [here](https://github.com/privacymatters42069-del/PokiNative/issues) 
+
 
 **Pokémon Scarlet & Violet, recompiled into a native PC game.**
 
@@ -207,6 +210,17 @@ Your base game is an `.nsp` or `.nup`, or an `.xci` converted from one. The game
 </details>
 
 <details>
+<summary><b> Does PokiNative support mods? (Like Compass)</b></summary>
+
+The short answer is yes, Compass for example needs a conversion tool made by @finalpantasy for now [link](https://github.com/privacymatters42069-del/pokinative-compass-converter)
+
+PokiNative can run experimental RomFS replacement mods: mods that replace a file already in the game, such as textures (.bntx), if the game’s file format is supported. You can add them as a folder or .zip in the launcher’s Mods tab. Mods that add new files aren’t supported, and only a few mods have been tested, so they may cause crashes. [See launcher mod notes.](https://github.com/privacymatters42069-del/PokiNative/blob/testing/docs/launcher.md)
+
+There’s also a separate, more advanced tool for some exefs plugin mods. It has limits—including one plugin per mod, and no replacement of the game’s main, sdk, or subsdk0 modules. It’s not the same as enabling a code mod in the launcher’s Mods tab. Details: [exefs plugin instructions.](https://github.com/privacymatters42069-del/PokiNative/blob/testing/docs/exefs-plugins.md)
+</details>
+
+
+<details>
 <summary><b>The game crashes right after the character creation</b></summary>
 
 In the launcher, open **Settings** and turn on **Compatibility mode**, then **Save settings**. This sends the game's graphics work to the GPU at once, instead of slightly delayed. Far trees may flicker a little more, and the frame rate can drop a little.
@@ -255,6 +269,8 @@ You add a few words, and with *Attach log* the end of the game's log. **Open on 
 - Online features (Union Circle, trading, Tera Raid matchmaking) are not available. **We are working on implemenation in the future**
 - The evolutions that would need a trade have an offline route instead (**No trade evolutions** in Settings); four of them take a level rather than their own item, because the game cannot name those items in an evolution condition.
 - People and Pokémon detail distance and the number of town people are configurable. Tree and grass visibility still follows the game's own streaming and culling decisions.
+- PokiNative can run experimental RomFS replacement mods: mods that replace a file already in the game, such as textures (.bntx), if the game’s file format is supported. You can add them as a folder or .zip in the launcher’s Mods tab. Mods that add new files aren’t supported, and only a few mods have been tested, so they may cause crashes. [See launcher mod notes.](https://github.com/privacymatters42069-del/PokiNative/blob/testing/docs/launcher.md)
+- There’s also a separate, more advanced tool for some exefs plugin mods. It has limits—including one plugin per mod, and no replacement of the game’s main, sdk, or subsdk0 modules. It’s not the same as enabling a code mod in the launcher’s Mods tab. Details: [exefs plugin instructions.](https://github.com/privacymatters42069-del/PokiNative/blob/testing/docs/exefs-plugins.md)
 
 ## How it works
 
