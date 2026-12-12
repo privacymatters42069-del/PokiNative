@@ -266,6 +266,8 @@ You add a few words, and with *Attach log* the end of the game's log. **Open on 
 - Online features (Union Circle, trading, Tera Raid matchmaking) are not available. **We are working on implemenation in the future**
 - The evolutions that would need a trade have an offline route instead (**No trade evolutions** in Settings); four of them take a level rather than their own item, because the game cannot name those items in an evolution condition.
 - People and Pokémon detail distance and the number of town people are configurable. Tree and grass visibility still follows the game's own streaming and culling decisions.
+- PokiNative can run experimental RomFS replacement mods: mods that replace a file already in the game, such as textures (.bntx), if the game’s file format is supported. You can add them as a folder or .zip in the launcher’s Mods tab. Mods that add new files aren’t supported, and only a few mods have been tested, so they may cause crashes. See launcher mod notes.
+- There’s also a separate, more advanced tool for some exefs plugin mods. It has limits—including one plugin per mod, and no replacement of the game’s main, sdk, or subsdk0 modules. It’s not the same as enabling a code mod in the launcher’s Mods tab. Details: exefs plugin instructions.
 
 ## How it works
 
