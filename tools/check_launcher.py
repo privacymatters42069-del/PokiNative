@@ -350,7 +350,7 @@ def f1_menu_preset_problems():
     value_indexes = {
         'TOTK_SHADOW_RES': 0, 'TOTK_AO': 1, 'TOTK_INDIRECT_LIGHT': 2,
         'TOTK_POPULATION': 3, 'TOTK_PEOPLE_SHOWN': 4, 'TOTK_PEOPLE_DETAIL': 5,
-        'TOTK_POKEMON_DETAIL': 6, 'TOTK_RUN_AHEAD': 8,
+        'TOTK_POKEMON_DETAIL': 6,
     }
     expected_names = ('Balanced', 'Performance', 'Quality')
     if any(len(csharp_rows.get(name, [])) != 9 for name in expected_names):
@@ -562,18 +562,30 @@ def main():
           'DLSS and DLAA presets remain Windows-only and preserve resolution')
 
     defaults = cfg_defaults()
+    text = (RUNTIME / 'cfg.c').read_text(encoding='utf-8')
     performance_problems = []
-    for key, value in (('ACQUIRE_AHEAD', '1'), ('CORE_LAZY', '1'), ('RUN_AHEAD', '1')):
+    for key, value in (('ACQUIRE_AHEAD', '1'), ('CORE_LAZY', '1')):
         if defaults.get(key) != value:
             performance_problems.append(f'{key} default is not {value}')
+    if '#ifdef _WIN32\n    {"RUN_AHEAD", "0"' not in text:
+        performance_problems.append('Windows RUN_AHEAD default is not 0')
+    if '#else\n    {"RUN_AHEAD", "1"' not in text:
+        performance_problems.append('Linux RUN_AHEAD default is not 1')
+    if '#ifdef _WIN32\n    {"ASYNC_PREEMPT", "1", "0|1|2", RESTART}, {"REPLAY_ASYNC", "0"' not in text:
+        performance_problems.append('Windows replay-async default is not off')
+    if '#else\n    {"ASYNC_PREEMPT", "1", "0|1|2", RESTART}, {"REPLAY_ASYNC", "0"' not in text:
+        performance_problems.append('Linux replay-async default is not off')
     windows = (LAUNCHER / 'MainForm.cs').read_text(encoding='utf-8')
     linux_window = (ROOT / 'launcher-linux' / 'MainWindow.cs').read_text(encoding='utf-8')
     linux_services = (ROOT / 'launcher-linux' / 'Services.cs').read_text(encoding='utf-8')
     for label, source, expected in (
         ('Windows Stutter reduction', windows,
          'Select(stutter, lazy != "0" ? "aggressive" : ahead != "0" ? "standard" : "off", "aggressive");'),
-        ('Windows Run-ahead preset fallback', windows, 'Select(runAhead, values.RunAhead, "1");'),
-        ('Windows Run-ahead', windows, 'Select(runAhead, built ? ini.Get("run_ahead") : null, "1");'),
+        ('Windows Run-ahead preset fallback', windows, 'Select(runAhead, "0", "0");'),
+        ('Windows Run-ahead', windows, 'Select(runAhead, built ? ini.Get("run_ahead") : null, "0");'),
+        ('Windows replay async default', windows, '?? "0") == "1"'),
+        ('Windows replay async restore default', windows, 'replayAsync.Checked = false'),
+        ('Windows replay async persistence', windows, 'replayAsync.Checked ? "1" : "0", replayAsync.Checked'),
         ('Windows missing stutter values', windows,
          'ini.Get("acquire_ahead") : null) ?? "1", lazy = (built ? ini.Get("core_lazy") : null) ?? "1"'),
         ('Windows acquire-ahead persistence', windows,
@@ -581,10 +593,11 @@ def main():
         ('Windows core-lazy persistence', windows,
          'ini.SetDefault("performance", "core_lazy", level == "aggressive" ? "1" : "0", level != "aggressive");'),
         ('Windows Aggressive label', windows, '("aggressive", "Aggressive (default)")'),
-        ('Windows Run-ahead label', windows, '("1", "1 submission in flight (default)")'),
+        ('Windows Run-ahead label', windows, 'RunAheads'),
         ('Linux Stutter reduction', linux_window,
          'lazy != "0" ? "aggressive" : ahead != "0" ? "standard" : "off"'),
         ('Linux Run-ahead', linux_window, 'ini.Get("run_ahead") ?? "1"'),
+        ('Linux replay async default', linux_window, 'ini.Get("replay_async") ?? "0"'),
         ('Linux missing stutter values', linux_window,
          'string lazy = ini.Get("core_lazy") ?? "1";\n        string ahead = ini.Get("acquire_ahead") ?? "1";'),
         ('Linux acquire-ahead persistence', linux_services,
@@ -596,7 +609,7 @@ def main():
         if expected not in source:
             performance_problems.append(f'{label} does not match the runtime default')
     check('performance defaults', performance_problems,
-          'Aggressive stutter reduction is the default; run-ahead defaults to one submission')
+          'Aggressive stutter reduction is the default; Windows run-ahead is off, Linux remains at one submission')
 
     missing_tools = [t for t in build_tools() if not (ROOT / t).is_file()]
     isolated = []

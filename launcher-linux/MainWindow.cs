@@ -1283,7 +1283,7 @@ sealed class MainWindow : Window
         var applyPresetButton = Action("Apply preset", () => { ApplyPerformancePreset(); return Task.CompletedTask; });
         applyPresetButton.IsEnabled = gameInstalled;
         var replayAsync = new CheckBox { Content = "Replay command buffers on a second thread",
-            IsChecked = (ini.Get("replay_async") ?? (OperatingSystem.IsWindows() ? "1" : "0")) == "1" };
+            IsChecked = (ini.Get("replay_async") ?? "0") == "1" };
         StyleOption(replayAsync);
         var present = ChoiceBox(["mailbox", "fifo", "immediate"], ini.Get("vk_present") ?? "mailbox");
         var overlay = ChoiceBox(["off", "fps", "full"], ini.Get("perf_overlay") ?? "off");

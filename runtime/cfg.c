@@ -152,22 +152,20 @@ static const CfgMeta metas[] = {
     {"STICK_DEADZONE", "8", "0..50", LIVE}, {"MOUSE_CAPTURE", "0", "0|1", RESTART}, {"MOUSE_SENS", "1", "0..10", LIVE},
     {"STICK_SWAP", "0", "0|1", LIVE}, {"CAMERA_INVERT_X", "0", "0|1", LIVE}, {"CAMERA_INVERT_Y", "0", "0|1", LIVE},
     {"MENU_LANG", "", "en|ru|de", LIVE},
-    // Both stutter-reduction stages default on. RUN_AHEAD defaults to 1: within the measured clean band (1..2 with
-    // the parts off) the game no longer waits on its own submit->replay->GPU chain each frame.
+    // Both stutter-reduction stages default on.
     {"ACQUIRE_AHEAD", "1", "0|1", RESTART}, {"CORE_LAZY", "1", "0|1", RESTART},
     {"SUBMIT_DEFER", "1", "0|1", RESTART}, {"HOT_COOL", "300", "0|300", RESTART},
     // Advanced: scheduling
 #ifdef _WIN32
-    // Windows keeps the async replay: the issue #37 replay-stall reports are a Windows pattern (the game thread
-    // records the frame inline, 92.9 ms replay frames) and the replay thread overlaps that with the game. The
-    // Steam Deck A/B measured the opposite trade - mean +1 fps, 1% low 23.8 -> 12.8, 409 frames over 50 ms
-    // (docs/progress.md, the replay-async leg) - and sets the other platforms' default to 0; a Windows
-    // TOTK_TRACE=perf A/B is what would move this.
-    {"ASYNC_PREEMPT", "1", "0|1|2", RESTART}, {"REPLAY_ASYNC", "1", "0|1", RESTART},
+    {"ASYNC_PREEMPT", "1", "0|1|2", RESTART}, {"REPLAY_ASYNC", "0", "0|1", RESTART},
 #else
     {"ASYNC_PREEMPT", "1", "0|1|2", RESTART}, {"REPLAY_ASYNC", "0", "0|1", RESTART},
 #endif
+#ifdef _WIN32
+    {"RUN_AHEAD", "0", "0..3", RESTART},
+#else
     {"RUN_AHEAD", "1", "0..3", RESTART},
+#endif
     {"FREE_CORES", "0", "0|1", RESTART}, {"TIMER_1MS", "1", "0|1", RESTART},
     {"PROCESS_PRIORITY", "above", "above|normal", RESTART}, {"LOCK_SPIN_US", "20", "0..1000", RESTART},
     // shaders and pipelines

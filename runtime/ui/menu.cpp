@@ -845,7 +845,11 @@ static const MenuPresetSetting kPerformancePresetSettings[] = {
     {"TOTK_POKEMON_DETAIL", {"2", "1", "6"}},
     {"TOTK_CORE_LAZY", {"1", "1", "1"}},
     {"TOTK_ACQUIRE_AHEAD", {"1", "1", "1"}},
+#ifdef _WIN32
+    {"TOTK_RUN_AHEAD", {"0", "0", "0"}},
+#else
     {"TOTK_RUN_AHEAD", {"1", "1", "1"}},
+#endif
 };
 
 static bool preset_set_value(const char *key, const char *value) {

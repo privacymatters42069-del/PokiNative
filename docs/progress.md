@@ -1,5 +1,13 @@
 # Progress
 
+## Disable run-ahead by default on Windows (2026-12-12)
+
+- Windows now defaults `RUN_AHEAD` to `0` and `REPLAY_ASYNC` to `0`, with Windows launcher, F1 menu presets, and default-settings fallback selecting both features off. Linux and Steam Deck remain at `RUN_AHEAD=1` and `REPLAY_ASYNC=0`; the Steam Deck profile also keeps its explicit run-ahead value.
+- Changed: `runtime/cfg.c`, `runtime/cfg_probe.c`, `runtime/ui/menu.cpp`, `launcher/MainForm.cs`, `launcher-linux/Services.cs`, `tools/check_launcher.py`, and this entry.
+- Verification: `tools/check_launcher.py` passed the performance-default, settings, preset, and source consistency checks; it reported one unrelated tools check failure because `lz4` and `cryptography` are missing. `git diff --check` passed. `tools/check_compile.py` could not run because `clang` is not on `PATH`.
+- Limitations: runtime and launcher binaries have not been rebuilt or interactively tested.
+- Next: run the targeted checks, rebuild both launchers/runtimes as applicable, and verify Windows run-ahead off with replay async off while Linux and Steam Deck retain run-ahead 1 and replay async off.
+
 ## Honor frame sync with FSR 3 frame generation (2026-12-12)
 
 - Removed the FSR 3 mailbox override: the shared Vulkan present path now uses the selected FIFO, mailbox, or immediate frame-sync mode. Unsupported selections still fall back to FIFO, with the requested and active modes logged. This applies to Windows and Linux.

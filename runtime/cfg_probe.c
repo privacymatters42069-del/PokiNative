@@ -181,8 +181,16 @@ int probe_cfg(void) {
     CHECK(m && EQ(m->def, "1") && EQ(m->values, "0|1") && !m->live,
           "meta: submit_defer is on by default and needs a restart");
     m = cfg_meta("RUN_AHEAD");
+#ifdef _WIN32
+    CHECK(m && EQ(m->def, "0") && EQ(m->values, "0..3") && !m->live,
+          "meta: run_ahead is disabled by default on Windows and needs a restart");
+#else
     CHECK(m && EQ(m->def, "1") && EQ(m->values, "0..3") && !m->live,
-          "meta: run_ahead defaults to one unfinished submission and needs a restart");
+          "meta: run_ahead defaults to one unfinished submission outside Windows and needs a restart");
+#endif
+    m = cfg_meta("REPLAY_ASYNC");
+    CHECK(m && EQ(m->def, "0") && EQ(m->values, "0|1") && !m->live,
+          "meta: replay_async is disabled by default on Windows and other platforms");
 #ifdef __linux__
     m = cfg_meta("AUDIO_DRIVER");
     CHECK(m && EQ(m->def, "pulseaudio") && !m->live,

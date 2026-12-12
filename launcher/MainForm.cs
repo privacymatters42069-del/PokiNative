@@ -48,7 +48,7 @@ partial class MainForm : Form
     // run_ahead holds up to N GPU submissions in flight where the game waits for the display each frame; replay_async
     // records the next frame's command buffers on a second thread (the game's Advanced tab changes both, too).
     readonly CheckBox replayAsync = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Card,
-                                            Text = "Replay command buffers on a second thread (on by default on Windows)" };
+                                            Text = "Replay command buffers on a second thread" };
     readonly ComboBox windowSize = Combo(), renderScale = Combo(), fpsLimit = Combo(), present = Combo(), upscaler = Combo(), overlay = Combo(),
                       population = Combo(), peopleShown = Combo(), peopleDetail = Combo(), pokemonDetail = Combo(), ao = Combo(), indirectLight = Combo(), colour = Combo(), antiAliasing = Combo(), dlssModel = Combo(), frameGen = Combo(),
                       fsr3FrameGen = Combo(), gpu = Combo(), opMode = Combo(), shadowRes = Combo(), stutter = Combo(), runAhead = Combo(),
@@ -190,7 +190,7 @@ partial class MainForm : Form
         { ("off", "Off"), ("standard", "Standard (experimental)"),
           ("aggressive", "Aggressive (default)") };
     static readonly (string, string)[] RunAheads =
-        { ("0", "Off"), ("1", "1 submission in flight (default)"), ("2", "2"), ("3", "3") };
+        { ("0", "Off (default)"), ("1", "1 submission in flight"), ("2", "2"), ("3", "3") };
     static readonly (string, string)[] ShadowReses =
         { ("0", "Original (1024×1024)"), ("2048", "x2 (2048×2048)"), ("3072", "x3 (3072×3072)"), ("4096", "x4 (4096×4096)"),
           ("off", "Disabled (no sun shadows)") };
@@ -797,7 +797,7 @@ partial class MainForm : Form
         Select(peopleDetail, values.PeopleDetail, "1");
         Select(pokemonDetail, values.PokemonDetail, "1");
         Select(stutter, values.StutterReduction, "aggressive");
-        Select(runAhead, values.RunAhead, "1");
+        Select(runAhead, "0", "0");
         settingsNote.Text = $"{Value(performancePreset)} preset selected. Click Save settings to apply it.";
     }
 
@@ -1004,7 +1004,7 @@ partial class MainForm : Form
         SelectProbe(shadowRes, "SHADOW_RES", "0");
         SelectProbe(ao, "AO", "0");
         SelectProbe(indirectLight, "INDIRECT_LIGHT", "0");
-        SelectProbe(runAhead, "RUN_AHEAD", "1");
+        SelectProbe(runAhead, "RUN_AHEAD", "0");
         if (map.TryGetValue("FULLSCREEN", out var fs) && fs.Source is "profile" or "default" && fs.Value != "")
             fullscreen.Checked = fs.Value == "1";
         if (map.TryGetValue("REPLAY_ASYNC", out var ra) && ra.Source is "profile" or "default" && ra.Value != "")
@@ -1602,8 +1602,8 @@ partial class MainForm : Form
         Select(shadowRes, built ? ini.Get("shadow_res") : null, "0");
         string ahead = (built ? ini.Get("acquire_ahead") : null) ?? "1", lazy = (built ? ini.Get("core_lazy") : null) ?? "1";
         Select(stutter, lazy != "0" ? "aggressive" : ahead != "0" ? "standard" : "off", "aggressive");
-        Select(runAhead, built ? ini.Get("run_ahead") : null, "1");
-        replayAsync.Checked = ((built ? ini.Get("replay_async") : null) ?? "1") == "1";
+        Select(runAhead, built ? ini.Get("run_ahead") : null, "0");
+        replayAsync.Checked = ((built ? ini.Get("replay_async") : null) ?? "0") == "1";
         safeSubmit.Checked = (built ? ini.Get("submit_defer") : null) == "0";
         keepHotMemory.Checked = (built ? ini.Get("hot_cool") : null) == "0";
         noExclusives.Checked = (built ? ini.Get("no_exclusives") : null) == "1";
@@ -1651,8 +1651,8 @@ partial class MainForm : Form
         noExclusives.Checked = false;
         noTradeEvo.Checked = false;
         Select(stutter, "aggressive", "aggressive");
-        Select(runAhead, "1", "1");
-        replayAsync.Checked = true;
+        Select(runAhead, "0", "0");
+        replayAsync.Checked = false;
         safeSubmit.Checked = false;
         keepHotMemory.Checked = false;
         Select(performancePreset, "Balanced", "Balanced");
@@ -1840,7 +1840,7 @@ partial class MainForm : Form
             ini.SetDefault("compatibility", "submit_defer", safeSubmit.Checked ? "0" : "1", safeSubmit.Checked);
             ini.SetDefault("compatibility", "hot_cool", keepHotMemory.Checked ? "0" : "300", keepHotMemory.Checked);
             ini.SetDefault("performance", "run_ahead", Value(runAhead), Value(runAhead) != "0");
-            ini.SetDefault("performance", "replay_async", replayAsync.Checked ? "1" : "0", !replayAsync.Checked);
+            ini.SetDefault("performance", "replay_async", replayAsync.Checked ? "1" : "0", replayAsync.Checked);
             ini.Save();
             settingsNote.Text = "Saved. They apply the next time the game starts.";
         }

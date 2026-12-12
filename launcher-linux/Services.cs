@@ -528,7 +528,7 @@ static class Install
         bool noTradeEvo = false, string stutter = "aggressive", int sharpness = 80, string gpu = "", bool safeSubmit = false,
         bool fsr2 = false, bool fsr2Window = false, string peopleDetail = "1", string pokemonDetail = "1",
         string peopleShown = "12", string ao = "0", string indirectLight = "0", bool keepHotMemory = false,
-        string outputRes = "1920x1080", string runAhead = "0", bool replayAsync = false,
+        string outputRes = "1920x1080", string runAhead = "1", bool replayAsync = false,
         bool fsr3 = false, bool fsr3Window = false, bool fsr3FrameGen = false)
     {
         if (!File.Exists(Game(root))) throw new IOException("Select or create a Linux game installation first.");
@@ -587,7 +587,7 @@ static class Install
         ini.SetDefault("performance", "readback_guard", guard, guard == "0");
         ini.SetDefault("compatibility", "submit_defer", safeSubmit ? "0" : "1", safeSubmit);
         ini.SetDefault("compatibility", "hot_cool", keepHotMemory ? "0" : "300", keepHotMemory);
-        ini.SetDefault("performance", "run_ahead", runAhead, runAhead != "0");
+        ini.SetDefault("performance", "run_ahead", runAhead, runAhead != "1");
         ini.SetDefault("performance", "replay_async", replayAsync ? "1" : "0", replayAsync);
         ini.Save();
     }
