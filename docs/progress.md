@@ -1,5 +1,13 @@
 # Progress
 
+## Accept four-part versions in release preparation (2026-12-14)
+
+- The Prepare release workflow now accepts three- or four-part numeric versions, including `0.7.5.0`, while preserving existing three-part versions.
+- Changed: `.github/workflows/build.yml` and this entry.
+- Verification: focused checks confirmed that three- and four-part numeric versions are accepted and invalid part counts or nonnumeric parts are rejected; `python tests/test_release_readme.py` passed all three tests; `git diff --check` passed.
+- Limitations: the GitHub Actions workflow was not run.
+- Next: push the workflow change and run Prepare release with a new four-part version.
+
 ## Fix release preparation with a newer README version (2026-12-14)
 
 - The release workflow now updates the versioned AppImage and release-notes references actually present in the README, rather than assuming they match the previous reachable Git tag. It still rejects missing or duplicate AppImage references and duplicate release-notes references; the releases-page fallback is unchanged.

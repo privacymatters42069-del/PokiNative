@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "New three-part numeric version, for example 0.4.7"
+        description: "New three- or four-part numeric version, for example 0.7.5.0"
         required: true
         type: string
 
@@ -33,8 +33,8 @@ jobs:
             exit 1
           fi
 
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Version must have three numeric parts, such as 0.4.7."
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::Version must have three or four numeric parts, such as 0.7.5.0."
             exit 1
           fi
 
