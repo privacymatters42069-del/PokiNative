@@ -19,6 +19,7 @@
 #define PREFIX "TOTK_"
 #define PREFIX_LEN 5
 #define CFG_MAX_KEYS 512
+#define CONFIG_VERSION_LINE "; karpur_config_version = 1"
 
 typedef struct { char *key, *value; int dirty, removed; } CfgEntry;   // key upper-case, without the prefix; value NULL after cfg_reset
 
@@ -519,6 +520,12 @@ static void line_text(const Line *l, int first, char *out, size_t cap) {
     memmove(out, t, strlen(t) + 1);
 }
 
+static int line_is_config_version(const Line *line, int first) {
+    char text[128];
+    line_text(line, first, text, sizeof text);
+    return !strncmp(text, "; karpur_config_version", sizeof "; karpur_config_version" - 1);
+}
+
 // The key of a "key = value" line (comment = 0) or of a commented "# key = value" line (comment = 1), normalised,
 // into key; 0 when the line is not one.
 static int line_key(const char *text, int comment, char *key, size_t cap) {
@@ -657,6 +664,8 @@ int cfg_save_to(const char *path) {
     for (int i = 0; i < nl; i++) {
         if (drop[i]) {
             // the line leaves the file; keys inserted after it still need a line ending before them
+        } else if (line_is_config_version(&lines[i], i == 0)) {
+            // Write one current version marker at the end after preserving the rest of the file.
         } else if (replace[i] >= 0) {
             // keep the line's indentation and key spelling, put the new value after " = "
             const char *s = lines[i].s;
@@ -699,6 +708,9 @@ int cfg_save_to(const char *path) {
                 after_key[f] = -3;
             }
     }
+    if (o.n && o.buf[o.n - 1] != '\n') puts_(&o, eol);
+    puts_(&o, CONFIG_VERSION_LINE);
+    puts_(&o, eol);
     int ok = plat_file_write_atomic(path, o.buf ? o.buf : "", o.n);
     if (ok)
         for (int e = 0; e < n; e++) entries[e].dirty = entries[e].removed = 0;

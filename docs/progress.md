@@ -1,5 +1,13 @@
 # Progress
 
+## Mark configuration files with a schema version (2026-12-14)
+
+- Added the `; karpur_config_version = 1` marker whenever the Windows or Linux launcher saves `karpur.ini`, and whenever the runtime rewrites it after an in-game settings change. Existing version markers are refreshed rather than duplicated. This identifies the configuration format independently of the installed game or launcher version; it does not migrate or reset settings.
+- Changed: `launcher/Ini.cs`, `runtime/cfg.c`, `tests/cfg_settings_log.c`, `launcher-linux/SelfCheck.cs`, and this entry.
+- Verification: Linux launcher self-check passed all 60 checks, including marker refresh, duplicate prevention, and preserving settings; the Windows launcher built with 0 warnings/errors; `tools/check_launcher.py`, `tools/check_content.py`, and `git diff --check` passed. `tools/check_compile.py` could not run because Clang is not installed, so the focused C runtime test was not compiled here.
+- Limitations: files are marked when saved; this change does not add a marker to an untouched existing file or perform migrations.
+- Next: use the schema marker to identify older settings and implement the requested reset/migration behavior.
+
 ## Trace skinned draws for FSR 3 motion vectors (2026-12-14)
 
 - Added an opt-in, shared Windows/Linux diagnostic for the first step toward character motion vectors. `XFB_TRACE = 1` in the game's `karpur.ini` enables F9 captures of the next two game frames. For scene draws, it reports shader IDs, used vertex streams, overlapping transform-feedback ranges and uniform-buffer addresses. It reports only metadata, not vertex data, and caps each frame's range records and log lines.

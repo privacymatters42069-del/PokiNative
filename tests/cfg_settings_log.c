@@ -7,6 +7,7 @@
 
 static char output[32768];
 static size_t used;
+static char *ini_text;
 
 void rt_log(const char *fmt, ...) {
     va_list ap;
@@ -20,10 +21,26 @@ void rt_log(const char *fmt, ...) {
 void rt_fatal(const char *fmt, ...) { (void)fmt; abort(); }
 void plat_mutex_lock(PlatMutex *m) { (void)m; }
 void plat_mutex_unlock(PlatMutex *m) { (void)m; }
-uint8_t *plat_file_read(const char *path, uint64_t *size) { (void)path; (void)size; abort(); }
-int plat_file_exists(const char *path) { (void)path; abort(); }
-int64_t plat_file_size(const char *path) { (void)path; abort(); }
-int plat_file_write_atomic(const char *path, const void *data, size_t n) { (void)path; (void)data; (void)n; abort(); }
+uint8_t *plat_file_read(const char *path, uint64_t *size) {
+    (void)path;
+    if (!ini_text) return NULL;
+    *size = strlen(ini_text);
+    uint8_t *copy = malloc((size_t)*size + 1);
+    if (copy) memcpy(copy, ini_text, (size_t)*size + 1);
+    return copy;
+}
+int plat_file_exists(const char *path) { (void)path; return ini_text != NULL; }
+int64_t plat_file_size(const char *path) { (void)path; return ini_text ? (int64_t)strlen(ini_text) : 0; }
+int plat_file_write_atomic(const char *path, const void *data, size_t n) {
+    (void)path;
+    char *copy = malloc(n + 1);
+    if (!copy) return 0;
+    memcpy(copy, data, n);
+    copy[n] = 0;
+    free(ini_text);
+    ini_text = copy;
+    return 1;
+}
 int plat_exe_path(char *out, size_t cap) { (void)out; (void)cap; abort(); }
 void sysinfo_log_host(void) { abort(); }
 
@@ -78,6 +95,18 @@ int main(void) {
     key = "LOGGING";
     CHECK(cfg_reset(&key, 1) == 1);
     CHECK(strstr(output, "settings: startup/current configuration"));
+
+    ini_text = strdup("; karpur_config_version = 0\n[display]\nvolume = 75\n");
+    CHECK(cfg_load("test.ini"));
+    cfg_set("TOTK_VOLUME", "80");
+    CHECK(cfg_save_to("test.ini"));
+    CHECK(strstr(ini_text, "; karpur_config_version = 1"));
+    CHECK(!strstr(ini_text, "; karpur_config_version = 0"));
+    cfg_set("TOTK_VOLUME", "90");
+    CHECK(cfg_save_to("test.ini"));
+    const char *marker = strstr(ini_text, "; karpur_config_version = 1");
+    CHECK(marker && !strstr(marker + strlen("; karpur_config_version = 1"), "; karpur_config_version"));
     puts("settings log checks passed");
+    free(ini_text);
     return 0;
 }

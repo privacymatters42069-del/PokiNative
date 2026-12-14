@@ -4,6 +4,7 @@ namespace KarPurLauncher;
 // "key = value" lines, keys in lower case. Changing a value keeps every other line, comment and order as it is.
 class Ini
 {
+    const string ConfigVersionLine = "; karpur_config_version = 1";
     readonly string path;
     readonly List<string> lines;
     readonly Dictionary<string, string?> originalValues = new(StringComparer.OrdinalIgnoreCase);
@@ -79,6 +80,9 @@ class Ini
 
     public void Save()
     {
+        int versionLine = lines.FindIndex(l => l.TrimStart().StartsWith("; karpur_config_version", StringComparison.OrdinalIgnoreCase));
+        if (versionLine >= 0) lines[versionLine] = ConfigVersionLine;
+        else lines.Insert(0, ConfigVersionLine);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllLines(path, lines);
     }

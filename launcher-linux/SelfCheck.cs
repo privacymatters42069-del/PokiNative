@@ -18,6 +18,16 @@ static class SelfCheck
         }
         try
         {
+            string versionIniPath = Path.Combine(root, "versioned.ini");
+            File.WriteAllText(versionIniPath, "; karpur_config_version = 0\n[display]\nvolume = 75\n");
+            var versionedIni = new Ini(versionIniPath);
+            versionedIni.Save();
+            versionedIni.Save();
+            string[] versionLines = File.ReadAllLines(versionIniPath);
+            Check(versionLines.Count(line => line == "; karpur_config_version = 1") == 1 &&
+                !versionLines.Contains("; karpur_config_version = 0") && versionLines.Contains("volume = 75"),
+                "INI saves refresh the schema version without duplicating the marker or changing settings");
+
             PerformancePresetSettings balanced = PerformancePresets.Get("Balanced");
             PerformancePresetSettings performance = PerformancePresets.Get("Performance");
             PerformancePresetSettings quality = PerformancePresets.Get("Quality");
@@ -360,7 +370,8 @@ static class SelfCheck
                 ini.Get("acquire_ahead") == null && ini.Get("core_lazy") == null &&
                 ini.Get("run_ahead") == null && ini.Get("replay_async") == null &&
                 ini.Get("output_res") == "800x450" && ini.Get("svhost_test") == "1" && ini.Get("volume") == "75" &&
-                File.ReadAllText(iniPath).Contains("# keep this"),
+                File.ReadAllText(iniPath).Contains("# keep this") &&
+                File.ReadAllText(iniPath).Contains("; karpur_config_version = 1"),
                 "settings preserve values and comments, while aggressive stutter and other defaults stay out of the file");
             string settingsLog = Path.Combine(install, "launcher-linux.log");
             string firstSettingsLog = File.ReadAllText(settingsLog);
