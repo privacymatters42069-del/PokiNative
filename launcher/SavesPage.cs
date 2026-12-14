@@ -13,21 +13,29 @@ namespace KarPurLauncher;
 partial class MainForm
 {
     readonly Label saveWhere = Theme.Label("", 9.5f, muted: true), saveInfo = Theme.Label("", 11f, style: FontStyle.Bold),
-                   saveNote = Theme.Label("", 9.5f, muted: true);
-    readonly Button exportSave = Theme.Button("Export…", true, Theme.GlyphExport), importSave = Theme.Button("Import…", glyph: Theme.GlyphImport),
-                    openSaves = Theme.Button("Open folder", glyph: Theme.GlyphFolder), restoreBackup = Theme.Button("Restore", glyph: Theme.GlyphHistory);
+                   saveNote = Theme.Label("", 9.5f, muted: true),
+                   editorNote = Theme.Label("Close the game and export a backup before editing your save.", 9.5f, muted: true);
+    readonly Button exportSave = Theme.Button("Export save as ZIP", true, Theme.GlyphExport), importSave = Theme.Button("Import save from ZIP", glyph: Theme.GlyphImport),
+                    openSaves = Theme.Button("Open save folder", glyph: Theme.GlyphFolder), openPkhex = Theme.Button("Open PKHeX"),
+                    restoreBackup = Theme.Button("Restore", glyph: Theme.GlyphHistory);
     readonly ComboBox backups = Combo();
 
     Control SavesPage()
     {
         var page = new Surface { BackColor = Theme.Back };
         var current = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, BackColor = Theme.Card, WrapContents = false };
-        var title = Theme.Label("CURRENT SAVE", 8.5f, muted: true, style: FontStyle.Bold);
+        var title = Theme.Label("Import and export", 16f, style: FontStyle.Bold);
         saveInfo.Margin = new Padding(0, 6, 0, 2);
         saveWhere.MaximumSize = new Size(700, 0);
         current.Controls.AddRange(new Control[] { title, saveInfo, saveWhere });
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Theme.Card, Margin = new Padding(0, 12, 0, 0) };
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Card };
+        exportSave.Margin = importSave.Margin = new Padding(0, 0, 0, 8);
         actions.Controls.AddRange(new Control[] { exportSave, importSave, openSaves });
+
+        var editorTitle = Theme.Label("Save editor", 16f, style: FontStyle.Bold);
+        var editorActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Theme.Card };
+        editorActions.Controls.Add(openPkhex);
+        editorNote.MaximumSize = new Size(700, 0);
 
         var restore = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Theme.Card, WrapContents = false };
         backups.Width = 360;
@@ -38,12 +46,14 @@ partial class MainForm
         backupText.Margin = new Padding(0, 4, 0, 8);
         saveNote.MaximumSize = new Size(700, 0);
 
-        foreach (var l in new[] { backupTitle, backupText, saveNote }) l.Dock = DockStyle.Top;   // CardOf stacks docked rows
+        foreach (var l in new[] { backupTitle, backupText, saveNote, editorTitle, editorNote }) l.Dock = DockStyle.Top;   // CardOf stacks docked rows
         page.Controls.Add(CardOf(backupTitle, backupText, restore));
+        page.Controls.Add(Spacer(14));
+        page.Controls.Add(CardOf(editorTitle, Spacer(8, Theme.Card), editorNote, Spacer(12, Theme.Card), editorActions));
         page.Controls.Add(Spacer(14));
         page.Controls.Add(CardOf(current, Spacer(14, Theme.Card), actions, Spacer(8, Theme.Card), saveNote));
         page.Controls.Add(Header("Saves", "Your progress, kept in the game's folder. Back it up, move it to another PC or bring one back."));
-        foreach (Control c in new Control[] { current, actions, restore }) c.BackColor = Theme.Card;
+        foreach (Control c in new Control[] { current, actions, editorActions, restore }) c.BackColor = Theme.Card;
 
         exportSave.Click += (_, _) => ExportSave();
         importSave.Click += (_, _) => ImportSave();
@@ -52,6 +62,7 @@ partial class MainForm
             string? dir = SaveDir() ?? ProfileDir();
             if (dir != null && Directory.Exists(dir)) Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
         };
+        openPkhex.Click += (_, _) => OpenPkhex();
         restoreBackup.Click += (_, _) => RestoreBackup();
         return page;
     }
@@ -130,6 +141,39 @@ partial class MainForm
     {
         saveNote.ForeColor = error ? Theme.Error : Theme.Muted;
         saveNote.Text = text;
+    }
+
+    void OpenPkhex()
+    {
+        void EditorMessage(string text, bool error = false)
+        {
+            editorNote.ForeColor = error ? Theme.Error : Theme.Muted;
+            editorNote.Text = text;
+        }
+
+        if (GameRunning()) { EditorMessage("Close the game before opening PKHeX.", true); return; }
+        try
+        {
+            string? profile = ProfileDir();
+            string? tx = profile != null ? Path.Combine(profile, "save-tx") : null;
+            if (tx != null && Directory.Exists(tx) && Directory.GetDirectories(tx, "ready-*").Length > 0)
+            {
+                EditorMessage("A finished save is pending. Start and close the game once before editing.", true);
+                return;
+            }
+            string exe = Path.Combine(AppContext.BaseDirectory, "PKHeX.exe");
+            if (!File.Exists(exe))
+            {
+                EditorMessage("PKHeX.exe was not found beside the launcher.", true);
+                return;
+            }
+            Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = AppContext.BaseDirectory, UseShellExecute = false });
+            EditorMessage("PKHeX opened separately. Export a backup before editing and keep the game closed.");
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            EditorMessage("Could not open PKHeX: " + e.Message, true);
+        }
     }
 
     void ExportSave()

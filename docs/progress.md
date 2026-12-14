@@ -1,5 +1,21 @@
 # Progress
 
+## Separate the Windows save editor (2026-12-14)
+
+- Matched the Linux mockup's stacked import/export actions and placed **Open PKHeX** in a separate **Save editor** card, above the existing backups. PKHeX launch errors now appear in that card; save details and backup controls remain available.
+- Changed: `launcher/SavesPage.cs`, `docs/launcher.md`, and this entry. Updated the Windows visual mockup outside the repository; Linux/Steam Deck integration remains pending the application's name and install location.
+- Verification: Windows launcher build passed with no warnings or errors. An isolated Windows layout probe confirmed vertically grouped save buttons, separate editor and backup cards, and the missing-PKHeX message in the editor card. The updated mockup was rendered and `git diff --check` passed.
+- Limitations: the actual launcher layout, controller navigation, PKHeX and save editing were not interactively tested.
+- Next: test the rebuilt launcher with a backed-up save and provide the Linux/Steam Deck editor details when available.
+
+## Open PKHeX from the Windows Saves page (2026-12-14)
+
+- Added **Open PKHeX** to the Windows Saves page. It starts `PKHeX.exe` beside the launcher as a separate program, reports missing or failed launches, and refuses while the game is running or a completed save is pending. The page advises exporting a backup before editing; it does not automatically open a save or create a backup.
+- Changed: `launcher/SavesPage.cs`, `docs/launcher.md`, and this entry. Created visual Windows and Linux/Steam Deck mockups outside the repository; the Linux save editor remains a proposal only.
+- Verification: the Windows launcher built with no warnings or errors. An isolated Windows probe checked missing executable, pending save, launch failure, and successful process launch with the launcher directory as working directory. `tools/check_launcher.py` passed in the repository virtual environment; the system Python run lacked `lz4` and `cryptography`. Both mockups were rendered in a browser; `git diff --check` passed.
+- Limitations: actual PKHeX and save editing were not tested, nor were the game-running guard or controller navigation checked interactively. The launcher cannot keep the game closed after starting the editor. The Linux/Steam Deck application name, install location, and launch method are unknown.
+- Next: test the rebuilt Windows launcher with the real PKHeX and a backed-up save. Obtain the Linux/Steam Deck application's exact name and install location before planning its integration.
+
 ## Align FSR 3 frame-generation colour inputs (2026-12-14)
 
 - FSR 3 interpolation previously compared the composited presentation image against the unconverted sRGB HUD-less image. With the default compositor conversion, ordinary scene pixels could be mistaken for HUD and replaced with the current game frame. Interpolation now receives the compositor's matching HUD-less image and the appropriate linear or sRGB transfer function; optical flow continues to receive the original sRGB scene. This applies to Windows and Linux.
