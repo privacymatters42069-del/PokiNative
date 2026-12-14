@@ -1,5 +1,13 @@
 # Progress
 
+## Fix release preparation with a newer README version (2026-12-14)
+
+- The release workflow now updates the versioned AppImage and release-notes references actually present in the README, rather than assuming they match the previous reachable Git tag. It still rejects missing or duplicate AppImage references and duplicate release-notes references; the releases-page fallback is unchanged.
+- Changed: `.github/workflows/build.yml`, `tests/test_release_readme.py`, and this entry. The README and launcher versions were not rolled back.
+- Verification: `python tests/test_release_readme.py` passed three focused tests, including the 0.7.0 tag versus 0.7.3 README mismatch, missing notes, and ambiguous references. A dry run against the current README produced the expected 0.7.4 references without writing it. `python tools/check_content.py` and `git diff --check` passed.
+- Limitations: the GitHub Actions workflow was not run or published, and `actionlint` was not installed locally. The new focused test is not wired into CI.
+- Next: push the workflow change and rerun release preparation for a new version that does not already have a tag or release-notes file.
+
 ## Mark configuration files with a schema version (2026-12-14)
 
 - Added the `; karpur_config_version = 1` marker whenever the Windows or Linux launcher saves `karpur.ini`, and whenever the runtime rewrites it after an in-game settings change. Existing version markers are refreshed rather than duplicated. This identifies the configuration format independently of the installed game or launcher version; it does not migrate or reset settings.
