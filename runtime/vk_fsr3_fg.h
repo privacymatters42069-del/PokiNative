@@ -19,6 +19,7 @@ typedef struct {
 } VkFsr3FgFrame;
 
 bool vk_fsr3_fg_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd, const VkFsr3FgFrame *f);
+void vk_fsr3_fg_invalidate(void);
 void vk_fsr3_fg_destroy(VkDevice dev);
 
 #ifdef __cplusplus

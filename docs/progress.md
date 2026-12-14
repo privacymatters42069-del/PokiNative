@@ -1,5 +1,23 @@
 # Progress
 
+## Pace FSR 3 originals after generated frames (2026-12-14)
+
+- Instead of waiting for a midpoint that may already have passed, the shared Windows/Linux presenter submits the generated image immediately, submits the original image's blit, and schedules its present approximately half a source-frame interval later. The next game submission can proceed during that final wait. This retains queue-ordered source-image lifetime; it does not introduce an independently buffered presenter.
+- Reset optical-flow and interpolation history after a skipped or failed scene presentation, incomplete inputs, or a discontinuity of over 100 ms so the next valid image is not interpolated against stale history. Reset frames remain original-only.
+- Changed: `runtime/vk_backend.c`, `runtime/vk_fsr3_pacing.h`, `runtime/gfx_present.c`, `runtime/vk_taa.c`, `runtime/vk_fsr3_fg.cpp`, `runtime/vk_fsr3_fg.h`, `tests/fsr3_pacing.c`, `tests/fsr3_fg_inputs.cpp`, `docs/launcher.md`, `docs/launcher-linux.md`, `docs/roadmap.md`, and this entry.
+- Verification: focused native pacing and mocked FSR dispatch/history-reset probes and both Python input-wiring checks passed; runtime syntax validation checked 135 files; `tools/check_content.py` and `git diff --check` passed.
+- Limitations: no rebuilt game, Vulkan validation, GPU interpolation, scanout or input-latency measurement was performed. Present submission timing does not prove a 60/120 Hz display cadence. This fixes stale history after skipped frames but does not establish or fix the cause of the reported continuous moving-object ghosting; the game motion vectors remain camera-only. Swapchain acquisition or GPU load may still delay frames.
+- Next: rebuild the game, compare frame generation off/on at 30 FPS on 60 Hz and 60 FPS on 120 Hz, measure actual displayed frame intervals, inspect the `fsr3-fg: original blit` log and test moving characters; repeat on Linux/Steam Deck.
+
+## Investigate FSR 3 frame-generation ghosting and pacing (2026-12-14)
+
+- The maintainer reports ghosting in the game world or characters that disappears with FSR 3 frame generation off. Their Windows test used a 60 Hz display, windowed mode, 30 and 60 FPS caps, and mailbox, FIFO, and immediate frame sync.
+- The supplied log confirms successful interpolation dispatches, not displayed frames. At the 30 FPS cap, two FIFO samples reported that the interpolation midpoint had already passed after blit submission in 105/120 and 101/120 frames; this CPU-side measurement does not include GPU completion or scanout. Later mailbox samples were mostly on time, so lateness alone does not establish the cause of the ghosting. The overlay's roughly 33 ms game-frame interval is expected at a 30 FPS game cap, regardless of generated output.
+- The maintainer accepted extra latency for buffered presentation. The present thread currently holds the next game submission until the original image's blit is submitted; adding a wait there would also delay rendering. The original composite is a shared image, so safe independent scheduling needs an owned image snapshot and correct GPU synchronization, not just a shifted deadline. Camera-only game motion vectors are a separate possible source of moving-object artifacts.
+- Changed: this entry and `docs/roadmap.md`. No runtime fix was made. Verification: inspected the supplied log and traced the shared Vulkan present, pacing, overlay, and motion-vector paths. No GPU or gameplay test was performed.
+- Limitation: neither the ghosting cause nor actual displayed cadence is established; FSR 3 frame generation remains experimental.
+- Next: implement and test buffered presentation with independently owned frame resources and synchronization, then rebuild and compare gameplay with frame generation off and on while measuring displayed cadence separately from game-frame time.
+
 ## Separate the Windows save editor (2026-12-14)
 
 - Matched the Linux mockup's stacked import/export actions and placed **Open PKHeX** in a separate **Save editor** card, above the existing backups. PKHeX launch errors now appear in that card; save details and backup controls remain available.

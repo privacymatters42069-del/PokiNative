@@ -77,7 +77,16 @@ int main() {
     assert(interpolation.backBufferTransferFunction == FFX_BACKBUFFER_TRANSFER_FUNCTION_SRGB);
     assert(interpolation.minMaxLuminance[1] == 1);
 
+    vk_fsr3_fg_invalidate();
+    assert(!vk_fsr3_fg_record(nullptr, nullptr, nullptr, &f));
+    assert(optical.reset && interpolation.reset);
+    assert(vk_fsr3_fg_record(nullptr, nullptr, nullptr, &f));
+    assert(!optical.reset && !interpolation.reset);
+
     f.optical_flow_color = VK_NULL_HANDLE;
     assert(!vk_fsr3_fg_record(nullptr, nullptr, nullptr, &f));
-    assert(optical_calls == 2);
+    assert(optical_calls == 4);
+    f.optical_flow_color = image(3);
+    assert(!vk_fsr3_fg_record(nullptr, nullptr, nullptr, &f));
+    assert(optical.reset && interpolation.reset);
 }

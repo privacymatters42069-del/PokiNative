@@ -724,7 +724,10 @@ int vk_taa_compose(VkCommandBuffer cb, unsigned slot, VkImage shown, VkFormat fm
 
 int vk_taa_fsr3_framegen_record(VkCommandBuffer cb, VkImage color, VkFormat format, int w, int h, VkImage *generated) {
     VkFsr3FgFrame frame = T.present_fsr3_fg;
-    if (!T.fg_enabled || !frame.out || !color || !generated || w != (int)frame.ow || h != (int)frame.oh) return 0;
+    if (!T.fg_enabled || !frame.out || !color || !generated || w != (int)frame.ow || h != (int)frame.oh) {
+        vk_fsr3_fg_invalidate();
+        return 0;
+    }
     VkCtx *c = vk_ctx();
     frame.color = color;
     frame.color_format = format;

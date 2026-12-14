@@ -76,7 +76,7 @@ The Windows launcher offers FSR 3.1.4 in **Anti-aliasing**, **Upscaling**, and a
 
 FSR 3 frame generation uses the selected **Frame sync** mode: V-Sync (FIFO), mailbox, or off (immediate). If the selected mode is unavailable, the runtime falls back to FIFO and reports the active mode in the log and in-game overlay. For a 30 FPS cap on a 60 Hz display, FIFO is a starting point for testing 2x output; smooth displayed frames are not yet verified.
 
-With FSR 3 frame generation, the FPS-only overlay reports the game-frame rate. The full overlay's **FG submits** is the rate of successful Vulkan present calls, not a measurement of frames actually displayed. The game log reports how often an interpolated frame was already late for its intended midpoint after its blit was submitted.
+With FSR 3 frame generation, the FPS-only overlay reports the game-frame rate. The full overlay's **FG submits** is the rate of successful Vulkan present calls, not a measurement of frames actually displayed. The presenter queues the generated frame first, then schedules the original roughly half a game-frame interval later. The game log reports when original-frame submission misses that target; this CPU-side timing does not measure GPU completion or display scanout. Frame generation adds latency and does not increase the game simulation rate.
 
 ## If something goes wrong
 - On Windows, **F1 > Logs > Hide console window** hides the game's console by default without disabling its log. Turn it off to show the console again. A shared terminal stays visible; the console also stays visible if logging is enabled but the log file cannot be opened.

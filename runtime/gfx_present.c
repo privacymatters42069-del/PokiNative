@@ -594,6 +594,7 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
     VkCtx *c = vk_ctx();
     plat_rmutex_lock(&g_pl);
     int repeat = g_fsr3_repeat;
+    int fg_dispatched = 0;
     g_fsr3_repeat = 0;
     if (!repeat) g_fsr3_repeat_ready = 0;
     flip_locked();
@@ -667,6 +668,7 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
     int generated = 0;
     if (!repeat && defer && general && composed) {
         VkImage interpolation;
+        fg_dispatched = 1;
         if (vk_taa_fsr3_framegen_record(cb, src, fmt, w, h, &interpolation)) {
             g_fsr3_original = src, g_fsr3_original_format = fmt;
             g_fsr3_original_w = w, g_fsr3_original_h = h;
@@ -776,6 +778,7 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
         vk_device_fault_report(r);
         rt_log("gfx: present submit failed (%d)", (int)r);
         g_fsr3_repeat_ready = 0;
+        vk_fsr3_fg_invalidate();
     }
     g_frame++;
     if (cap && !generated) {
@@ -787,6 +790,7 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
         if (menu_shot) save_capture(menu_shot);
     }
 out:
+    if (!repeat && !fg_dispatched) vk_fsr3_fg_invalidate();
     plat_rmutex_unlock(&g_pl);
 }
 

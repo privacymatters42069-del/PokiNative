@@ -32,7 +32,7 @@ static FfxInterface backend;
 static bool have_frame_interpolation, have_optical_flow;
 static void *scratch;
 static uint32_t cur_w, cur_h, cur_ow, cur_oh;
-static bool failed;
+static bool failed, history_invalid;
 static FfxCreateBackendContextFunc create_backend_context;
 static FfxUInt32 frame_interpolation_context_id, optical_flow_context_id;
 static FfxResource shared_optical_flow_vector;
@@ -141,7 +141,7 @@ void vk_fsr3_fg_destroy(VkDevice dev) {
     cur_w = cur_h = cur_ow = cur_oh = 0;
     frame_id = 0;
     successful_dispatches = ready_outputs = 0;
-    failed = false;
+    failed = history_invalid = false;
     create_backend_context = NULL;
     frame_interpolation_context_id = optical_flow_context_id = 0;
     memset(&shared_optical_flow_vector, 0, sizeof shared_optical_flow_vector);
@@ -150,6 +150,8 @@ void vk_fsr3_fg_destroy(VkDevice dev) {
     memset(&shared_dilated_motion_vectors, 0, sizeof shared_dilated_motion_vectors);
     memset(&shared_reconstructed_prev_depth, 0, sizeof shared_reconstructed_prev_depth);
 }
+
+void vk_fsr3_fg_invalidate(void) { history_invalid = true; }
 
 static void fail_initialization(VkDevice dev, const VkFsr3FgFrame *f) {
     vk_fsr3_fg_destroy(dev);
@@ -161,6 +163,7 @@ bool vk_fsr3_fg_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd,
     if (!f || !f->color || !f->depth || !f->mv || !f->optical_flow_color || !f->hudless || !f->out ||
         !f->w || !f->h || !f->ow || !f->oh) {
         log_fsr3_fg("[fsr3-fg] frame input is incomplete");
+        history_invalid = true;
         return false;
     }
     bool sizes = f->w != cur_w || f->h != cur_h || f->ow != cur_ow || f->oh != cur_oh;
@@ -233,7 +236,7 @@ bool vk_fsr3_fg_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd,
                                   L"FSR3_FG_OpticalFlowInput", FFX_RESOURCE_STATE_COMPUTE_READ);
     optical_flow.opticalFlowVector = shared_optical_flow_vector;
     optical_flow.opticalFlowSCD = shared_optical_flow_scd;
-    bool reset = f->reset || frame_id == 1;
+    bool reset = f->reset || frame_id == 1 || history_invalid;
     optical_flow.reset = reset;
     optical_flow.backbufferTransferFunction = FFX_BACKBUFFER_TRANSFER_FUNCTION_SRGB;
     optical_flow.minMaxLuminance = {0, 1};
@@ -321,6 +324,7 @@ bool vk_fsr3_fg_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd,
         failed = true;
         return false;
     }
+    history_invalid = false;
     successful_dispatches++;
     if (output_ready) ready_outputs++;
     if (successful_dispatches == 1 || successful_dispatches % 120 == 0)

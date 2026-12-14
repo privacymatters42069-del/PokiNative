@@ -28,6 +28,7 @@
 #include "nvn_api.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "vk_fsr3_pacing.h"
 #include "vk_lighting.h"
 #include "vk_taa.h"
 #include "platform/platform.h"
@@ -56,7 +57,7 @@ static void wait_until(uint64_t at) {
 
 static void present_main(void *arg) {
     (void)arg;
-    uint64_t last = 0, last_queued = 0;
+    uint64_t last = 0, last_queued = 0, last_game_at = 0;
     uint64_t fg_samples = 0, fg_late = 0, fg_worst_late_ns = 0;
     plat_mutex_lock(&pl);
     for (;;) {
@@ -67,40 +68,43 @@ static void present_main(void *arg) {
         plat_cond_broadcast(&pcv);
         plat_mutex_unlock(&pl);
         if (flight_on) vk_thumbs_frame(j.frame);
+        if (last_game_at && (j.at <= last_game_at || j.at - last_game_at > 100000000ull))
+            vk_fsr3_fg_invalidate();
         vk_taa_present_arm(j.taa_up, &j.fsr3_fg);   // KarPur temporal upscaling and FSR3 generation inputs
         vk_present_blit(j.image, VK_IMAGE_LAYOUT_GENERAL, j.format, j.w, j.h, j.has_crop ? j.crop : NULL);
         VkImage original;
         VkFormat original_format;
         int original_w, original_h, original_crop[4];
-        if (vk_present_fsr3_take(&original, &original_format, &original_w, &original_h, original_crop)) {
-            uint64_t midpoint = last && j.at > last ? last + (j.at - last) / 2 : kern_now_ns();
-            uint64_t ready = kern_now_ns();
-            if (last && j.at > last) {
-                uint64_t late = ready > midpoint ? ready - midpoint : 0;
-                fg_samples++;
-                if (late) fg_late++;
-                if (late > fg_worst_late_ns) fg_worst_late_ns = late;
-                if (fg_samples % 120 == 0) {
-                    rt_log("fsr3-fg: midpoint already passed after blit in %llu/%llu frames, worst %.3f ms; "
-                           "present calls do not measure displayed frames",
-                           (unsigned long long)fg_late, (unsigned long long)fg_samples, fg_worst_late_ns / 1e6);
-                    fg_samples = fg_late = fg_worst_late_ns = 0;
-                }
-            }
-            wait_until(midpoint);
+        uint64_t present_at = j.at;
+        int generated = vk_present_fsr3_take(&original, &original_format, &original_w, &original_h, original_crop);
+        if (generated) {
             vk_present_flip();
+            present_at = vk_fsr3_real_present_time(last_game_at, j.at, kern_now_ns());
             vk_present_blit(original, VK_IMAGE_LAYOUT_GENERAL, original_format, original_w, original_h, original_crop);
         }
         uint64_t f = vk_sync_submit(NULL, 0);   // a timeline value after the blit: deferred destruction waits for the blit too
         if (j.value && f != j.value)
             rt_fatal("vk: the present of frame %llu signalled %llu, queued as %llu", (unsigned long long)j.frame,
                      (unsigned long long)f, (unsigned long long)j.value);
+        if (generated) {
+            uint64_t now = kern_now_ns();
+            uint64_t late = now > present_at ? now - present_at : 0;
+            fg_samples++;
+            if (late) fg_late++;
+            if (late > fg_worst_late_ns) fg_worst_late_ns = late;
+            if (fg_samples % 120 == 0) {
+                rt_log("fsr3-fg: original blit submitted past its target in %llu/%llu frames, worst %.3f ms; "
+                       "submission timing does not measure displayed frames",
+                       (unsigned long long)fg_late, (unsigned long long)fg_samples, fg_worst_late_ns / 1e6);
+                fg_samples = fg_late = fg_worst_late_ns = 0;
+            }
+        }
         plat_mutex_lock(&pl);
         busy = 0;
         plat_cond_broadcast(&pcv);
         plat_mutex_unlock(&pl);
         uint64_t t0 = kern_now_ns();
-        wait_until(j.at);
+        wait_until(present_at);
         uint64_t t1 = kern_now_ns();
         vk_present_flip();
         // TOTK_TRACE=present: one line per present: the host present's interval, the interval of the game's present
@@ -109,8 +113,9 @@ static void present_main(void *arg) {
             rt_log("present: frame %llu interval %.3f ms, game %.3f ms, waited %.3f ms, %.3f ms past target",
                    (unsigned long long)j.frame, last ? (t1 - last) / 1e6 : 0.0,
                    last_queued ? (j.queued - last_queued) / 1e6 : 0.0, (t1 - t0) / 1e6,
-                   j.at && t1 > j.at ? (t1 - j.at) / 1e6 : 0.0);
+                   present_at && t1 > present_at ? (t1 - present_at) / 1e6 : 0.0);
         last = t1;
+        last_game_at = j.at;
         last_queued = j.queued;
         vk_pipeline_autosave();   // starts the autosave thread once
         plat_mutex_lock(&pl);
