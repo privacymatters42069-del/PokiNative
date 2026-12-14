@@ -231,9 +231,10 @@ bool vk_fsr3_fg_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd,
 
     FfxOpticalflowDispatchDescription optical_flow = {};
     optical_flow.commandList = ffxGetCommandListVK(cmd);
+    // The renderer owns these inputs in GENERAL; the backend restores each registered input to its declared state.
     optical_flow.color = resource(f->optical_flow_color, f->color_format, f->ow, f->oh,
                                   VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT,
-                                  L"FSR3_FG_OpticalFlowInput", FFX_RESOURCE_STATE_COMPUTE_READ);
+                                  L"FSR3_FG_OpticalFlowInput", FFX_RESOURCE_STATE_GENERIC_READ);
     optical_flow.opticalFlowVector = shared_optical_flow_vector;
     optical_flow.opticalFlowSCD = shared_optical_flow_scd;
     bool reset = f->reset || frame_id == 1 || history_invalid;
@@ -259,10 +260,10 @@ bool vk_fsr3_fg_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd,
     prepare.cameraFovAngleVertical = f->fov_y;
     prepare.depth = resource(f->depth, f->depth_format, f->w, f->h,
                              VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
-                             L"FSR3_FG_InputDepth", FFX_RESOURCE_STATE_COMPUTE_READ);
+                             L"FSR3_FG_InputDepth", FFX_RESOURCE_STATE_GENERIC_READ);
     prepare.motionVectors = resource(f->mv, VK_FORMAT_R16G16_SFLOAT, f->w, f->h,
                                      VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT,
-                                     L"FSR3_FG_InputMotionVectors", FFX_RESOURCE_STATE_COMPUTE_READ);
+                                     L"FSR3_FG_InputMotionVectors", FFX_RESOURCE_STATE_GENERIC_READ);
     bool output_ready = frame_id > 1 && !reset;
     prepare.frameID = frame_id++;
     prepare.dilatedDepth = shared_dilated_depth;
@@ -286,10 +287,10 @@ bool vk_fsr3_fg_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd,
     dispatch.renderSize = {f->w, f->h};
     dispatch.currentBackBuffer = resource(f->color, f->color_format, f->ow, f->oh,
                                           VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
-                                          L"FSR3_FG_CurrentBackBuffer", FFX_RESOURCE_STATE_COMPUTE_READ);
+                                          L"FSR3_FG_CurrentBackBuffer", FFX_RESOURCE_STATE_GENERIC_READ);
     dispatch.currentBackBuffer_HUDLess = resource(f->hudless, f->color_format, f->ow, f->oh,
                                                    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT,
-                                                   L"FSR3_FG_HUDLessBackBuffer", FFX_RESOURCE_STATE_COMPUTE_READ);
+                                                   L"FSR3_FG_HUDLessBackBuffer", FFX_RESOURCE_STATE_GENERIC_READ);
     dispatch.output = resource(f->out, f->out_format, f->ow, f->oh,
                                VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT,
                                L"FSR3_FG_Output", FFX_RESOURCE_STATE_UNORDERED_ACCESS);

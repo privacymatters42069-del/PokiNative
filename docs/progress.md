@@ -1,5 +1,22 @@
 # Progress
 
+## Correct FSR 3 Vulkan input layouts (2026-12-14)
+
+- The FSR 3 upscaler and frame-generation wrappers told the FidelityFX Vulkan backend that their external inputs were in `COMPUTE_READ`, which maps to `SHADER_READ_ONLY_OPTIMAL`. The renderer supplies and later uses those images in `GENERAL`. The wrappers now declare `GENERIC_READ`, which maps to `GENERAL`, so the backend can transition the inputs for its passes and restore them to the renderer's layout.
+- Changed: `runtime/vk_fsr3.cpp`, `runtime/vk_fsr3_fg.cpp`, `tests/fsr3_fg_inputs.cpp`, `tests/fsr3_upscaler_inputs.cpp`, `docs/roadmap.md`, and this entry.
+- Verification: mocked native upscaler and frame-generation dispatch probes passed for the input states, as did the FSR frame-generation wiring tests, the 135-file runtime syntax check, `tools/check_content.py`, and `git diff --check`. The backend's state-to-layout mapping and resource-unregistration code were inspected.
+- Limitations: no gameplay or Vulkan-validation run was performed. This corrects an image-layout contract violation, but does not establish that it caused the reported ghosting. The independently buffered presenter and moving-object motion vectors have not been implemented; displayed pacing is still unverified.
+- Next: rebuild and compare FSR 3 frame generation off and on with Vulkan validation enabled; measure displayed cadence. Design and validate independently buffered presentation and object motion before claiming the remaining issues are fixed.
+
+## Check the rebuilt FSR 3 frame-generation test (2026-12-14)
+
+- The maintainer reports that ghosting and uneven motion persist after rebuilding with the latest pacing change. Their supplied Windows log records a 30 FPS cap, windowed 1920x1080 output, FSR 3 and frame generation enabled, and mailbox presentation. They subsequently reported worse motion and persistent ghosting with FIFO at 30 FPS on a 60 Hz display.
+- The log records successful interpolation dispatches and present calls. Original blit submissions were not late against the new CPU-side target in the recorded samples, but neither this nor the present-call count measures GPU completion or displayed frames. Mailbox may replace queued images before display. The camera-derived motion vectors still omit independent object motion, a possible source of ghosting rather than a confirmed diagnosis.
+- Changed: this entry and `docs/roadmap.md`. No runtime fix was made: the log does not establish displayed cadence or the cause of the ghosting.
+- Verification: inspected the supplied log and the Vulkan presentation, pacing, composite and motion-vector paths. No GPU or gameplay test was performed.
+- Limitations: the log does not include the subsequent FIFO test, display-timing measurements or a 60 FPS-cap test; it cannot establish whether generated frames were displayed.
+- Next: capture displayed-frame timing and a moving-object comparison from the rebuilt game before selecting a further pacing or ghosting fix.
+
 ## Pace FSR 3 originals after generated frames (2026-12-14)
 
 - Instead of waiting for a midpoint that may already have passed, the shared Windows/Linux presenter submits the generated image immediately, submits the original image's blit, and schedules its present approximately half a source-frame interval later. The next game submission can proceed during that final wait. This retains queue-ordered source-image lifetime; it does not introduce an independently buffered presenter.

@@ -273,15 +273,16 @@ bool vk_fsr3_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd, co
     if (trace) LOG("[fsr3] resolve %u resource setup begin\n", trace_call);
     FfxFsr3UpscalerDispatchDescription d = {};
     d.commandList = ffxGetCommandListVK(cmd);
+    // The renderer owns these inputs in GENERAL; the backend restores each registered input to its declared state.
     d.color = resource(f->color, f->color_format, f->w, f->h,
                        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, L"FSR3_InputColor",
-                       FFX_RESOURCE_STATE_COMPUTE_READ);
+                       FFX_RESOURCE_STATE_GENERIC_READ);
     d.depth = resource(f->depth, f->depth_format, f->w, f->h,
                        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, L"FSR3_InputDepth",
-                       FFX_RESOURCE_STATE_COMPUTE_READ);
+                       FFX_RESOURCE_STATE_GENERIC_READ);
     d.motionVectors = resource(f->mv, VK_FORMAT_R16G16_SFLOAT, f->w, f->h,
                                VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT, L"FSR3_InputMotionVectors",
-                               FFX_RESOURCE_STATE_COMPUTE_READ);
+                               FFX_RESOURCE_STATE_GENERIC_READ);
     d.output = resource(f->out, f->out_format, f->ow, f->oh,
                         VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT, L"FSR3_OutputUpscaledColor",
                         FFX_RESOURCE_STATE_UNORDERED_ACCESS);

@@ -4,6 +4,7 @@
 #include "../runtime/vk_fsr3_fg.cpp"
 
 static FfxOpticalflowDispatchDescription optical;
+static FfxFrameInterpolationPrepareDescription preparation;
 static FfxFrameInterpolationDispatchDescription interpolation;
 static int optical_calls;
 
@@ -40,7 +41,10 @@ extern "C" FfxErrorCode ffxOpticalflowContextDispatch(FfxOpticalflowContext *, c
 extern "C" FfxErrorCode ffxFrameInterpolationContextCreate(FfxFrameInterpolationContext *, FfxFrameInterpolationContextDescription *) { return FFX_OK; }
 extern "C" FfxErrorCode ffxFrameInterpolationContextDestroy(FfxFrameInterpolationContext *) { return FFX_OK; }
 extern "C" FfxErrorCode ffxFrameInterpolationGetSharedResourceDescriptions(FfxFrameInterpolationContext *, FfxFrameInterpolationSharedResourceDescriptions *) { return FFX_OK; }
-extern "C" FfxErrorCode ffxFrameInterpolationPrepare(FfxFrameInterpolationContext *, const FfxFrameInterpolationPrepareDescription *) { return FFX_OK; }
+extern "C" FfxErrorCode ffxFrameInterpolationPrepare(FfxFrameInterpolationContext *, const FfxFrameInterpolationPrepareDescription *d) {
+    preparation = *d;
+    return FFX_OK;
+}
 extern "C" FfxErrorCode ffxFrameInterpolationDispatch(FfxFrameInterpolationContext *, const FfxFrameInterpolationDispatchDescription *d) {
     interpolation = *d;
     return FFX_OK;
@@ -66,9 +70,14 @@ int main() {
     f.color_linear = true;
     assert(vk_fsr3_fg_record(nullptr, nullptr, nullptr, &f));
     assert(optical.color.resource == reinterpret_cast<void *>(f.optical_flow_color));
+    assert(optical.color.state == FFX_RESOURCE_STATE_GENERIC_READ);
     assert(optical.backbufferTransferFunction == FFX_BACKBUFFER_TRANSFER_FUNCTION_SRGB);
+    assert(preparation.depth.state == FFX_RESOURCE_STATE_GENERIC_READ);
+    assert(preparation.motionVectors.state == FFX_RESOURCE_STATE_GENERIC_READ);
     assert(interpolation.currentBackBuffer.resource == reinterpret_cast<void *>(f.color));
     assert(interpolation.currentBackBuffer_HUDLess.resource == reinterpret_cast<void *>(f.hudless));
+    assert(interpolation.currentBackBuffer.state == FFX_RESOURCE_STATE_GENERIC_READ);
+    assert(interpolation.currentBackBuffer_HUDLess.state == FFX_RESOURCE_STATE_GENERIC_READ);
     assert(interpolation.backBufferTransferFunction == FFX_BACKBUFFER_TRANSFER_FUNCTION_SCRGB);
     assert(interpolation.minMaxLuminance[0] == 0 && interpolation.minMaxLuminance[1] == 80);
 
