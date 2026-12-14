@@ -253,8 +253,8 @@ partial class MainForm
                 string v = parts.Count > 0 ? string.Join(", ", parts) : "none";
                 ini.Set("input", "bind_" + Actions[i].Action.ToLowerInvariant(), v);
             }
-            ini.Save();
-            controlsNote.Text = "Saved. Restart the game to apply these launcher settings.";
+            string? warning = ini.SaveWithSettingsLog(Path.Combine(Builder.Root(targetBox.Text), "launcher.log"));
+            controlsNote.Text = warning ?? "Saved. Restart the game to apply these launcher settings.";
         }
         catch (Exception e) { controlsNote.Text = "Could not save: " + e.Message; }
     }

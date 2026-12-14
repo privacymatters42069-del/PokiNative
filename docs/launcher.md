@@ -78,6 +78,8 @@ FSR 3 frame generation uses the selected **Frame sync** mode: V-Sync (FIFO), mai
 
 ## If something goes wrong
 - On Windows, **F1 > Logs > Hide console window** hides the game's console by default without disabling its log. Turn it off to show the console again. A shared terminal stays visible; the console also stays visible if logging is enabled but the log file cannot be opened.
+- Saved launcher Settings and Controls changes are recorded in `KarPur\launcher.log`. The game log at `KarPur\build\game\logs\karpur.log` lists settings at startup and records later in-game changes and resets, comparing them with the active device-profile defaults. Restart-required changes are identified; the log records configured values, not proof that a graphics feature was supported or active. The summary excludes free-text settings except display sizes, upscaler outputs, and the GPU index.
+- Game settings entries require game logging to be enabled and stop if the log reaches its size limit. If logging is enabled during play, the current settings are logged then.
 - The launcher explains the error. The full log is `KarPur\launcher.log` in the target folder; detailed tool output is in `KarPur\build\setup.log`.
 - Each Build or Repair run records `TIMING phase=... duration_ms=... outcome=...` entries in `launcher.log`, including the total and individual setup/build phases. Share these entries to show where the time went.
 - If that does not help, try **Repair**.

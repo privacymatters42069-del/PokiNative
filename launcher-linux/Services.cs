@@ -525,7 +525,7 @@ static class Install
 
     public static void MarkPrepared(string root) => File.WriteAllText(PreparedMarker(root), Program.Version);
 
-    public static void SaveSettings(string root, string fps, string window, bool handheld, string upscaler, string present, string overlay,
+    public static string? SaveSettings(string root, string fps, string window, bool handheld, string upscaler, string present, string overlay,
         bool fullscreen = false, string shadow = "0", string population = "switch", bool noExclusives = false,
         bool noTradeEvo = false, string stutter = "aggressive", int sharpness = 80, string gpu = "", bool safeSubmit = false,
         bool fsr2 = false, bool fsr2Window = false, string peopleDetail = "1", string pokemonDetail = "1",
@@ -591,7 +591,7 @@ static class Install
         ini.SetDefault("compatibility", "hot_cool", keepHotMemory ? "0" : "300", keepHotMemory);
         ini.SetDefault("performance", "run_ahead", runAhead, runAhead != "1");
         ini.SetDefault("performance", "replay_async", replayAsync ? "1" : "0", replayAsync);
-        ini.Save();
+        return ini.SaveWithSettingsLog(Path.Combine(root, "launcher-linux.log"));
     }
 
     public static string SaveDirectory(string root)

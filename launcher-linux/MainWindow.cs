@@ -1366,8 +1366,9 @@ sealed class MainWindow : Window
         };
         Task SaveSettings()
         {
+            string? warning = null;
             if (File.Exists(Install.Game(state.Target)))
-                Install.SaveSettings(state.Target, (string)fps.SelectedItem!, (string)size.SelectedItem!, handheld.IsChecked == true,
+                warning = Install.SaveSettings(state.Target, (string)fps.SelectedItem!, (string)size.SelectedItem!, handheld.IsChecked == true,
                     (string)scale.SelectedItem!, (string)present.SelectedItem!, (string)overlay.SelectedItem!, fullscreen.IsChecked == true,
                     (string)shadow.SelectedItem!, (string)population.SelectedItem!, noExclusives.IsChecked == true,
                     noTradeEvo.IsChecked == true, (string)stutter.SelectedItem!, (int)sharpness.Value,
@@ -1382,8 +1383,8 @@ sealed class MainWindow : Window
             state.Colour = (string)colour.SelectedItem!;
             state.Save();
             ApplyEdition();
-            Report(File.Exists(Install.Game(state.Target)) ? "Settings saved. They apply the next time the game starts." :
-                "Launcher settings saved. Game settings can be saved after installation."); return Task.CompletedTask;
+            Report(warning ?? (File.Exists(Install.Game(state.Target)) ? "Settings saved. They apply the next time the game starts." :
+                "Launcher settings saved. Game settings can be saved after installation.")); return Task.CompletedTask;
         }
         var settingsActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         settingsActions.Children.Add(Action("Default settings", () =>
@@ -1497,6 +1498,7 @@ sealed class MainWindow : Window
                 Text("When enabled, the pointer is captured while the game window is active. Press Esc to release it; click the game window to capture it again.", 13, "#B9AECF"),
                 Action("Save controls", () =>
                 {
+                    string? warning = null;
                     state.DeckControls = deck.IsChecked == true;
                     state.Save();
                     if (File.Exists(Install.Game(state.Target)))
@@ -1509,9 +1511,9 @@ sealed class MainWindow : Window
                         settings.Set("input", "camera_invert_y", invertY.IsChecked == true ? "1" : "0");
                         settings.Set("input", "mouse_capture", mouseCapture.IsChecked == true ? "1" : "0");
                         settings.Set("input", "stick_deadzone", ((int)dead.Value).ToString());
-                        settings.Save();
+                        warning = settings.SaveWithSettingsLog(Path.Combine(state.Target, "launcher-linux.log"));
                     }
-                    Report("Controls saved. Restart the game to apply these settings.");
+                    Report(warning ?? "Controls saved. Restart the game to apply these settings.");
                     return Task.CompletedTask;
                 }, true))));
     }

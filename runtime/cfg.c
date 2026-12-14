@@ -27,6 +27,7 @@ static int n_entries;
 static unsigned version;
 static PlatMutex set_lock = PLAT_MUTEX_INIT;   // cfg_set, cfg_reset, cfg_save
 static int save_ok = 1;                         // the last cfg_save_to wrote (or had nothing to write)
+static int settings_log_ready;
 
 // Every name the runtime reads (and the patch sets in generated/), without the prefix. A file key outside this list is
 // logged as unknown. A new variable goes here too, or its ini key logs a harmless "unknown key" line.
@@ -334,6 +335,42 @@ unsigned cfg_version(void) { return __atomic_load_n(&version, __ATOMIC_ACQUIRE);
 
 int cfg_from_env(const char *name) { return getenv(name) != NULL; }
 
+static void log_setting(const char *key, const char *event) {
+    const CfgMeta *m = cfg_meta(key);
+    if (!m) return;
+    static const char *const safe_free_text[] = {
+        "WINDOW_SIZE", "OUTPUT_RES", "GPU_INDEX", "DLSS_OUT", "FSR2_OUT", "FSR3_OUT",
+    };
+    if (!m->values) {
+        int safe = 0;
+        for (size_t i = 0; i < sizeof safe_free_text / sizeof *safe_free_text; i++)
+            if (!strcmp(m->key, safe_free_text[i])) { safe = 1; break; }
+        if (!safe) return;
+    }
+    char name[80];
+    snprintf(name, sizeof name, PREFIX "%s", m->key);
+    const char *def = m->def;
+    int profiled = 0;
+    if (profile_of())
+        for (size_t i = 0; i < sizeof DECK / sizeof *DECK; i++)
+            if (!strcmp(DECK[i].key, m->key)) { def = DECK[i].value; profiled = 1; break; }
+    const char *value = cfg_value(name);
+    const char *source = cfg_from_env(name) ? "environment" : cfg_is_set(name) ? "config/menu"
+                       : profiled ? "Steam Deck profile" : "default";
+    const char *shown = value;
+    for (const char *p = value; *p; p++)
+        if (!isalnum((unsigned char)*p) && !strchr("._-", *p)) { shown = "(unrecognized value)"; break; }
+    rt_log("settings: %s %s = %.128s (%s; %s; default %.128s; %s)", event, m->key,
+           *shown ? shown : "(automatic)", source,
+           !*def ? "no fixed default" : !strcmp(value, def) ? "matches default" : "differs from default",
+           *def ? def : "(automatic)", m->live ? "live" : "restart required after change");
+}
+
+static void log_settings_snapshot(void) {
+    rt_log("settings: startup/current configuration (defaults include the active device profile)");
+    for (int i = 0; cfg_meta_at(i); i++) log_setting(cfg_meta_at(i)->key, "snapshot");
+}
+
 void cfg_set(const char *name, const char *value) {
     if (strncmp(name, PREFIX, PREFIX_LEN) || !value) return;
     char key[64];
@@ -341,23 +378,31 @@ void cfg_set(const char *name, const char *value) {
     for (char *p = key; *p; p++) *p = (char)toupper((unsigned char)*p);
     plat_mutex_lock(&set_lock);
     int i = 0, n = n_entries;
+    int changed = 0;
     while (i < n && strcmp(entries[i].key, key)) i++;
     if (i < n) {
         if (!entries[i].value || strcmp(entries[i].value, value)) {
             __atomic_store_n(&entries[i].value, strdup(value), __ATOMIC_RELEASE);   // the old string stays for readers
             entries[i].dirty = 1;
+            changed = 1;
         }
         entries[i].removed = 0;   // a value set after cfg_reset replaces the line instead of deleting it
     } else if (n < CFG_MAX_KEYS) {
         entries[n] = (CfgEntry){strdup(key), strdup(value), 1, 0};
         __atomic_store_n(&n_entries, n + 1, __ATOMIC_RELEASE);
+        changed = 1;
     }
     __atomic_add_fetch(&version, 1, __ATOMIC_RELEASE);
     plat_mutex_unlock(&set_lock);
+    if (changed && __atomic_load_n(&settings_log_ready, __ATOMIC_ACQUIRE)) {
+        log_setting(key, "changed");
+        if (!strcmp(key, "LOGGING") && cfg_bool("TOTK_LOGGING")) log_settings_snapshot();
+    }
 }
 
 int cfg_reset(const char *const *keys, int n) {
     int done = 0;
+    const char *changed[CFG_MAX_KEYS];
     plat_mutex_lock(&set_lock);
     for (int k = 0; k < n; k++) {
         char key[64], var[80];
@@ -375,6 +420,7 @@ int cfg_reset(const char *const *keys, int n) {
             __atomic_store_n(&entries[i].value, NULL, __ATOMIC_RELEASE);   // the old string stays for readers
             entries[i].dirty = 0;
             entries[i].removed = 1;   // cfg_save_to deletes the key's lines
+            changed[done] = entries[i].key;
             done++;
         } else {
             entries[i].removed = 1;
@@ -382,6 +428,11 @@ int cfg_reset(const char *const *keys, int n) {
     }
     if (done) __atomic_add_fetch(&version, 1, __ATOMIC_RELEASE);
     plat_mutex_unlock(&set_lock);
+    if (__atomic_load_n(&settings_log_ready, __ATOMIC_ACQUIRE))
+        for (int i = 0; i < done; i++) {
+            log_setting(changed[i], "reset");
+            if (!strcmp(changed[i], "LOGGING") && cfg_bool("TOTK_LOGGING")) log_settings_snapshot();
+        }
     return done;
 }
 
@@ -730,4 +781,5 @@ void cfg_init(void) {
         rt_log("cfg: device profile Steam Deck: defaults for the keys karpur.ini does not set (TOTK_DEVICE_PROFILE=desktop "
                "turns it off)");
     dump_deviations();
+    if (!__atomic_exchange_n(&settings_log_ready, 1, __ATOMIC_ACQ_REL)) log_settings_snapshot();
 }

@@ -1,5 +1,14 @@
 # Progress
 
+## Log settings for diagnostics (2026-12-14)
+
+- Both launchers now record saved Settings and Controls changes, including previous and new configured values, in their existing launcher logs. Unchanged saves add no entries; a failure to write the diagnostic log is reported without losing the saved settings.
+- The shared Windows/Linux runtime logs a startup settings snapshot and subsequent in-game changes and resets, comparing configured values with built-in or Steam Deck profile defaults and identifying restart-required settings. Re-enabling logging also records the current snapshot. The summary avoids arbitrary free-text settings except display sizes, upscaler outputs, and the GPU index.
+- Changed: `runtime/cfg.c`, `tests/cfg_settings_log.c`, `launcher/Ini.cs`, `launcher/MainForm.cs`, `launcher/ControlsPage.cs`, `launcher-linux/Services.cs`, `launcher-linux/MainWindow.cs`, `launcher-linux/SelfCheck.cs`, `docs/launcher.md`, `docs/launcher-linux.md`, and this entry.
+- Verification: focused compiled runtime logging checks passed for defaults, changes, unchanged values, resets, Steam Deck profile and environment overrides; Linux launcher self-check passed all 59 checks, including saved changes, unchanged saves, and log-write failure. Both launcher projects built with 0 warnings and 0 errors; `tools/check_compile.py` checked 135 files; `tools/check_launcher.py`, `tools/check_content.py`, and `git diff --check` passed.
+- Limitations: no rebuilt game or interactive Windows/Linux launcher session was tested. The game log requires logging to be enabled and has its existing 64 MiB limit; comparisons are of configured strings, not proof that the renderer supports or applied a feature. Changes made while logging was disabled cannot be reconstructed.
+- Next: rebuild the game and launchers, change graphics settings in each launcher and the F1 menu, and verify the corresponding launcher and game logs on Windows and Linux.
+
 ## Pass the launcher version into game builds (2026-12-12)
 
 - Fixed the overlay showing `development` instead of a version in packaged builds: the Windows payload excludes the launcher project that the game builder previously used as its fallback. Both Windows and Linux launchers now pass their own version to the game builder, which uses it ahead of source-tree metadata. Changes to the launcher version or test label trigger a game rebuild without forcing shader preparation.

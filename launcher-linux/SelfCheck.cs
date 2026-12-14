@@ -362,6 +362,20 @@ static class SelfCheck
                 ini.Get("output_res") == "800x450" && ini.Get("svhost_test") == "1" && ini.Get("volume") == "75" &&
                 File.ReadAllText(iniPath).Contains("# keep this"),
                 "settings preserve values and comments, while aggressive stutter and other defaults stay out of the file");
+            string settingsLog = Path.Combine(install, "launcher-linux.log");
+            string firstSettingsLog = File.ReadAllText(settingsLog);
+            Check(firstSettingsLog.Contains("settings: output_res: (unset; default/profile) -> 800x450") &&
+                firstSettingsLog.Contains("settings: vk_present: (unset; default/profile) -> fifo") &&
+                !firstSettingsLog.Contains("volume"),
+                "launcher log records changed settings without unrelated ini values");
+            Install.SaveSettings(install, "60", "1280x800", true, "fsr", "fifo", "fps",
+                gpu: "Synthetic GPU", safeSubmit: true, keepHotMemory: true, outputRes: "800x450");
+            Check(File.ReadAllText(settingsLog) == firstSettingsLog, "unchanged settings do not add log entries");
+            var logFailure = new Ini(iniPath);
+            logFailure.Set("display", "shadow_res", "2048");
+            string? warning = logFailure.SaveWithSettingsLog(install);
+            Check(warning != null && warning.Contains("Settings saved") && new Ini(iniPath).Get("shadow_res") == "2048",
+                "a log failure is reported without losing the saved setting");
             File.WriteAllText(iniPath, "# keep this\n[display]\nfsr2 = 1\nfsr2_out = window\ndlaa = 1\nframegen = 2\nhot_cool = 0\n");
             Install.SaveSettings(install, "60", "1280x800", true, "fsr", "fifo", "fps",
                 fsr2: true, fsr2Window: true, fsr3: true, fsr3Window: true, fsr3FrameGen: true);

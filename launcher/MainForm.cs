@@ -1841,8 +1841,8 @@ partial class MainForm : Form
             ini.SetDefault("compatibility", "hot_cool", keepHotMemory.Checked ? "0" : "300", keepHotMemory.Checked);
             ini.SetDefault("performance", "run_ahead", Value(runAhead), Value(runAhead) != "0");
             ini.SetDefault("performance", "replay_async", replayAsync.Checked ? "1" : "0", replayAsync.Checked);
-            ini.Save();
-            settingsNote.Text = "Saved. They apply the next time the game starts.";
+            string? warning = ini.SaveWithSettingsLog(Path.Combine(Builder.Root(targetBox.Text), "launcher.log"));
+            settingsNote.Text = warning ?? "Saved. They apply the next time the game starts.";
         }
         catch (Exception e) { settingsNote.Text = "Could not save: " + e.Message; }
     }

@@ -6,6 +6,7 @@ class Ini
 {
     readonly string path;
     readonly List<string> lines;
+    readonly Dictionary<string, string?> originalValues = new(StringComparer.OrdinalIgnoreCase);
 
     public Ini(string path)
     {
@@ -26,6 +27,7 @@ class Ini
     public void Set(string section, string key, string value)
     {
         key = key.ToLowerInvariant();
+        originalValues.TryAdd(key, Get(key));
         for (int i = 0; i < lines.Count; i++)
         {
             int eq = lines[i].IndexOf('=');
@@ -47,6 +49,7 @@ class Ini
     {
         if (value is null) return;
         key = key.ToLowerInvariant();
+        originalValues.TryAdd(key, Get(key));
         for (int i = 0; i < lines.Count; i++)
         {
             int eq = lines[i].IndexOf('=');
@@ -78,5 +81,28 @@ class Ini
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllLines(path, lines);
+    }
+
+    public string? SaveWithSettingsLog(string logPath)
+    {
+        Save();
+        var changes = originalValues
+            .Select(pair => (Key: pair.Key, Before: pair.Value, After: Get(pair.Key)))
+            .Where(change => !string.Equals(change.Before ?? "", change.After ?? "", StringComparison.Ordinal))
+            .ToArray();
+        originalValues.Clear();
+        if (changes.Length == 0) return null;
+        static string Display(string? value) => string.IsNullOrEmpty(value) ? "(unset; default/profile)"
+            : value.Replace("\r", " ").Replace("\n", " ");
+        try
+        {
+            var report = new System.Text.StringBuilder($"=== {DateTime.Now:yyyy-MM-dd HH:mm:ss} launcher settings changes\n");
+            foreach (var change in changes)
+                report.AppendLine($"settings: {change.Key}: {Display(change.Before)} -> {Display(change.After)}");
+            File.AppendAllText(logPath, report.ToString());
+            return null;
+        }
+        catch (IOException e) { return "Settings saved, but the diagnostic log could not be written: " + e.Message; }
+        catch (UnauthorizedAccessException e) { return "Settings saved, but the diagnostic log could not be written: " + e.Message; }
     }
 }
