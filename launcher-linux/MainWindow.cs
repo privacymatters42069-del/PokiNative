@@ -291,6 +291,31 @@ sealed class MainWindow : Window
         Home();
         if (!smoke) Opened += async (_, _) =>
         {
+            string iniPath = Path.Combine(state.Target, "build", "game", "karpur.ini");
+            try
+            {
+                // Deleted before the message so closing the box cannot keep the old file.
+                if (!Ini.DeleteIfUnversioned(iniPath)) return;
+            }
+            catch (Exception e)
+            {
+                Report("Could not remove the old karpur.ini file: " + e.Message);
+                return;
+            }
+            var ok = new Button { Content = "OK" };
+            var notice = new Window
+            {
+                Title = "Configuration out of date",
+                Width = 520,
+                Height = 220,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = Card(Stack(Text(Ini.UnversionedConfigurationMessage), ok)),
+            };
+            ok.Click += (_, _) => notice.Close();
+            await notice.ShowDialog(this);
+        };
+        if (!smoke) Opened += async (_, _) =>
+        {
             if (!File.Exists(Install.Game(state.Target))) return;
             try
             {

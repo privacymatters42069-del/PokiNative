@@ -5,14 +5,27 @@ namespace KarPurLauncher;
 class Ini
 {
     const string ConfigVersionLine = "; karpur_config_version = 1";
+    public const string UnversionedConfigurationMessage = "Your configuration is out of date, press ok to delete your karpur.ini. Make sure to select your graphics settings and press save before launch";
     readonly string path;
     readonly List<string> lines;
     readonly Dictionary<string, string?> originalValues = new(StringComparer.OrdinalIgnoreCase);
+
+    static bool IsConfigVersionLine(string line) =>
+        line.TrimStart().StartsWith("; karpur_config_version =", StringComparison.OrdinalIgnoreCase);
 
     public Ini(string path)
     {
         this.path = path;
         lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
+    }
+
+    public static bool HasConfigVersion(string path) => File.ReadLines(path).Any(IsConfigVersionLine);
+
+    public static bool DeleteIfUnversioned(string path)
+    {
+        if (!File.Exists(path) || HasConfigVersion(path)) return false;
+        File.Delete(path);
+        return true;
     }
 
     public string? Get(string key)
@@ -80,7 +93,7 @@ class Ini
 
     public void Save()
     {
-        int versionLine = lines.FindIndex(l => l.TrimStart().StartsWith("; karpur_config_version", StringComparison.OrdinalIgnoreCase));
+        int versionLine = lines.FindIndex(IsConfigVersionLine);
         if (versionLine >= 0) lines[versionLine] = ConfigVersionLine;
         else lines.Insert(0, ConfigVersionLine);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

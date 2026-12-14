@@ -304,6 +304,7 @@ partial class MainForm : Form
         Load += async (_, _) =>
         {
             LoadSettings();
+            if (!DeleteUnversionedGameSettings()) { Close(); return; }
             Refresh_();
             bool builtNow = targetBox.Text != "" && File.Exists(Builder.Exe(targetBox.Text));
             Show(pages.ContainsKey(startTab) && startTab != "Setup" ? startTab : builtNow ? "Home" : "Setup");
@@ -1556,6 +1557,27 @@ partial class MainForm : Form
     }
 
     // ---- Settings (karpur.ini next to karpur.exe)
+
+    bool DeleteUnversionedGameSettings()
+    {
+        if (Program.DesignCheck || string.IsNullOrWhiteSpace(targetBox.Text)) return true;
+        string path = Builder.Ini(targetBox.Text);
+        try
+        {
+            if (!File.Exists(path) || Ini.HasConfigVersion(path)) return true;
+            // Deleted before the message so closing the box cannot keep the old file.
+            Ini.DeleteIfUnversioned(path);
+            MessageBox.Show(this, Ini.UnversionedConfigurationMessage, Text,
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return true;
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(this, "Could not remove the old karpur.ini file. The launcher will close so it cannot use the old settings.\n\n" +
+                e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+    }
 
     void LoadGameSettings()
     {
