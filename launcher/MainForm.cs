@@ -915,9 +915,15 @@ partial class MainForm : Form
             using var p = Process.Start(psi);
             if (p != null)
             {
-                string err = await p.StandardError.ReadToEndAsync();
-                await p.StandardOutput.ReadToEndAsync();
-                await p.WaitForExitAsync();
+                var errTask = p.StandardError.ReadToEndAsync();
+                var outTask = p.StandardOutput.ReadToEndAsync();
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                try { await p.WaitForExitAsync(timeout.Token); }
+                catch (OperationCanceledException)
+                {
+                    try { p.Kill(entireProcessTree: true); } catch { }
+                }
+                string err = timeout.IsCancellationRequested ? "" : await errTask;
                 foreach (Match m in Regex.Matches(err, @"vk: gpu \d+: (.+?) \(type (\d+)"))
                 {
                     string name = m.Groups[1].Value.Trim();
@@ -958,9 +964,19 @@ partial class MainForm : Form
             };
             using var p = Process.Start(psi);
             if (p == null) return null;
-            string output = await p.StandardOutput.ReadToEndAsync();
-            await p.StandardError.ReadToEndAsync();
-            await p.WaitForExitAsync();
+            // Both pipes are drained together: a probe that fills stderr while stdout is still being read would hang
+            // forever and keep karpur.exe locked against the next build.
+            var outputTask = p.StandardOutput.ReadToEndAsync();
+            var errorTask = p.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            try { await p.WaitForExitAsync(timeout.Token); }
+            catch (OperationCanceledException)
+            {
+                try { p.Kill(entireProcessTree: true); } catch { }
+                return null;
+            }
+            string output = await outputTask;
+            await errorTask;
             if (p.ExitCode != 0 || !output.Contains("settings: ok")) return null;
             var map = new Dictionary<string, (string Source, string Value)>();
             foreach (Match m in Regex.Matches(output, @"^TOTK_([A-Z_0-9]+) (env|ini|profile|default) (\S+) (live|restart) (.*)\r?$", RegexOptions.Multiline))
