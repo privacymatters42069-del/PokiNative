@@ -1,5 +1,23 @@
 # Progress
 
+## Trace skinned draws for FSR 3 motion vectors (2026-12-14)
+
+- Added an opt-in, shared Windows/Linux diagnostic for the first step toward character motion vectors. `XFB_TRACE = 1` in the game's `karpur.ini` enables F9 captures of the next two game frames. For scene draws, it reports shader IDs, used vertex streams, overlapping transform-feedback ranges and uniform-buffer addresses. It reports only metadata, not vertex data, and caps each frame's range records and log lines.
+- Changed: `runtime/cfg.c`, `runtime/vk_exec.h`, `runtime/vk_exec_draw.c`, `runtime/vk_xfb.c`, `runtime/vk_xfb_trace.h`, `tests/xfb_trace.c`, and this entry. Frame generation and motion vectors are unchanged.
+- Verification: the native diagnostic test passed for capture scheduling, repeated key presses, skipped frames, overlaps, empty ranges and address wraparound. `tools/check_compile.py` checked 135 files; after the final trace changes both modified Vulkan source files also passed focused Clang syntax checks. The two FSR 3 frame-generation wiring tests, `tools/check_content.py`, and `git diff --check` passed.
+- Limitations: no rebuilt game or GPU test was available. Range overlap does not prove a draw uses a particular character or that the ranges persist between frames; intervening writes, large shared bindings, dropped records, skipped draws and reused addresses can make the report ambiguous. Only four-colour-target depth draws and same-frame transform-feedback writes are traced. Actual character motion vectors and a ghosting fix are not implemented.
+- Next: rebuild, enable game logging and set `XFB_TRACE = 1` in `build/game/karpur.ini`. With FSR 3 frame generation enabled, press F9 once while standing and once while walking, then share only the `xfb_trace:` lines from `build/game/logs/karpur.log`. Remove the setting afterward. Use the two-frame reports to establish candidate mesh identity and decide what additional tracing or motion-vector replay is needed.
+
+## Investigate moving-player ghosting in FSR 3 frame generation (2026-12-14)
+
+- After rebuilding with the Vulkan input-layout correction, the maintainer reports that FSR 3 frame generation feels better at a 30 FPS game cap, but the player ghosts badly while moving.
+- The current motion shader reprojects scene depth using the camera and does not include independent character motion. The renderer's transform-feedback path writes skinned character data for subsequent vertex draws. This makes missing character motion a plausible cause, not a confirmed diagnosis.
+- Investigated the MIT-licensed ZA Recomp reference at `Hexveil404/PokeZ-ARecomp` commit `511b4aae0e083c7628aee5c1d0c6a78fe2ad3699`: it preserves previous skinned positions and draw constants by arena address and replays qualifying character draws over camera motion vectors. Its implementation depends on that game's buffer layout and address stability and was documented there as tested with DLAA, not FSR 3. Those assumptions are not yet verified for Violet, so copying the method directly would not establish correct player motion.
+- Changed: this entry only. No renderer fix was implemented.
+- Verification: inspected the local transform-feedback, draw, temporal-motion and FSR frame-generation input paths and the reference implementation. No game, GPU, Vulkan-validation or visual test was run.
+- Limitations: the player-draw identification, previous-frame correspondence, visibility and synchronization needed for object-motion vectors remain unresolved; the reported ghosting may have additional causes.
+- Next: establish which scene vertex draws consume the skinned buffers and whether their addresses and draw constants identify the same meshes across frames; then implement and validate a depth-matched motion-vector replay before asking for a gameplay comparison.
+
 ## Correct FSR 3 Vulkan input layouts (2026-12-14)
 
 - The FSR 3 upscaler and frame-generation wrappers told the FidelityFX Vulkan backend that their external inputs were in `COMPUTE_READ`, which maps to `SHADER_READ_ONLY_OPTIMAL`. The renderer supplies and later uses those images in `GENERAL`. The wrappers now declare `GENERIC_READ`, which maps to `GENERAL`, so the backend can transition the inputs for its passes and restore them to the renderer's layout.

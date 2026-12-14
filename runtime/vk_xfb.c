@@ -25,9 +25,12 @@
 
 #include "cfg.h"
 #include "host.h"
+#include "input_map.h"
+#include "input_wsys.h"
 #include "nvn_api.h"
 #include "nvn_xfb.h"
 #include "vk_exec.h"
+#include "vk_xfb_trace.h"
 
 // ---- program binds by stage
 
@@ -136,6 +139,80 @@ static uint64_t span_addr[4];
 static int nbound, captured_any;
 static NvnXfb lay;                  // layout of the draw in flight
 static int tf_draws, tf_skipped;
+
+#define XFB_TRACE_RANGES 8192
+#define XFB_TRACE_LINES 512
+static struct {
+    VkXfbTraceRange ranges[XFB_TRACE_RANGES];
+    VkXfbTraceCapture capture;
+    int on, count, dropped, draws, lines, omitted;
+} XT = {.on = -1};
+
+static int xfb_trace_tick(void) {
+    if (XT.on < 0) {
+        XT.on = rt_knob("XFB_TRACE", "0");
+        if (XT.on) rt_log("xfb_trace: press F9 in the game to trace the next two frames (TOTK_XFB_TRACE=1)");
+    }
+    if (!XT.on) return 0;
+    uint64_t frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
+    uint64_t previous_frame = XT.capture.frame;
+    int was_active = XT.capture.active;
+    int events = vk_xfb_trace_tick(&XT.capture, frame, ikb_foreground() && ikb_down(KEY_F9));
+    if (events & XFB_TRACE_FRAME) {
+        if (was_active)
+            rt_log("xfb_trace: frame %llu: %d captured ranges, %d dropped, %d matching scene streams, %d lines, %d omitted",
+                   (unsigned long long)previous_frame, XT.count, XT.dropped, XT.draws, XT.lines, XT.omitted);
+        XT.count = XT.dropped = XT.draws = XT.lines = XT.omitted = 0;
+    }
+    if (events & XFB_TRACE_FINISH) rt_log("xfb_trace: capture complete; press F9 for another");
+    if (events & XFB_TRACE_START) rt_log("xfb_trace: capturing frame %llu", (unsigned long long)frame);
+    if (events & XFB_TRACE_BUSY) rt_log("xfb_trace: capture already in progress");
+    if (events & XFB_TRACE_SCHEDULED)
+        rt_log("xfb_trace: capture scheduled for frames %llu and %llu",
+               (unsigned long long)XT.capture.first, (unsigned long long)(XT.capture.first + 1));
+    return XT.capture.active;
+}
+
+void vk_xfb_trace_draw(const VkExec *ex, const GfxShader *vs, const GfxShader *fs, int prim, int32_t count) {
+    if (!xfb_trace_tick() || ex->xfb_active || !ex->depth.image || !ex->color[3].image) return;
+    uint32_t vid = 0, fid = 0;
+    if (vs) memcpy(&vid, gfx_shader_input_id(vs), sizeof vid);
+    if (fs) memcpy(&fid, gfx_shader_input_id(fs), sizeof fid);
+    uint32_t attributes = gfx_shader_inputs(vs, NULL), streams = 0;
+    for (int l = 0; l < 16; l++) {
+        if (!(attributes & (1u << l))) continue;
+        va_st a;
+        memcpy(&a, &ex->pipe.vattr[l], sizeof a);
+        if (a.fmt && a.stream < 16 && vk_vertex_format((int)a.fmt, NULL) != VK_FORMAT_UNDEFINED)
+            streams |= 1u << a.stream;
+    }
+    for (int b = 0; b < 16; b++) {
+        if (!(streams & (1u << b))) continue;
+        const NVNbufferRange *v = &ex->vbuf[b];
+        if (!v->address || !v->size) continue;
+        int latest;
+        int matches = vk_xfb_trace_matches(XT.ranges, XT.count, v->address, v->size, &latest);
+        if (!matches) continue;
+        XT.draws++;
+        for (int i = 0; i <= latest; i++) {
+            const VkXfbTraceRange *r = &XT.ranges[i];
+            if (!vk_xfb_trace_overlap(v->address, v->size, r->address, r->size)) continue;
+            if (XT.lines >= XFB_TRACE_LINES) {
+                XT.omitted++;
+                continue;
+            }
+            rt_log("xfb_trace: frame %llu stream-match %d vs %08x fs %08x prim %d count %d stream %d addr %#llx "
+                   "size %llu stride %u xfb candidates %d addr %#llx size %llu stride %u buffer %u "
+                   "c3 %#llx c4 %#llx c5 %#llx c6 %#llx",
+                   (unsigned long long)XT.capture.frame, XT.draws, vid, fid, prim, count, b, (unsigned long long)v->address,
+                   (unsigned long long)v->size, ex->pipe.vstream[b].stride, matches, (unsigned long long)r->address,
+                   (unsigned long long)r->size, r->stride, r->buffer, (unsigned long long)ex->ubo[0][0].addr,
+                   (unsigned long long)ex->ubo[0][1].addr, (unsigned long long)ex->ubo[0][2].addr,
+                   (unsigned long long)ex->ubo[0][3].addr);
+            XT.lines++;
+        }
+    }
+}
 
 static int fns_ready(void) {
     if (!fn_state) {
@@ -258,11 +335,18 @@ void vk_xfb_draw_end(VkExec *ex, int prim, uint32_t n, uint32_t inst) {
     ex->recorded++;
     if (xfb_sync()) vk_exec_barrier(ex);
     uint64_t verts = captured_vertices(prim, n, inst);
+    int trace = xfb_trace_tick();
     for (int b = 0; b < nbound; b++) {
         uint64_t bytes = verts * lay.stride[b], left = ex->xfb_buf[b].size - written[b];
         if (bytes > left) bytes = left;
         int shadowed = vk_mem_span_shadowed(&span[b]);
         uint64_t stored = shadowed && bytes > span[b].avail ? span[b].avail : bytes;
+        uint64_t traced = bytes < span[b].avail ? bytes : span[b].avail;
+        if (trace && traced) {
+            if (XT.count < XFB_TRACE_RANGES)
+                XT.ranges[XT.count++] = (VkXfbTraceRange){span_addr[b], traced, lay.stride[b], (uint32_t)b};
+            else XT.dropped++;
+        }
         vk_mem_gpu_wrote(&span[b], stored);
         vk_usnap_drop(span_addr[b], stored);
         if (stored && shadowed) vk_exec_note_written(ex, span_addr[b], stored);

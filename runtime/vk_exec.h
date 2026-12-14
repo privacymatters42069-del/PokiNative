@@ -222,6 +222,7 @@ void vk_prog_select(VkExec *ex, int compute);
 void vk_exec_op_xfb(VkExec *ex, uint32_t op, const void *payload);
 int vk_xfb_draw_begin(VkExec *ex);
 void vk_xfb_draw_end(VkExec *ex, int prim, uint32_t n, uint32_t inst);
+void vk_xfb_trace_draw(const VkExec *ex, const GfxShader *vs, const GfxShader *fs, int prim, int32_t count);
 // vk_exec_xfer.c, samples-passed counting: a draw about to be recorded in the open pass (begins an occlusion query
 // when counting and none is active), and the open pass about to end (ends the active query).
 void vk_exec_oq_draw(VkExec *ex);
