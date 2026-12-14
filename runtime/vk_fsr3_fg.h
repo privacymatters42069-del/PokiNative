@@ -10,12 +10,12 @@ extern "C" {
 #endif
 
 typedef struct {
-    VkImage color, depth, mv, hudless, out;
+    VkImage color, depth, mv, optical_flow_color, hudless, out;
     VkFormat color_format, depth_format, out_format;
     uint32_t w, h, ow, oh;
     float jx, jy, dt_ms, near_z, far_z, fov_y;
     float camera_position[3], camera_up[3], camera_right[3], camera_forward[3];
-    bool reset, depth_inv;
+    bool reset, depth_inv, color_linear;
 } VkFsr3FgFrame;
 
 bool vk_fsr3_fg_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd, const VkFsr3FgFrame *f);

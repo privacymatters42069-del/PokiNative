@@ -57,6 +57,7 @@ static void wait_until(uint64_t at) {
 static void present_main(void *arg) {
     (void)arg;
     uint64_t last = 0, last_queued = 0;
+    uint64_t fg_samples = 0, fg_late = 0, fg_worst_late_ns = 0;
     plat_mutex_lock(&pl);
     for (;;) {
         while (!pending) plat_cond_wait(&pcv, &pl);
@@ -73,6 +74,19 @@ static void present_main(void *arg) {
         int original_w, original_h, original_crop[4];
         if (vk_present_fsr3_take(&original, &original_format, &original_w, &original_h, original_crop)) {
             uint64_t midpoint = last && j.at > last ? last + (j.at - last) / 2 : kern_now_ns();
+            uint64_t ready = kern_now_ns();
+            if (last && j.at > last) {
+                uint64_t late = ready > midpoint ? ready - midpoint : 0;
+                fg_samples++;
+                if (late) fg_late++;
+                if (late > fg_worst_late_ns) fg_worst_late_ns = late;
+                if (fg_samples % 120 == 0) {
+                    rt_log("fsr3-fg: midpoint already passed after blit in %llu/%llu frames, worst %.3f ms; "
+                           "present calls do not measure displayed frames",
+                           (unsigned long long)fg_late, (unsigned long long)fg_samples, fg_worst_late_ns / 1e6);
+                    fg_samples = fg_late = fg_worst_late_ns = 0;
+                }
+            }
             wait_until(midpoint);
             vk_present_flip();
             vk_present_blit(original, VK_IMAGE_LAYOUT_GENERAL, original_format, original_w, original_h, original_crop);

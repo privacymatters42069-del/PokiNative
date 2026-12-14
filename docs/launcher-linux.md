@@ -88,6 +88,8 @@ The launcher carries optional **AMD FSR 2** and experimental **AMD FSR 3.1.4** t
 
 FSR 3 frame generation uses the selected **Frame sync** mode: V-Sync (FIFO), mailbox, or off (immediate). If the selected mode is unavailable, the runtime falls back to FIFO and reports the active mode in the log and in-game overlay. For a 30 FPS cap on a 60 Hz display, FIFO is a starting point for testing 2x output; smooth displayed frames are not yet verified.
 
+With FSR 3 frame generation, the FPS-only overlay reports the game-frame rate. The full overlay's **FG submits** is the rate of successful Vulkan present calls, not a measurement of frames actually displayed. The game log reports how often an interpolated frame was already late for its intended midpoint after its blit was submitted.
+
 Settings offers separate **Ambient occlusion** and **Indirect light** levels (0 off, 1–3 quality levels), both off by default. They add screen-space contact shadowing and a simple visible-colour bounce before the HUD, using host Vulkan images outside the game's unchanged pools. Linux gameplay and GPU performance remain untested.
 
 Settings also offers six **People detail** distances (the game's 8 m through 80 m) and five **Pokémon detail** distances (the game's 10 m through 80 m). They set a minimum full-detail model distance; an active LOD mod may already set a higher one. They do not change when an entity spawns or becomes visible. Both default to the loaded game's own distances. The Linux AppImage and gameplay have not yet been tested with these choices.

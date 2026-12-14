@@ -128,7 +128,7 @@ static int g_flip_on;            // vk_present_blit submitted the blit of swapch
 static uint32_t g_flip_idx;
 static int g_fsr3_repeat_ready, g_fsr3_repeat;
 static uint64_t g_fsr3_generated_presented;
-static uint64_t g_fsr3_fps_t0, g_fsr3_last_present_ns, g_fsr3_fps_frames;
+static uint64_t g_fsr3_fps_t0, g_fsr3_last_present_ns, g_fsr3_last_generated_ns, g_fsr3_fps_frames;
 static float g_fsr3_shown_fps;
 static VkImage g_fsr3_original;
 static VkFormat g_fsr3_original_format;
@@ -293,6 +293,7 @@ static void flip_locked(void) {
     if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) {
         uint64_t now = kern_now_ns();
         if (g_fsr3_repeat) {
+            g_fsr3_last_generated_ns = now;
             g_fsr3_generated_presented++;
             if (g_fsr3_generated_presented == 1 || g_fsr3_generated_presented % 120 == 0)
                 rt_log("fsr3-fg: generated frames presented: %llu",
@@ -639,7 +640,7 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
     MenuTarget mt = {c->instance, c->phys, c->device, c->gfx_family, c->gfx_queue, g_sc_fmt, g_sc_ext.width,
                      g_sc_ext.height, cw, ch, g_scaler};
     int overlay = g_sc_view[idx] &&
-                  menu_overlay_frame(__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), &mt, &menu_shot);
+                  menu_overlay_frame(__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), !repeat, &mt, &menu_shot);
     int cap = (g_capture || menu_shot) && ensure_capture_buffer();
     int thumb = g_th_n && ensure_thumbs();
 
@@ -822,7 +823,8 @@ int vk_present_fsr3_take(VkImage *image, VkFormat *format, int *w, int *h, int c
 float vk_present_fsr3_shown_fps(void) {
     plat_rmutex_lock(&g_pl);
     uint64_t now = kern_now_ns();
-    float fps = g_fsr3_last_present_ns && now - g_fsr3_last_present_ns <= 1500000000ull
+    float fps = g_fsr3_last_present_ns && now - g_fsr3_last_present_ns <= 1500000000ull &&
+                g_fsr3_last_generated_ns && now - g_fsr3_last_generated_ns <= 1500000000ull
               ? g_fsr3_shown_fps : 0.0f;
     plat_rmutex_unlock(&g_pl);
     return fps;
@@ -846,6 +848,9 @@ void gfx_window_release_vk(void) {
         vk_queue_unlock();
         g_flip_on = 0;   // its blit is done (device idle); the swapchain goes away unpresented
         g_fsr3_repeat_ready = g_fsr3_repeat = 0;
+        g_fsr3_last_present_ns = g_fsr3_last_generated_ns = 0;
+        g_fsr3_fps_t0 = g_fsr3_fps_frames = g_fsr3_generated_presented = 0;
+        g_fsr3_shown_fps = 0;
         menu_vk_release();
         vk_fsr_release();
         vk_color_release();

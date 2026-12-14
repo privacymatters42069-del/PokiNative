@@ -555,6 +555,7 @@ void vk_taa_after_draw(VkExec *ex, uint32_t fs) {
         full_barrier(cb);
         copy_image(cb, T.img[3], ct->image, w, h);
     }
+    if (ok && T.fg_enabled && !up) copy_image(cb, T.img[2], T.img[3], w, h);
     full_barrier(cb);
     vk_exec_draw_new_cb();   // DLSS and the motion vector pass bound pipelines and sets of their own
     VK_HZ_SET(ex, VK_HZ_OP);
@@ -566,7 +567,6 @@ void vk_taa_after_draw(VkExec *ex, uint32_t fs) {
     if (up || T.fg_enabled)
         T.hud_view = vk_exec_target_view(ct->img, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_VIEW_TYPE_2D,
                                          VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1, 0);
-    if (T.fg_enabled && !up) copy_image(cb, T.img[2], T.img[3], w, h);
     T.resolved = 1, T.resolved_mode = resolved_mode, T.upscaled = up && T.hud_view, T.sw = w, T.sh = h, T.resolves++;
     if (fsr3_trace) {
         char version[24];
@@ -599,7 +599,7 @@ void vk_taa_after_draw(VkExec *ex, uint32_t fs) {
         float near_z = fabsf(T.proj[14] / (fabsf(p32) > 1e-5f ? p32 : 1.0f));
         float scale_y = fabsf(T.proj[5]);
         T.fsr3_fg.color = VK_NULL_HANDLE;
-        T.fsr3_fg.hudless = T.img[2];
+        T.fsr3_fg.optical_flow_color = T.img[2];
         T.fsr3_fg.out = T.img[6];
         T.fsr3_fg.depth = T.depth_image, T.fsr3_fg.mv = T.img[1];
         T.fsr3_fg.color_format = VK_FORMAT_R8G8B8A8_UNORM;
@@ -648,6 +648,12 @@ int vk_taa_describe(char *buf, size_t cap) {
                                  T.shown_ow, T.shown_oh);
     }
     return k;
+}
+
+static int composite_conversion(void) {
+    static int conv = -1;
+    if (conv < 0) { const char *e = cfg_get("TOTK_DLSS_CONVERT"); conv = e && *e ? atoi(e) : 1; }
+    return conv;
 }
 
 int vk_taa_compose(VkCommandBuffer cb, unsigned slot, VkImage shown, VkFormat fmt, int w, int h, VkImage *out, int *ow, int *oh) {
@@ -699,9 +705,7 @@ int vk_taa_compose(VkCommandBuffer cb, unsigned slot, VkImage shown, VkFormat fm
     // TOTK_DLSS_CONVERT: 1 (default) decodes, 2 encodes, 0 keeps DLSS's picture, as the copy into the presented image
     // converts: Violet's last draw reads the game's image sRGB-decoded (test CA: shown against it decoded differs by
     // 0.7 / 1000, as is by 160-220 / 1000)
-    static int conv = -1;
-    if (conv < 0) { const char *e = cfg_get("TOTK_DLSS_CONVERT"); conv = e && *e ? atoi(e) : 1; }
-    float pc[8] = {(float)T.ow, (float)T.oh, (float)T.w, (float)T.h, eps, rt_knob("DLSS_DEBUG", "0") ? 1.0f : 0.0f, 0, (float)conv};
+    float pc[8] = {(float)T.ow, (float)T.oh, (float)T.w, (float)T.h, eps, rt_knob("DLSS_DEBUG", "0") ? 1.0f : 0.0f, 0, (float)composite_conversion()};
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, T.compose_pipe);
     rec_push(T.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, T.clayout, 0, 7, wr);
     vkCmdPushConstants(cb, T.clayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
@@ -724,6 +728,9 @@ int vk_taa_fsr3_framegen_record(VkCommandBuffer cb, VkImage color, VkFormat form
     VkCtx *c = vk_ctx();
     frame.color = color;
     frame.color_format = format;
+    // The HUD-less image must match the composite's colour space, not the original sRGB optical-flow input.
+    frame.hudless = T.img[5];
+    frame.color_linear = composite_conversion() == 1;
     if (!vk_fsr3_fg_record(c->phys, c->device, cb, &frame)) return 0;
     *generated = frame.out;
     return 1;

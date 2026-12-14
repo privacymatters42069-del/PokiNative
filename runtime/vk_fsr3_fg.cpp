@@ -158,7 +158,7 @@ static void fail_initialization(VkDevice dev, const VkFsr3FgFrame *f) {
 }
 
 bool vk_fsr3_fg_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd, const VkFsr3FgFrame *f) {
-    if (!f || !f->color || !f->depth || !f->mv || !f->hudless || !f->out ||
+    if (!f || !f->color || !f->depth || !f->mv || !f->optical_flow_color || !f->hudless || !f->out ||
         !f->w || !f->h || !f->ow || !f->oh) {
         log_fsr3_fg("[fsr3-fg] frame input is incomplete");
         return false;
@@ -228,7 +228,7 @@ bool vk_fsr3_fg_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd,
 
     FfxOpticalflowDispatchDescription optical_flow = {};
     optical_flow.commandList = ffxGetCommandListVK(cmd);
-    optical_flow.color = resource(f->hudless, f->color_format, f->ow, f->oh,
+    optical_flow.color = resource(f->optical_flow_color, f->color_format, f->ow, f->oh,
                                   VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT,
                                   L"FSR3_FG_OpticalFlowInput", FFX_RESOURCE_STATE_COMPUTE_READ);
     optical_flow.opticalFlowVector = shared_optical_flow_vector;
@@ -306,9 +306,10 @@ bool vk_fsr3_fg_record(VkPhysicalDevice phys, VkDevice dev, VkCommandBuffer cmd,
     dispatch.cameraFovAngleVertical = f->fov_y;
     dispatch.frameTimeDelta = f->dt_ms;
     dispatch.reset = reset;
-    dispatch.backBufferTransferFunction = FFX_BACKBUFFER_TRANSFER_FUNCTION_SRGB;
+    dispatch.backBufferTransferFunction = f->color_linear ? FFX_BACKBUFFER_TRANSFER_FUNCTION_SCRGB
+                                                         : FFX_BACKBUFFER_TRANSFER_FUNCTION_SRGB;
     dispatch.minMaxLuminance[0] = 0;
-    dispatch.minMaxLuminance[1] = 1;
+    dispatch.minMaxLuminance[1] = f->color_linear ? 80.0f : 1.0f;
     dispatch.frameID = prepare.frameID;
     dispatch.dilatedDepth = shared_dilated_depth;
     dispatch.dilatedMotionVectors = shared_dilated_motion_vectors;

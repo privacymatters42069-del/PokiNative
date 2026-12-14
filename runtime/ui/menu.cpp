@@ -19,7 +19,7 @@
 
 extern "C" int vk_taa_describe(char *buf, size_t cap);   // vk_taa.c: the overlay's words for DLAA / DLSS
 extern "C" void vk_fsr_version(char *buf, size_t cap);   // vk_fsr.c: FSR 1 shader source version
-extern "C" float vk_present_fsr3_shown_fps(void);        // gfx_present.c: actual swapchain cadence with FSR3 frames
+extern "C" float vk_present_fsr3_shown_fps(void);        // gfx_present.c: successful FSR3 present-call rate
 #include "../vk_slfg.h"
 #include "imgui.h"
 #include "imgui_internal.h"   // SetFocusID, NavCursorVisible
@@ -1740,7 +1740,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
 static int g_save_pending;   // a changed setting still waits for its write to totk.ini (opt_save_tick)
 
 // ---- the performance overlay (TOTK_PERF_OVERLAY), in the top right corner. "fps": the frame rate over the presents of
-// the last half second, or the generated output rate while frame generation is active. "full": a panel of perfmon.c's
+// the last half second, or DLSS's reported output rate. "full": a panel of perfmon.c's
 // numbers, in the style of SavageWindRecomp's perf_overlay_draw (menu.mm): the machine's load and temperatures, the
 // frame rate and frame times with a graph, the render thread's waits. Off, it costs a cfg_version load per present.
 static unsigned g_perf_ver = ~0u;
@@ -1797,7 +1797,6 @@ static void perf_tick(uint64_t now, const MenuTarget *t) {
     }
     if (g_perf_mode != 1) return;
     float shown = slfg_shown_fps();
-    if (shown <= 0) shown = vk_present_fsr3_shown_fps();
     if (shown > 0) {
         snprintf(g_perf_text, sizeof g_perf_text, menu_text(UI_PERF_LINE_FPS), shown);
         g_perf_last_ns = now;
@@ -1892,9 +1891,12 @@ static void perf_picture(const MenuTarget *t, const ImVec4 &c) {
     if (hz > 0) snprintf(v[3], sizeof v[3], menu_text(UI_MENU_OV_FPS), hz);
     const char *pm = present_name(gfx_window_present_mode());
     snprintf(v[4], sizeof v[4], "%s", pm ? pm : menu_text(UI_MENU_OV_NONE));
-    float fg = slfg_shown_fps();   // DLSS-G reports shown frames; FSR3 counts successful swapchain presents
-    if (fg <= 0) fg = vk_present_fsr3_shown_fps();
+    float fg = slfg_shown_fps();
     if (fg > 0) snprintf(v[4], sizeof v[4], "%s, FG %.0f FPS", pm ? pm : menu_text(UI_MENU_OV_NONE), fg);
+    else {
+        fg = vk_present_fsr3_shown_fps();
+        if (fg > 0) snprintf(v[4], sizeof v[4], "%s, FG submits %.0f/s", pm ? pm : menu_text(UI_MENU_OV_NONE), fg);
+    }
     static const UiTextId labels[6] = {UI_MENU_OV_WINDOW, UI_MENU_OV_OUTPUT, UI_MENU_OV_SCALING,
                                        UI_MENU_OV_RECONSTRUCTION, UI_MENU_OV_LIMIT, UI_MENU_OV_PRESENT};
     if (!ImGui::BeginTable("##perfp", 2, ImGuiTableFlags_SizingFixedFit)) return;
@@ -2013,7 +2015,7 @@ static void perf_draw(const MenuTarget *t, float scale) {
     dl->AddText(ImVec2(p.x + pad, p.y + pad + fps_sz.y + gap), IM_COL32(190, 190, 190, 235), build);
 }
 
-extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const char **shot) {
+extern "C" int menu_overlay_frame(uint64_t frame, int sample_game_frame, const MenuTarget *t, const char **shot) {
     *shot = NULL;
     if (!g_test.parsed) test_parse();
     if (g_test.next_set < g_test.n_sets && frame >= g_test.sets[g_test.next_set].frame) test_apply_sets(frame);
@@ -2026,7 +2028,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     }
 #endif
     if (g_perf_save.exchange(0)) cfg_save();
-    perf_tick(plat_now_ns(), t);
+    if (sample_game_frame) perf_tick(plat_now_ns(), t);
     bool text_entry = menu_text_entry_active();
     bool open = g_open.load(std::memory_order_relaxed);
     if (!open && !text_entry) {

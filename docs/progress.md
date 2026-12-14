@@ -1,5 +1,15 @@
 # Progress
 
+## Align FSR 3 frame-generation colour inputs (2026-12-14)
+
+- FSR 3 interpolation previously compared the composited presentation image against the unconverted sRGB HUD-less image. With the default compositor conversion, ordinary scene pixels could be mistaken for HUD and replaced with the current game frame. Interpolation now receives the compositor's matching HUD-less image and the appropriate linear or sRGB transfer function; optical flow continues to receive the original sRGB scene. This applies to Windows and Linux.
+- Moved the same-size FSR frame-generation base copy inside the inline Vulkan recording scope. The FPS-only overlay now samples one game frame rather than both FSR present passes; the full overlay labels the FSR rate as present submissions, not displayed FPS, and drops it when generated presents stop. The game log reports how often blit submission was already past the interpolation midpoint; this does not measure scanout.
+- Corrected the FSR 3 upscaler's floating-point Lanczos lookup calculation. The similar frame-interpolation warning does not explain the frame-generation report: that component calculates the lookup table but never uses it. No change was made to the Vulkan mutex based solely on its warning.
+- Changed: `runtime/vk_taa.c`, `runtime/vk_fsr3_fg.h`, `runtime/vk_fsr3_fg.cpp`, `runtime/vk_backend.c`, `runtime/gfx_present.c`, `runtime/ui/menu.h`, `runtime/ui/menu.cpp`, `runtime/third_party/fsr3/src/components/fsr3upscaler/ffx_fsr3upscaler.cpp`, `tests/fsr3_fg_inputs.cpp`, `tests/fsr3_lanczos.cpp`, `tests/test_fsr3_framegen.py`, `docs/launcher.md`, `docs/launcher-linux.md`, `docs/roadmap.md`, `THIRD_PARTY_NOTICES.md`, and this entry.
+- Verification: mocked native FSR dispatch checks passed for the optical-flow image, interpolation images, linear and sRGB transfer settings, and missing input; the native Lanczos filter probe passed; both input-wiring and recording-scope tests passed; Pylance found no syntax errors in the new Python test; `tools/check_compile.py` passed 135 files; `tools/build_shaders.py --check` and `tools/check_content.py` passed.
+- Limitations: no rebuilt game, Vulkan validation, GPU interpolation, or physical scanout was tested here. Frame timing may still miss the midpoint, and camera-only game motion vectors can leave artifacts on independently moving objects. The fix is a concrete input correction, not proof of smooth 60 Hz output.
+- Next: rebuild the game, use a 30 FPS cap with FSR 3 2x and FIFO on a 60 Hz display, compare moving scenes with generation off and on, and share the `[fsr3-fg]` log lines including midpoint timing; separately test mailbox, immediate, Linux, and Steam Deck.
+
 ## Log settings for diagnostics (2026-12-14)
 
 - Both launchers now record saved Settings and Controls changes, including previous and new configured values, in their existing launcher logs. Unchanged saves add no entries; a failure to write the diagnostic log is reported without losing the saved settings.

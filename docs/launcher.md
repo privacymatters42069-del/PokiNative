@@ -76,6 +76,8 @@ The Windows launcher offers FSR 3.1.4 in **Anti-aliasing**, **Upscaling**, and a
 
 FSR 3 frame generation uses the selected **Frame sync** mode: V-Sync (FIFO), mailbox, or off (immediate). If the selected mode is unavailable, the runtime falls back to FIFO and reports the active mode in the log and in-game overlay. For a 30 FPS cap on a 60 Hz display, FIFO is a starting point for testing 2x output; smooth displayed frames are not yet verified.
 
+With FSR 3 frame generation, the FPS-only overlay reports the game-frame rate. The full overlay's **FG submits** is the rate of successful Vulkan present calls, not a measurement of frames actually displayed. The game log reports how often an interpolated frame was already late for its intended midpoint after its blit was submitted.
+
 ## If something goes wrong
 - On Windows, **F1 > Logs > Hide console window** hides the game's console by default without disabling its log. Turn it off to show the console again. A shared terminal stays visible; the console also stays visible if logging is enabled but the log file cannot be opened.
 - Saved launcher Settings and Controls changes are recorded in `KarPur\launcher.log`. The game log at `KarPur\build\game\logs\karpur.log` lists settings at startup and records later in-game changes and resets, comparing them with the active device-profile defaults. Restart-required changes are identified; the log records configured values, not proof that a graphics feature was supported or active. The summary excludes free-text settings except display sizes, upscaler outputs, and the GPU index.
