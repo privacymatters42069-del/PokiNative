@@ -43,6 +43,9 @@ Sets (switched with their TOTK_ variable):
            then loads and runs the runtime's own Lua in the same state. Checked: both calls are there, and
            main+0xe382a0 calls lua_load (main+0x232e0), whose parser function references "attempt to load a %s chunk".
 
+  move_arrival (on by default; TOTK_MOVE_ARRIVAL=0 turns it off): after a Lua C call, check whether a scripted
+           walk passed its destination. Adapted from Atterax/PokeV-Recomp 9f0148c (MIT).
+
 Tried and dropped: the 30 fps frame time and vsync count in main+0x2b79f60 (no effect on the interval or the speed).
 
 For Violet 4.0.0, tools/sv_host_targets.py appends Render-scale and camera sites to this baseline table.
@@ -56,6 +59,7 @@ tools/consts.py / calls.py --insn reports of 4.0.0).
 """
 
 import argparse
+import hashlib
 import sys
 from pathlib import Path
 
@@ -180,6 +184,23 @@ LUA_LOADBUFFERX = 0xe382a0
 LUA_LOAD = 0x232e0
 LUA_F_PARSER = 0x28580        # references "attempt to load a %s chunk (mode is '%s')"
 PAGE_LUA_HOST = 0xfc0         # patch page offset of the host function (runtime/lua_mod.c)
+MOVE_SITE = 0x27b08
+MOVE_DISTANCE = 0xb41690
+PAGE_MOVE_HOST = 0xf70
+MOVE_CONTEXT_SHA256 = 'fb1682038dd3861a8ac524d1b87fd3fa076e449d913933f2f1d9937cf23192be'
+
+
+def move_hook_ok(m, base):
+    """The hook and distance function must both match the supported Violet 4.0.0 build."""
+    if not all(m.in_text(base + off) for off in (MOVE_SITE - 24, MOVE_SITE + 20,
+                                                  MOVE_DISTANCE, MOVE_DISTANCE + 60)):
+        return False
+    between = m.word(base + MOVE_SITE - 4)
+    if not (m.word(base + MOVE_SITE) == 0xaa1303e0 and m.word(base + MOVE_SITE - 8) == 0xd63f0300 and
+            (between & 0x7fffffe0) == 0x2a0003e0 and (between & 31) not in (0, 19, 22, 24, 30)):
+        return False
+    context = m.image[MOVE_SITE - 24:MOVE_SITE + 24] + m.image[MOVE_DISTANCE:MOVE_DISTANCE + 64]
+    return hashlib.sha256(context).hexdigest() == MOVE_CONTEXT_SHA256
 
 
 def bl_target(m, a):
@@ -289,6 +310,14 @@ def main():
         words_of[LUA_RUN_SITE] = SITES[-1][5]
     else:
         dropped.add('lua_mod')
+    # Keep the Lua call result in x0 until the host sees it. The no-op ADDs make the register planner
+    # spill all three callee-saved registers which the host reads, even when they are held in locals.
+    move_ok = move_hook_ok(m, base)
+    print(f'main+{MOVE_SITE:#x}: scripted-walk hook: {"ok" if move_ok else "MISMATCH; set left out"}')
+    if move_ok:
+        SITES.append(('move_arrival', 'TOTK_MOVE_ARRIVAL', 1, MOVE_SITE, m.word(base + MOVE_SITE),
+                      [0x91000273, 0x910002d6, 0x91000318, f'@pagebl:{PAGE_MOVE_HOST:x}']))
+        words_of[MOVE_SITE] = SITES[-1][5]
     if bad:
         sys.exit(f'{bad} sites differ from what this table expects (another game version?): nothing written')
     for name in sorted(dropped):

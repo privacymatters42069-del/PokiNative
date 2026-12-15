@@ -1,5 +1,13 @@
 # Progress
 
+## Correct scripted walks that pass their target (2026-12-15)
+
+- The maintainer observed a character running away during a cutscene at 60 FPS; the same scene did not exhibit it at 30 FPS. Adapted Atterax/PokeV-Recomp's MIT scripted-walk arrival correction: when the identified Lua action moves past a nearby target, it follows the game's normal arrival path. The correction is on by default and can be disabled with `TOTK_MOVE_ARRIVAL=0`.
+- Changed: `runtime/sv_move_arrival.c`, `runtime/patches.c`, `runtime/host.h`, `runtime/cfg.c`, `tools/fps_patches.py`, `tests/sv_move_arrival.c`, `tests/test_fps_move_patch.py`, `licenses/LICENSE-PokeV-Recomp`, `THIRD_PARTY_NOTICES.md`, and this entry. Both Windows and Linux use the shared runtime hook.
+- Verification: the hook context fingerprint matched the maintainer's locally extracted game; patch generation and actual function emission succeeded, including synchronization of the registers read by the host. The focused Windows native tests and Python fingerprint test passed; `tools/check_compile.py` checked 136 runtime files, `tools/check_content.py` and `git diff --check` passed.
+- Limitations: no rebuilt game or Linux gameplay test was run. The hook is omitted if its game-code fingerprint differs. The reference's near-target and 250 ms history heuristic may not cover every movement case and has not been validated in other cutscenes.
+- Next: rebuild through the launcher so the FPS patch and lift steps rerun, then replay the same cutscene at 60 FPS and confirm the character arrives and the scene continues; share the new log if it still fails.
+
 ## Restore Windows Home team card height (2026-12-15)
 
 - Restored the Windows Home team cards to 112 px high so the Pokémon names and levels fit, while retaining the compact Home layout and six-card row. The Linux launcher uses a separate card layout and did not have this height regression.

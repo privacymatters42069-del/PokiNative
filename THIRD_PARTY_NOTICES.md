@@ -6,6 +6,7 @@ to understand behaviour, but never copied.
 
 | What | From | Upstream commit | License / where |
 |---|---|---|---|
+| Violet 4.0.0 scripted-walk arrival correction (Copyright (c) 2026 Peiikai) | [Atterax/PokeV-Recomp](https://github.com/Atterax/PokeV-Recomp) | `9f0148ca8d4155b93014aa085b172e6abfaae863` | MIT ([license](licenses/LICENSE-PokeV-Recomp)); adapted in `runtime/sv_move_arrival.c` and `tools/fps_patches.py` |
 | Violet 4.0.0 image-size patch locations and instructions, excluding the GPU-pool and shadow sites | [Tera-recomp](https://github.com/tukidev-lgtm/Tera-recomp) | `ca4e2bdb7a072d385ee9501d601a488523f2046e` | MIT; adapted in `tools/data/violet_host_targets_v400.txt`, `tools/sv_host_targets.py` and `runtime/resolution.c` |
 | Vulkan dynamic-state delta optimization (Copyright (c) 2026 Valiantsin Dzerakh) | [Tera-recomp v0.5.1](https://github.com/tukidev-lgtm/Tera-recomp) | `0ad18901e3136cc03e5d38d6942d23f4661d2ac8` | MIT ([license](licenses/LICENSE-TeraRecomp)); adapted to PokiNative's command-buffer state in `runtime/vk_pipeline.c` and `runtime/vk_exec_draw.c` |
 | Violet perspective-camera aspect, taller-output FOV and centred UI after tone-map composite | [PokeV-Recomp PR #14](https://github.com/fabioschmidt01/PokeV-Recomp/pull/14) and [Tera-recomp](https://github.com/tukidev-lgtm/Tera-recomp) | PokeV `529ef86`; Tera `ca4e2bdb7a072d385ee9501d601a488523f2046e` | MIT; adapted in `tools/sv_host_targets.py`, `runtime/resolution.c`, `runtime/vk_exec_draw.c` and `runtime/vk_exec.c` |
