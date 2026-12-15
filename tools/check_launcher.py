@@ -306,6 +306,12 @@ def performance_preset_problems():
             problems.append(f'{platform} preset note does not describe the settings it preserves')
     if '../launcher/PerformancePresets.cs' not in linux_project:
         problems.append('Linux launcher does not include the shared preset definitions')
+    if 'NvidiaPerformancePreset' in windows or 'SettingRow(grid, "NVIDIA preset"' in windows:
+        problems.append('Windows launcher still exposes NVIDIA presets')
+    for control in ('aa.Controls.Add(antiAliasing)', 'SettingRow(grid, "Upscaling", upscaler)',
+                    'fg.Controls.Add(frameGen)'):
+        if control not in windows:
+            problems.append(f'Windows launcher is missing a manual graphics control: {control}')
     return problems
 
 
@@ -334,11 +340,13 @@ def f1_menu_preset_problems():
     if 'TOTK_PERF_OVERLAY' in controls:
         problems.append('F1 Performance overlay is still in the Controls tab')
 
-    nvidia_rows = re.search(
-        r'#ifdef _WIN32\s*opt_group\(UI_MENU_GROUP_NVIDIA_PRESETS\);(.*?)#endif', graphics, re.S)
-    if not nvidia_rows or any(label not in nvidia_rows.group(1)
-                              for label in ('UI_MENU_PRESET_DLSS', 'UI_MENU_PRESET_DLAA')):
-        problems.append('Windows F1 Graphics tab is missing its DLSS/DLAA presets')
+    for label in ('UI_MENU_PRESET_DLSS', 'UI_MENU_PRESET_DLAA', 'UI_MENU_GROUP_NVIDIA_PRESETS'):
+        if label in graphics or label in settings:
+            problems.append(f'F1 still exposes an NVIDIA preset: {label}')
+    for control in ('opt_choice("TOTK_DLAA"', 'opt_choice_list("TOTK_DLSS_OUT"',
+                    'opt_choice_list("TOTK_FRAMEGEN"'):
+        if control not in graphics:
+            problems.append(f'F1 Graphics tab is missing a manual NVIDIA control: {control}')
 
     csharp_rows = dict((name, re.findall(r'"([^"]+)"', values))
                        for name, values in re.findall(
@@ -367,13 +375,6 @@ def f1_menu_preset_problems():
             if runtime_rows.get(key) != expected:
                 problems.append(f'F1 preset values do not match the launcher for {key}')
 
-    if not re.search(r'#ifdef _WIN32\s*static void apply_nvidia_preset\(bool dlaa\).*?#endif', menu, re.S):
-        problems.append('NVIDIA preset application is not limited to Windows builds')
-    for expected in ('TOTK_DLSS_OUT", dlaa ? "game" : "window"',
-                     'TOTK_UPSCALER", dlaa ? "bilinear" : "fsr"',
-                     'preset_set_value("TOTK_FRAMEGEN", "0")'):
-        if expected not in menu:
-            problems.append(f'F1 NVIDIA presets are missing: {expected}')
     return problems
 
 
@@ -457,38 +458,6 @@ def launcher_settings_profile_problems():
     return problems
 
 
-def nvidia_performance_preset_problems():
-    windows = (LAUNCHER / 'MainForm.cs').read_text(encoding='utf-8')
-    shared = (LAUNCHER / 'PerformancePresets.cs').read_text(encoding='utf-8')
-    linux = (ROOT / 'launcher-linux' / 'MainWindow.cs').read_text(encoding='utf-8')
-    problems = []
-    apply = re.search(r'void ApplyNvidiaPerformancePreset\(\)\s*\{(.*?)\n\s*// Sharpness belongs', windows, re.S)
-    if not apply:
-        return ['Windows NVIDIA preset application method is missing']
-    apply = apply.group(1)
-    for expected in (
-        'case "dlss":',
-        'Select(upscaler, "dlss", "fsr");',
-        'Select(antiAliasing, "1", "0");',
-        'case "dlaa":',
-        'Select(upscaler, "bilinear", "fsr");',
-        'Select(frameGen, "0", "0");',
-        'loadingGame = true;',
-        'finally',
-    ):
-        if expected not in apply:
-            problems.append(f'Windows NVIDIA preset is missing: {expected}')
-    if 'renderScale' in apply or 'windowSize' in apply:
-        problems.append('Windows NVIDIA presets change render or window resolution')
-    if 'NvidiaPerformancePresets' not in windows:
-        problems.append('Windows NVIDIA-only preset choices are missing')
-    if 'NVIDIA' in shared or 'DLSS' in shared or 'DLAA' in shared:
-        problems.append('Shared general presets include NVIDIA-specific options')
-    if 'NvidiaPerformancePresets' in linux or 'DLSS' in linux or 'DLAA' in linux:
-        problems.append('Linux launcher exposes Windows-only NVIDIA presets')
-    return problems
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--payload', action='store_true',
@@ -551,15 +520,13 @@ def main():
     check('Performance presets', performance_preset_problems(),
           'Balanced, Performance and Quality are consistent across both launchers')
     check('F1 menu presets', f1_menu_preset_problems(),
-          'general presets appear on both platforms, NVIDIA presets are Windows-only, and the overlay is in Gameplay')
+          'general presets and manual NVIDIA controls remain available; the overlay is in Gameplay')
     check('F1 Developer logging', f1_developer_logging_problems(),
           'runtime logging defaults on, can be toggled live, and fatal/crash reports remain available')
     check('Game build overlay', game_build_overlay_problems(),
           "FPS and full modes show the game executable's embedded build version, not the launcher version")
     check('Launcher settings profiles', launcher_settings_profile_problems(),
           'Yes reuses legacy settings; No keeps separate per-launcher settings on Windows and Linux')
-    check('Windows NVIDIA presets', nvidia_performance_preset_problems(),
-          'DLSS and DLAA presets remain Windows-only and preserve resolution')
 
     defaults = cfg_defaults()
     text = (RUNTIME / 'cfg.c').read_text(encoding='utf-8')

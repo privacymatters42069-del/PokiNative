@@ -51,15 +51,6 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_PERF_OVERLAY_DESC] = "Frame rate in the top right corner. Full adds frame times with a graph, CPU, GPU and "
                                   "memory load, temperatures and the render thread's waits. F10 cycles the modes.",
     [UI_MENU_PERF_OFF] = "Off", [UI_MENU_PERF_FPS] = "FPS", [UI_MENU_PERF_FULL] = "Full",
-    [UI_MENU_GROUP_NVIDIA_PRESETS] = "NVIDIA presets",
-    [UI_MENU_PRESET_DLSS] = "Apply DLSS",
-    [UI_MENU_PRESET_DLSS_DESC] = "Enables DLAA, selects DLSS output at window size, uses FSR 1 for final scaling and "
-                                 "turns off FSR 2/3. Keeps both resolutions and frame generation unchanged. Needs "
-                                 "Windows, an RTX GPU and nvngx_dlss.dll; environment overrides remain in effect.",
-    [UI_MENU_PRESET_DLAA] = "Apply DLAA",
-    [UI_MENU_PRESET_DLAA_DESC] = "Enables DLAA at game resolution, selects bilinear scaling and turns off FSR 2/3 and "
-                                 "frame generation. Keeps render and window resolutions unchanged. Needs an RTX GPU "
-                                 "and nvngx_dlss.dll; environment overrides remain in effect.",
     // printf format of the overlay line in FPS mode: the frame rate
     [UI_PERF_LINE_FPS] = "%.0f fps",
     [UI_MENU_GRAPHICS] = "Resolution and aspect ratio",
@@ -179,12 +170,6 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_PRESET_QUALITY] = "Apply Quality",
     [UI_MENU_PRESET_QUALITY_DESC] = "Uses 3072-pixel shadows, high screen-space lighting, Enhanced Pokémon population, "
                                     "24 town people and longer model detail; may lower frame rate or increase memory use.",
-    [UI_MENU_PRESET_DLSS_QUALITY] = "Apply DLSS Quality (Windows only)",
-    [UI_MENU_PRESET_DLSS_QUALITY_DESC] = "Applies Quality settings with DLSS enabled in Quality mode and DLAA on, "
-                                         "upscaling to 4K (3840×2160). Best for high-end systems seeking maximum visual quality.",
-    [UI_MENU_PRESET_DLSS_BALANCED] = "Apply DLSS Balanced (Windows only)",
-    [UI_MENU_PRESET_DLSS_BALANCED_DESC] = "Applies Balanced settings with DLSS enabled in Balanced mode, upscaling from "
-                                          "game resolution to window resolution. Good balance of quality and performance.",
     [UI_MENU_PRESET_NOTE] = "Changes save automatically. Resolution, scaling, DLSS/DLAA, FPS and frame generation stay "
                             "unchanged; environment-fixed settings are not changed.",
     [UI_MENU_GROUP_AUDIO] = "Audio", [UI_MENU_GROUP_MENU] = "Menu",
@@ -456,15 +441,6 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
                                   "загрузку ЦП, GPU и памяти, температуры и ожидания потока отрисовки. F10 переключает "
                                   "режимы.",
     [UI_MENU_PERF_OFF] = "Выкл.", [UI_MENU_PERF_FPS] = "FPS", [UI_MENU_PERF_FULL] = "Полный",
-    [UI_MENU_GROUP_NVIDIA_PRESETS] = "Профили NVIDIA",
-    [UI_MENU_PRESET_DLSS] = "Применить DLSS",
-    [UI_MENU_PRESET_DLSS_DESC] = "Включает DLAA, вывод DLSS в размере окна, FSR 1 для финального масштабирования и "
-                                 "выключает FSR 2/3. Не меняет разрешения игры и окна и генерацию кадров. Нужны Windows, "
-                                 "видеокарта RTX и nvngx_dlss.dll; настройки из переменных окружения сохраняются.",
-    [UI_MENU_PRESET_DLAA] = "Применить DLAA",
-    [UI_MENU_PRESET_DLAA_DESC] = "Включает DLAA в разрешении игры, билинейное масштабирование и выключает FSR 2/3 и "
-                                 "генерацию кадров. Не меняет разрешения игры и окна. Нужны видеокарта RTX и "
-                                 "nvngx_dlss.dll; настройки из переменных окружения сохраняются.",
     [UI_PERF_LINE_FPS] = "%.0f к/с",
     [UI_MENU_GRAPHICS] = "Разрешение и пропорции",
     [UI_MENU_GROUP_DISPLAY] = "Экран и вывод", [UI_MENU_GROUP_SCALING] = "Масштабирование картинки",
@@ -581,13 +557,6 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_PRESET_QUALITY] = "Применить «Качество»",
     [UI_MENU_PRESET_QUALITY_DESC] = "Тени 3072 пикселя, высокие настройки экранного освещения, 80 покемонов, 24 горожанина "
                                     "и большая дальность моделей; может снизить FPS или увеличить расход памяти.",
-    [UI_MENU_PRESET_DLSS_QUALITY] = "Применить DLSS Quality (только Windows)",
-    [UI_MENU_PRESET_DLSS_QUALITY_DESC] = "Применяет настройки «Качество» с включённым DLSS в режиме Quality и DLAA, "
-                                         "масштабирование до 4K (3840×2160). Лучше всего для мощных систем, ищущих максимальное "
-                                         "качество изображения.",
-    [UI_MENU_PRESET_DLSS_BALANCED] = "Применить DLSS Balanced (только Windows)",
-    [UI_MENU_PRESET_DLSS_BALANCED_DESC] = "Применяет настройки «Баланс» с включённым DLSS в режиме Balanced, "
-                                          "масштабирование от разрешения игры к размеру окна. Хороший баланс качества и производительности.",
     [UI_MENU_PRESET_NOTE] = "Изменения сохраняются автоматически. Разрешение, масштабирование, DLSS/DLAA, FPS и генерация "
                             "кадров не меняются; настройки из переменных окружения остаются без изменений.",
     [UI_MENU_GROUP_AUDIO] = "Звук", [UI_MENU_GROUP_MENU] = "Меню",

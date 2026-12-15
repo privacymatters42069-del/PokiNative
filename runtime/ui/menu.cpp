@@ -866,51 +866,6 @@ static void apply_performance_preset(int preset) {
     if (changed) opt_save_soon();
 }
 
-#ifdef _WIN32
-static void apply_dlss_quality_preset(void) {
-    bool changed = false;
-    // Apply Quality preset base settings
-    for (const MenuPresetSetting &setting : kPerformancePresetSettings)
-        changed |= preset_set_value(setting.key, setting.values[2]);  // Quality = index 2
-    // DLSS Quality specific settings: 4K output with DLAA disabled
-    changed |= preset_set_value("TOTK_DLAA", "0");
-    changed |= preset_set_value("TOTK_FSR2", "0");
-    changed |= preset_set_value("TOTK_FSR3", "0");
-    changed |= preset_set_value("TOTK_DLSS_OUT", "3840x2160");
-    changed |= preset_set_value("TOTK_UPSCALER", "fsr");
-    changed |= preset_set_value("TOTK_FRAMEGEN", "0");
-    if (changed) opt_save_soon();
-}
-
-static void apply_dlss_balanced_preset(void) {
-    bool changed = false;
-    // Apply Balanced preset base settings
-    for (const MenuPresetSetting &setting : kPerformancePresetSettings)
-        changed |= preset_set_value(setting.key, setting.values[0]);  // Balanced = index 0
-    // DLSS Balanced specific settings: windowed output with DLSS upscaling
-    changed |= preset_set_value("TOTK_DLAA", "0");
-    changed |= preset_set_value("TOTK_FSR2", "0");
-    changed |= preset_set_value("TOTK_FSR3", "0");
-    changed |= preset_set_value("TOTK_DLSS_OUT", "window");
-    changed |= preset_set_value("TOTK_UPSCALER", "fsr");
-    changed |= preset_set_value("TOTK_FRAMEGEN", "0");
-    if (changed) opt_save_soon();
-}
-#endif
-
-#ifdef _WIN32
-static void apply_nvidia_preset(bool dlaa) {
-    bool changed = false;
-    changed |= preset_set_value("TOTK_DLAA", "1");
-    changed |= preset_set_value("TOTK_FSR2", "0");
-    changed |= preset_set_value("TOTK_FSR3", "0");
-    changed |= preset_set_value("TOTK_DLSS_OUT", dlaa ? "game" : "window");
-    changed |= preset_set_value("TOTK_UPSCALER", dlaa ? "bilinear" : "fsr");
-    if (dlaa) changed |= preset_set_value("TOTK_FRAMEGEN", "0");
-    if (changed) opt_save_soon();
-}
-#endif
-
 static void tab_graphics(float scale) {
     opt_begin("##graphics", scale);
     opt_group(UI_MENU_GROUP_DISPLAY);
@@ -967,12 +922,6 @@ static void tab_graphics(float scale) {
     const char *preset_names[] = {menu_text(UI_MENU_DLSS_CNN), menu_text(UI_MENU_DLSS_TRANSFORMER)};
     opt_choice_list("TOTK_DLAA_PRESET", UI_MENU_DLAA_PRESET, preset_values, preset_names, 2,
                     UI_MENU_DLAA_PRESET_DESC);
-
-#ifdef _WIN32
-    opt_group(UI_MENU_GROUP_NVIDIA_PRESETS);
-    if (opt_button("##preset_dlss", UI_MENU_PRESET_DLSS, UI_MENU_PRESET_DLSS_DESC)) apply_nvidia_preset(false);
-    if (opt_button("##preset_dlaa", UI_MENU_PRESET_DLAA, UI_MENU_PRESET_DLAA_DESC)) apply_nvidia_preset(true);
-#endif
 
     opt_group(UI_MENU_GROUP_FRAMEGEN);
     static const char *const framegen_values[] = {"0", "2", "3", "4"};
@@ -1056,12 +1005,6 @@ static void tab_settings(float scale) {
         apply_performance_preset(1);
     if (opt_button("##preset_quality", UI_MENU_PRESET_QUALITY, UI_MENU_PRESET_QUALITY_DESC))
         apply_performance_preset(2);
-#ifdef _WIN32
-    if (opt_button("##preset_dlss_quality", UI_MENU_PRESET_DLSS_QUALITY, UI_MENU_PRESET_DLSS_QUALITY_DESC))
-        apply_dlss_quality_preset();
-    if (opt_button("##preset_dlss_balanced", UI_MENU_PRESET_DLSS_BALANCED, UI_MENU_PRESET_DLSS_BALANCED_DESC))
-        apply_dlss_balanced_preset();
-#endif
     opt_text(UI_MENU_PRESET_NOTE);
 
     opt_group(UI_MENU_GROUP_AUDIO);

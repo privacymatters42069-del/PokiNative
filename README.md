@@ -155,8 +155,8 @@ in the data your own copy of the game already contains; PokiNative adds none.
 ### 🕹️ Controls
 - **Mouse and keyboard or controller**; the mouse turns the camera.
 - **New F1 Menu**! Change launcher options in game (Some options require a restart of the game)
-- **Graphics**: display and image settings, DLSS/FSR, and a Windows-only NVIDIA preset for DLSS or DLAA.
-- **Gameplay**: frame-rate, population and detail settings, Balanced/Performance/Quality presets plus two Windows-only DLSS presets (DLSS Quality with 4K upscaling and DLSS Balanced), and a performance overlay that identifies the game build.
+- **Graphics**: display and image settings, including DLSS/FSR.
+- **Gameplay**: frame-rate, population and detail settings, Balanced/Performance/Quality presets, and a performance overlay that identifies the game build.
 - **Controls** Reconfigure your buttons on the fly
 - **Advanced** Settings for testing and troubleshooting, Change them only when you know why!
 - **Developer**: toggle routine runtime logging (on by default), view diagnostics, and copy system information. Fatal and crash reports remain available with logging off.
@@ -169,7 +169,7 @@ Its texts are in English, German and Russian.
 - **One file**: no installation and no administrator rights.
 - **Home**: a start page in your edition's colours, with Play, the state of your build, your last save and **your current team** (name and level, read when the game saves) at a glance.
 - **Setup**: builds the game from your dumps, shaders included. A stopped build goes on where it stopped.
-- **Settings**: fullscreen, window size, Render scale, GPU choice, DLSS/FSR 2, lighting, shadows, population, detail distance, two independent compatibility switches and Balanced, Performance and Quality presets. On Windows, two additional DLSS presets apply Quality or Balanced settings with DLSS enabled (Quality mode upscales to 4K, Balanced upscales to window size). The five general presets leave other image-pipeline settings unchanged; environment-fixed settings are not changed.
+- **Settings**: fullscreen, window size, Render scale, GPU choice, DLSS/FSR 2, lighting, shadows, population, detail distance, two independent compatibility switches and Balanced, Performance and Quality presets. The general presets leave image-pipeline settings unchanged; environment-fixed settings are not changed.
 - **Controls**: keyboard, mouse and controller, with swapped sticks and an inverted camera.
 - **Saves**: export your save as a `.zip`, import one, open its folder, or restore one of the last saves.
 - **Mods** (experimental, only a few mods tried so far): add your own mods (a folder or a `.zip`, for example from NexusMods) and switch each on or off. Nothing of your game is replaced: KarPur gives the game a mod's file as it loads the original. The tab follows `mod_files` in the game's settings and offers optional size and BNTX filters for large texture packs. Files a mod adds and a mod's code (`exefs`) are not supported yet.

@@ -1,5 +1,13 @@
 # Progress
 
+## Remove NVIDIA presets (2026-12-15)
+
+- Removed the separate NVIDIA preset selector from the Windows launcher and the DLSS/DLAA preset actions from the in-game Graphics and Gameplay tabs. The standard Balanced, Performance, and Quality presets and individual DLSS, DLAA, and frame-generation controls remain available; existing saved settings are unchanged. Linux never exposed the removed launcher selector.
+- Changed: `launcher/MainForm.cs`, `runtime/ui/menu.cpp`, `runtime/ui_text.c`, `runtime/ui_text.h`, `tools/check_launcher.py`, `README.md`, `docs/launcher-linux.md`, and this entry.
+- Verification: Windows and Linux launcher builds passed with 0 warnings and 0 errors; `tools/check_launcher.py` passed using the existing virtual environment, and `tools/check_compile.py` checked 135 runtime files with the existing MSYS2 Clang. `tools/check_content.py` and `git diff --check` passed.
+- Limitations: the launcher and F1 menu were not visually tested in a rebuilt game.
+- Next: rebuild and confirm the preset controls are absent and manual DLSS/DLAA settings remain usable.
+
 ## Enable mouse capture by default (2026-12-15)
 
 - Enabled camera mouse capture by default in the runtime and both launcher Controls pages. An explicit `mouse_capture = 0` remains an opt-out; Esc release and click-to-recapture behavior is unchanged.
