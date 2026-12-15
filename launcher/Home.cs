@@ -114,8 +114,8 @@ class Hero : Panel
         }
         int copyWidth = Math.Min(510, Width / 2 - 30);
         int copyX = p.Name == "violet" ? Width - copyWidth - 28 : 28;
-        Logo(p.Name == "neutral" ? "scarlet" : p.Name, new Rectangle(copyX, 58, 220, 74));
-        if (p.Name == "neutral") Logo("violet", new Rectangle(copyX + 225, 58, 150, 74));
+        Logo(p.Name == "neutral" ? "scarlet" : p.Name, new Rectangle(copyX, 42, 190, 58));
+        if (p.Name == "neutral") Logo("violet", new Rectangle(copyX + 195, 42, 130, 58));
     }
 
     void PaintViolet(Graphics g, RectangleF r, Theme.Palette p)
@@ -327,8 +327,8 @@ class TeamCard : Control
     public TeamCard()
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
-        Size = new Size(190, 112);
-        Margin = new Padding(0, 0, 14, 10);
+        Size = new Size(190, 100);
+        Margin = new Padding(0, 0, 14, 4);
         Font = new Font("Segoe UI Semibold", 10f);
     }
 
@@ -389,7 +389,7 @@ class TeamCard : Control
 
 partial class MainForm
 {
-    readonly Hero hero = new() { Dock = DockStyle.Top, Height = 330 };
+    readonly Hero hero = new() { Dock = DockStyle.Top, Height = 258 };
     readonly Label heroText = Theme.Label("", 10.5f, muted: true);
     readonly Label heroTitle = Theme.Label("", 20f, style: FontStyle.Bold);
     readonly Label heroStatus = Theme.Label("", 9f, style: FontStyle.Bold);
@@ -415,7 +415,7 @@ partial class MainForm
         body.AutoSize = false;
         body.Width = 700;
         body.Height = body.GetPreferredSize(body.MaximumSize).Height;
-        body.Margin = new Padding(0, 6, 0, 10);
+        body.Margin = new Padding(0, 2, 0, 4);
         LinkLabel MakeLink(string text, string url)
         {
             var link = new LinkLabel { Text = text, AutoSize = true, TextAlign = ContentAlignment.MiddleLeft,
@@ -438,7 +438,7 @@ partial class MainForm
         stack.Controls.Add(title);
         stack.Controls.Add(body);
         stack.Controls.Add(links);
-        var card = new Card { Dock = DockStyle.Top, Padding = new Padding(16, 14, 16, 14) };
+        var card = new Card { Dock = DockStyle.Top, Padding = new Padding(16, 8, 16, 8) };
         card.Controls.Add(stack);
         void PlaceHelp()
         {
@@ -459,7 +459,7 @@ partial class MainForm
     Control HomePage()
     {
         var page = new Surface { BackColor = Theme.Back, Glow = false };
-        hero.Height = 330;
+        hero.Height = 258;
         heroText.BackColor = heroTitle.BackColor = heroStatus.BackColor = Color.Transparent;
         heroText.AutoSize = heroTitle.AutoSize = heroStatus.AutoSize = false;
         heroSetup.Size = new Size(160, 42);
@@ -468,7 +468,7 @@ partial class MainForm
         hero.Controls.AddRange(new Control[] { heroStatus, heroTitle, heroText, heroSetup });
         hero.Resize += (_, _) => PlaceHeroControls();
         heroSetup.VisibleChanged += (_, _) => PlaceHeroControls();
-        var body = new Surface { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 14, 0, 20),
+        var body = new Surface { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 10, 0, 8),
             BackColor = Theme.Back, Glow = false };
         var facts = new TableLayoutPanel { Dock = DockStyle.Top, Height = 73, ColumnCount = 3, BackColor = Theme.Back };
         for (int i = 0; i < 3; i++) facts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
@@ -478,12 +478,12 @@ partial class MainForm
         facts.Controls.Add(playedFact, 2, 0);
         teamTitle.Dock = DockStyle.Top;
         teamTitle.Text = "Your current team";
-        teamTitle.Padding = new Padding(2, 0, 0, 18);
+        teamTitle.Padding = new Padding(2, 0, 0, 6);
         body.Controls.Add(HelpCard());
-        body.Controls.Add(Spacer(12, Theme.Back));
+        body.Controls.Add(Spacer(4, Theme.Back));
         body.Controls.Add(teamRow);
         body.Controls.Add(teamTitle);
-        body.Controls.Add(Spacer(20, Theme.Back));
+        body.Controls.Add(Spacer(12, Theme.Back));
         body.Controls.Add(facts);
         page.Controls.Add(body);
         page.Controls.Add(hero);
@@ -496,10 +496,10 @@ partial class MainForm
     {
         int copyWidth = Math.Max(1, Math.Min(510, hero.ClientSize.Width / 2 - 30));
         int x = Theme.Current.Name == "violet" ? hero.ClientSize.Width - copyWidth - 28 : 28;
-        heroStatus.SetBounds(x, 38, copyWidth, 18);
-        heroTitle.SetBounds(x, 141, copyWidth, 72);
-        heroText.SetBounds(x, 220, copyWidth, 42);
-        heroSetup.Location = new Point(x, 271);
+        heroStatus.SetBounds(x, 20, copyWidth, 18);
+        heroTitle.SetBounds(x, 104, copyWidth, 64);
+        heroText.SetBounds(x, 172, copyWidth, 36);
+        heroSetup.Location = new Point(x, 208);
     }
 
     void LayoutTeam()
@@ -511,7 +511,7 @@ partial class MainForm
         for (int i = 0; i < n; i++)
         {
             teamRow.Controls[i].Width = width;
-            teamRow.Controls[i].Margin = new Padding(0, 0, i < n - 1 ? gap : 0, 10);
+            teamRow.Controls[i].Margin = new Padding(0, 0, i < n - 1 ? gap : 0, 4);
         }
     }
 
