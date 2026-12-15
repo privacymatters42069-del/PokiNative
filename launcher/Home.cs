@@ -327,7 +327,7 @@ class TeamCard : Control
     public TeamCard()
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
-        Size = new Size(190, 100);
+        Size = new Size(190, 112);
         Margin = new Padding(0, 0, 14, 4);
         Font = new Font("Segoe UI Semibold", 10f);
     }

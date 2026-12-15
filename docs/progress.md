@@ -1,5 +1,13 @@
 # Progress
 
+## Restore Windows Home team card height (2026-12-15)
+
+- Restored the Windows Home team cards to 112 px high so the Pokémon names and levels fit, while retaining the compact Home layout and six-card row. The Linux launcher uses a separate card layout and did not have this height regression.
+- Changed: `launcher/Home.cs` and this entry.
+- Verification: Windows launcher build passed with 0 warnings and 0 errors; `git diff --check` passed. The restored height accommodates the level's drawing area, which ends at 106 px.
+- Limitations: the rebuilt Home page has not been visually checked; smaller windows may still require scrolling.
+- Next: reopen the rebuilt Windows launcher and confirm all team details and Quick help fit at the usual window size.
+
 ## Align performance overlay picture values (2026-12-15)
 
 - Fixed the performance overlay's picture section so temporal reconstruction, frame limit, and presentation mode values appear beside their matching labels.
