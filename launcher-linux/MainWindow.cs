@@ -1509,7 +1509,7 @@ sealed class MainWindow : Window
         var swap = new CheckBox { Content = "Swap movement and camera sticks", IsChecked = ini.Get("stick_swap") == "1" };
         var invertX = new CheckBox { Content = "Invert camera horizontally", IsChecked = ini.Get("camera_invert_x") == "1" };
         var invertY = new CheckBox { Content = "Invert camera vertically", IsChecked = ini.Get("camera_invert_y") == "1" };
-        var mouseCapture = new CheckBox { Content = "Capture mouse for the camera", IsChecked = ini.Get("mouse_capture") == "1" };
+        var mouseCapture = new CheckBox { Content = "Capture mouse for the camera", IsChecked = ini.Get("mouse_capture") != "0" };
         var dead = new Slider { Minimum = 0, Maximum = 50,
             Value = int.TryParse(ini.Get("stick_deadzone"), out int value) ? Math.Clamp(value, 0, 50) : 8,
             Foreground = Brush.Parse(Accent) };

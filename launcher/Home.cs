@@ -506,11 +506,12 @@ partial class MainForm
     {
         int n = teamRow.Controls.Count;
         if (n == 0) return;
-        int width = Math.Max(100, Math.Min(200, (teamRow.ClientSize.Width - 10 * (n - 1)) / n));
+        const int gap = 14;
+        int width = Math.Clamp((teamRow.ClientSize.Width - gap * (n - 1)) / n, 80, 200);
         for (int i = 0; i < n; i++)
         {
             teamRow.Controls[i].Width = width;
-            teamRow.Controls[i].Margin = new Padding(0, 0, 14, 10);
+            teamRow.Controls[i].Margin = new Padding(0, 0, i < n - 1 ? gap : 0, 10);
         }
     }
 

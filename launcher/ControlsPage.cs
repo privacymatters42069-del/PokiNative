@@ -210,7 +210,7 @@ partial class MainForm
         stickSwap.Checked = (built ? ini.Get("stick_swap") : null) == "1";
         camInvX.Checked = (built ? ini.Get("camera_invert_x") : null) == "1";
         camInvY.Checked = (built ? ini.Get("camera_invert_y") : null) == "1";
-        mouseCapture.Checked = (built ? ini.Get("mouse_capture") : null) == "1";
+        mouseCapture.Checked = (built ? ini.Get("mouse_capture") : null) != "0";
         deadzoneValue.Text = $"{deadzone.Value} %";
         mouseSensValue.Text = (mouseSens.Value / 10.0).ToString("0.0");
         rumbleValue.Text = $"{rumble.Value} %";

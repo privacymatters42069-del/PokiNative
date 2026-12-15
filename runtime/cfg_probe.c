@@ -47,9 +47,7 @@ int probe_cfg(void) {
     plat_setenv("TOTK_MOUSE_SENS", NULL);
     CHECK(plat_file_write(path, ini, sizeof ini - 1), "write the probe ini");
     CHECK(cfg_load(path) == 1, "load the probe ini");
-    CHECK(!cfg_bool("TOTK_MOUSE_CAPTURE") && !input_cursor_allowed(), "mouse capture defaults off");
-    cfg_set("TOTK_MOUSE_CAPTURE", "1");
-    CHECK(input_cursor_allowed(), "mouse capture can be enabled");
+    CHECK(cfg_bool("TOTK_MOUSE_CAPTURE") && input_cursor_allowed(), "mouse capture defaults on");
     cfg_set("TOTK_MOUSE_CAPTURE", "0");
     CHECK(!input_cursor_allowed(), "mouse capture can be disabled again");
     CHECK(EQ(cfg_get("TOTK_FPS60"), "0"), "value read, whitespace trimmed, lower-case key");
@@ -160,8 +158,8 @@ int probe_cfg(void) {
     const CfgMeta *m = cfg_meta("FPS60");
     CHECK(m && EQ(m->def, "1") && m->live, "meta: fps60 defaults to 1 and is live");
     m = cfg_meta("MOUSE_CAPTURE");
-    CHECK(m && EQ(m->def, "0") && EQ(m->values, "0|1") && !m->live,
-          "meta: mouse capture defaults off and needs a restart");
+    CHECK(m && EQ(m->def, "1") && EQ(m->values, "0|1") && !m->live,
+          "meta: mouse capture defaults on and needs a restart");
     m = cfg_meta("ASYNC_PREEMPT");
     CHECK(m && EQ(m->values, "0|1|2") && !m->live, "meta: async_preempt takes 0|1|2 and needs a restart");
     m = cfg_meta("totk_vk_present");

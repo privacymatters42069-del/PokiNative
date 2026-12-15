@@ -1,5 +1,21 @@
 # Progress
 
+## Enable mouse capture by default (2026-12-15)
+
+- Enabled camera mouse capture by default in the runtime and both launcher Controls pages. An explicit `mouse_capture = 0` remains an opt-out; Esc release and click-to-recapture behavior is unchanged.
+- Changed: `launcher/ControlsPage.cs`, `launcher-linux/MainWindow.cs`, `runtime/cfg.c`, `runtime/cfg_probe.c`, `runtime/input.h`, `docs/launcher.md`, `docs/launcher-linux.md`, and this entry.
+- Verification: Windows and Linux launcher projects built with 0 warnings and 0 errors; `tools/check_content.py` and `git diff --check` passed. `tools/check_launcher.py` passed its launcher checks but could not import several build scripts because `lz4` and `cryptography` are unavailable. `tools/check_compile.py` could not run because Clang is not installed.
+- Limitations: existing configuration files that explicitly set `mouse_capture = 0` remain disabled. The runtime config probe and in-game behavior were not tested.
+- Next: run the runtime probe with Clang available, then confirm default capture and Esc release in Windows and Linux gameplay.
+
+## Keep the full party on one launcher row (2026-12-15)
+
+- Adjusted the Windows home-screen team cards to use the actual 14 px inter-card spacing when calculating their widths, eliminating the extra wrap that put the sixth Pokémon on a second row. Cards can shrink to 80 px in narrower windows. Linux already places party cards in six equal grid columns, so no Linux layout change was needed.
+- Changed: `launcher/Home.cs` and this entry.
+- Verification: Windows and Linux launcher builds passed with 0 warnings and 0 errors; `git diff --check` passed. The Linux self-check reached its cleanup safety guard and stopped with “Close the game before cleaning build files.”
+- Limitations: launcher layouts were not visually tested.
+- Next: confirm the Windows party row in the launcher and check Linux layout at the maintainer's usual window size.
+
 ## Accept four-part versions in release preparation (2026-12-14)
 
 - The Prepare release workflow now accepts three- or four-part numeric versions, including `0.7.5.0`, while preserving existing three-part versions.
