@@ -1,5 +1,13 @@
 # Progress
 
+## Align performance overlay picture values (2026-12-15)
+
+- Fixed the performance overlay's picture section so temporal reconstruction, frame limit, and presentation mode values appear beside their matching labels.
+- Changed: `runtime/ui/menu.cpp` and this entry.
+- Verification: `git diff --check` passed. `python tools/check_compile.py` could not run because Clang is not installed.
+- Limitations: the rebuilt game's overlay has not been visually checked.
+- Next: rebuild and confirm FSR 3.1.4 appears beside Temporal reconstruction, the FPS cap beside Frame limit, and Mailbox beside Presentation.
+
 ## Remove NVIDIA presets (2026-12-15)
 
 - Removed the separate NVIDIA preset selector from the Windows launcher and the DLSS/DLAA preset actions from the in-game Graphics and Gameplay tabs. The standard Balanced, Performance, and Quality presets and individual DLSS, DLAA, and frame-generation controls remain available; existing saved settings are unchanged. Linux never exposed the removed launcher selector.

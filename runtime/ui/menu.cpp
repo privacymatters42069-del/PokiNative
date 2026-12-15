@@ -1823,22 +1823,22 @@ static void perf_picture(const MenuTarget *t, const ImVec4 &c) {
         snprintf(v[2], sizeof v[2], "%s", menu_text(t->scaler ? UI_MENU_OV_SCALE_BILINEAR : UI_MENU_OV_SCALE_NONE));
     }
     if (taa_kind > 0) {
-        snprintf(v[5], sizeof v[5], "%s", taa);
+        snprintf(v[3], sizeof v[3], "%s", taa);
     } else if (taa_kind < 0) {
-        snprintf(v[5], sizeof v[5], menu_text(UI_MENU_OV_FMT_NOT_RESOLVED), taa);
+        snprintf(v[3], sizeof v[3], menu_text(UI_MENU_OV_FMT_NOT_RESOLVED), taa);
     } else {
-        snprintf(v[5], sizeof v[5], "%s", menu_text(UI_MENU_OV_RECONSTRUCTION_NONE));
+        snprintf(v[3], sizeof v[3], "%s", menu_text(UI_MENU_OV_RECONSTRUCTION_NONE));
     }
     double hz = frame_step_limit_hz();
-    snprintf(v[3], sizeof v[3], "%s", menu_text(UI_MENU_OV_NONE));
-    if (hz > 0) snprintf(v[3], sizeof v[3], menu_text(UI_MENU_OV_FPS), hz);
+    snprintf(v[4], sizeof v[4], "%s", menu_text(UI_MENU_OV_NONE));
+    if (hz > 0) snprintf(v[4], sizeof v[4], menu_text(UI_MENU_OV_FPS), hz);
     const char *pm = present_name(gfx_window_present_mode());
-    snprintf(v[4], sizeof v[4], "%s", pm ? pm : menu_text(UI_MENU_OV_NONE));
+    snprintf(v[5], sizeof v[5], "%s", pm ? pm : menu_text(UI_MENU_OV_NONE));
     float fg = slfg_shown_fps();
-    if (fg > 0) snprintf(v[4], sizeof v[4], "%s, FG %.0f FPS", pm ? pm : menu_text(UI_MENU_OV_NONE), fg);
+    if (fg > 0) snprintf(v[5], sizeof v[5], "%s, FG %.0f FPS", pm ? pm : menu_text(UI_MENU_OV_NONE), fg);
     else {
         fg = vk_present_fsr3_shown_fps();
-        if (fg > 0) snprintf(v[4], sizeof v[4], "%s, FG submits %.0f/s", pm ? pm : menu_text(UI_MENU_OV_NONE), fg);
+        if (fg > 0) snprintf(v[5], sizeof v[5], "%s, FG submits %.0f/s", pm ? pm : menu_text(UI_MENU_OV_NONE), fg);
     }
     static const UiTextId labels[6] = {UI_MENU_OV_WINDOW, UI_MENU_OV_OUTPUT, UI_MENU_OV_SCALING,
                                        UI_MENU_OV_RECONSTRUCTION, UI_MENU_OV_LIMIT, UI_MENU_OV_PRESENT};
