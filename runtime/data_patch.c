@@ -489,6 +489,7 @@ static void prompts_file(uint8_t *b, uint64_t n) {
 
 // The menu: 1 when the pad_prompts value, controller or layout now asks for other letters than this run shows.
 int data_patch_prompts_restart(void) {
+    if (!strcasecmp(cfg_value("TOTK_PAD_LAYOUT"), "xbox_prompts")) return 0;   // its prompts; pad_layout_note covers it
     int present, layout, south, east;
     input_pad_snapshot(&present, &layout, &south, &east);
     int d = pad_prompts_decide(pad_prompts_style(cfg_value("TOTK_PAD_PROMPTS")), present, layout, south, east);

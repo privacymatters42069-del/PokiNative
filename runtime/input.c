@@ -426,6 +426,10 @@ static void start(void) {
     if (e && !strcmp(e, "none")) { state = -1; rt_log("input: disabled (TOTK_INPUT=none)"); return; }
 #if defined(__linux__)
     if (input_deck_mode()) SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK, "1");
+#elif defined(_WIN32)
+    // Device arrival on SDL's own thread (SDL3's default, pinned): SDL may start on the boot thread (input_wait_pad),
+    // which never pumps its window messages again, and a controller plugged in later must still be seen.
+    SDL_SetHint(SDL_HINT_JOYSTICK_THREAD, "1");
 #endif
     if (!SDL_Init(SDL_INIT_GAMEPAD)) { state = -1; rt_log("input: SDL gamepad init failed (%s), keyboard only", SDL_GetError()); }
     else state = 1;

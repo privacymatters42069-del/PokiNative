@@ -241,7 +241,10 @@ def main():
                  [('parts/inner.arc', inner), ('timg/t.bntx', bntx(PROMPTS[:3]))], PROMPTS[3]),
                 ('other size of the same letter', [('blyt/hud_00.bflyt', flyt([b'icon_key_a_36px_00^t'])),
                                                    ('timg/t.bntx', SHEET)], b'icon_key_b_36px_00^t'),
-                ('no image sheet at all', [('blyt/hud_00.bflyt', flyt(tex))], PROMPTS[1])):
+                ('no image sheet at all', [('blyt/hud_00.bflyt', flyt(tex))], PROMPTS[1]),
+                ('a sheet with only the letter the layout names (as some mod-pack archives have)',
+                 [('blyt/guide_00.bflyt', flyt([b'icon_key_a_40px_00^s'])), ('timg/t.bntx', bntx([b'icon_key_a_40px_00^s']))],
+                 b'icon_key_b_40px_00^s')):
             blob = sarc(files)
             r, _, out, m = rename(blob, missing=True)
             check(r == -2 and out == blob and m == miss.decode(), f'{what}: {r} {m!r}, changed {out != blob}')
