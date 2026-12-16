@@ -11,6 +11,15 @@
 - Limitations: not yet run in the game. Only archives that list the prompt textures by these names, with both textures in their own sheets, are covered. Custom A/B bindings (`bind_a`) are not taken into account. `tests/test_pad_prompts.py` is not in CI. The Linux launcher was not built here.
 - Next: play with a Steam controller with Button layout Nintendo and Button prompts Match controller, check the `pad prompts:` log lines, and note any screen whose prompts still show the game's letters.
 
+## Investigate town traversal stutter (2026-12-16)
+
+- The maintainer reports stutter while moving through town and supplied five Windows game logs. In the traced run, the 60 FPS game on a 60 Hz display had a 15-second interval with a 69.9 ms p99 and a 347.6 ms maximum. The worst frame included 339.0 ms in command replay; its window averaged 22.0 ms replay and 6.4 ms GPU time, with 875 texture uploads in 60 frames. Shader translation and measured texture-upload waits do not explain that worst frame. The timing covers command recording and does not identify which operation inside it stalled.
+- The traced run had experimental FSR 3 frame generation enabled, mailbox presentation and Windows run-ahead 0. A background 256 MiB VRAM allocation and a new uniform snapshot arena appeared near the hitch, but the log does not establish either as its cause. The logs include a frame-generation-off run, but not a controlled comparison of the same route with equivalent tracing. Game-present intervals do not establish displayed-frame cadence.
+- Changed: this entry only. No runtime behavior or defaults changed; an allocation, synchronization or pacing change would be speculative without a narrower capture.
+- Verification: inspected the supplied frame-time summaries, performance windows, startup settings and replay instrumentation in `runtime/vk_sync.c`. No rebuilt game, controlled comparison or Linux gameplay test was run.
+- Limitations: tracing can affect performance, the captured hitch cannot be attributed to an individual replay operation, and its location in the world is not established by the logs.
+- Next: compare the same town route with FSR 3 frame generation off and on, keeping other settings and performance logging unchanged; share both new game logs. If replay hitches persist with frame generation off, capture slow-frame call stacks on Windows to identify the blocking operation before changing the shared runtime.
+
 ## Correct scripted walks that pass their target (2026-12-15)
 
 - The maintainer observed a character running away during a cutscene at 60 FPS; the same scene did not exhibit it at 30 FPS. Adapted Atterax/PokeV-Recomp's MIT scripted-walk arrival correction: when the identified Lua action moves past a nearby target, it follows the game's normal arrival path. The correction is on by default and can be disabled with `TOTK_MOVE_ARRIVAL=0`.
