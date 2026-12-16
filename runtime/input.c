@@ -37,6 +37,7 @@ static int pad_east_a;               // ... and labels its east face button A (N
 static int pad_layout = -1;          // PAD_LAYOUT_* in effect for the open gamepad, -1 to pick again; live (cfg_version)
 static unsigned pad_layout_seen;
 static volatile int32_t pad_layout_shown = -1;   // pad_layout for the menu (any thread), -1 without a gamepad
+static volatile int32_t pads_scanned;           // start() looked for gamepads: 1 found none, 2 found one (any thread)
 static volatile int32_t deck_paddle_available;
 static SDL_JoystickID sensor_pad;    // the gamepad whose sensors the motion thread set up, 0 none
 static int sensor_ok;                // ... and it has both sensors, enabled
@@ -424,7 +425,12 @@ static void test_pad_attach(void) {
 static void start(void) {
     binds_refresh();
     const char *e = cfg_get("TOTK_INPUT");
-    if (e && !strcmp(e, "none")) { state = -1; rt_log("input: disabled (TOTK_INPUT=none)"); return; }
+    if (e && !strcmp(e, "none")) {
+        state = -1;
+        plat_xchg32(&pads_scanned, 1);
+        rt_log("input: disabled (TOTK_INPUT=none)");
+        return;
+    }
 #if defined(__linux__)
     if (input_deck_mode()) SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK, "1");
 #endif
@@ -436,6 +442,7 @@ static void start(void) {
         if (!pad) rt_log("input: no gamepad (keyboard only until one is connected)");
     }
     if (state == -1) state = 2;   // keyboard only
+    plat_xchg32(&pads_scanned, pad ? 2 : 1);
 }
 
 static void stick_bits(uint64_t *b, int32_t x, int32_t y, int first) {
@@ -611,6 +618,11 @@ uint16_t rumble_motor(float a, float curve, float strength) {
 
 int input_pad_layout(void) {
     return (int)plat_cas32(&pad_layout_shown, 0, 0);
+}
+
+int input_pad_known(void) {
+    // a gamepad counts once the poll picked its layout (right after the scan)
+    return plat_cas32(&pad_layout_shown, 0, 0) >= 0 || plat_cas32(&pads_scanned, 0, 0) == 1;
 }
 
 int input_pad_label(int pad_id) {

@@ -70,6 +70,9 @@
 #include "cfg.h"
 #include "fs.h"
 #include "host.h"
+#include "input.h"
+#include "input_map.h"
+#include "pad_prompts.h"
 #include "platform/platform.h"
 
 double gfx_window_refresh_hz(void);   // ui/menu.h, which is for the menu's C++ side too
@@ -411,11 +414,77 @@ static int step_wanted(void) {
 
 int data_patch_script_step_enabled(void) { return step_wanted(); }
 
-int data_patch_wants_decodes(void) { return ndecoded > 0 || ntexts > 0 || nmod_files > 0 || find_on || step_wanted(); }
+// TOTK_PAD_PROMPTS (pad_prompts.c): the A/B and X/Y prompt textures of the UI archives the game unpacks, or reads
+// whole from a mod pack's files, swapped when the letters the game shows differ from the ones on the controller.
+// The choice is made once, at the first archive after input.c looked for a gamepad, and holds for the run, so every
+// screen shows the same letters; another controller, layout or value applies at the next start (ui/menu.cpp says
+// so). Archives unpacked before that keep the game's letters: the game unpacks its first archives before it polls a
+// controller, so waiting on the loader thread would only delay loading, and SDL is started on the poll thread only.
+static int prompts_style = -1;              // PAD_PROMPTS_* at start
+static volatile int32_t prompts_on = -1;    // 1 swap, 0 the game's letters, -1 not chosen yet
+static volatile int64_t prompts_early, prompts_logged;
+
+static int prompts_active(void) { return prompts_style == PAD_PROMPTS_AUTO || prompts_style == PAD_PROMPTS_XBOX; }
+
+// 1 swap, 0 keep, -1 not known yet (no gamepad scan yet).
+static int prompts_decide(int style, int *layout, int *label) {
+    if (style == PAD_PROMPTS_NINTENDO || romfs_xbox_prompts_active()) return 0;   // xbox_prompts swaps them itself
+    if (!input_pad_known()) return -1;
+    *layout = input_pad_layout();
+    if (*layout < 0) *layout = input_pad_layout_pick(cfg_value("TOTK_PAD_LAYOUT"), 1);   // no gamepad
+    *label = input_pad_label(*layout == PAD_LAYOUT_XBOX ? PAD_SOUTH : PAD_EAST);   // the button that presses A
+    return pad_prompts_swap(style, *layout, *label);
+}
+
+static void prompts_file(uint8_t *b, uint64_t n) {
+    if (!prompts_active() || n < 4 || memcmp(b, "SARC", 4)) return;
+    char name[96];
+    int on = plat_cas32(&prompts_on, 0, 0);
+    if (on < 0) {
+        static const char *const labels[] = {"unknown", "A", "B", "X", "Y", "cross", "circle", "square", "triangle"};
+        int layout = -1, label = 0, d = prompts_decide(prompts_style, &layout, &label);
+        if (d < 0) {
+            if (pad_prompts_rename(b, n, 0, name, sizeof name) > 0 && plat_inc64(&prompts_early) <= 8)
+                rt_log("pad prompts: %s came before the controller was known and keeps the game's letters",
+                       name[0] ? name : "an archive");
+            return;
+        }
+        if (plat_cas32(&prompts_on, d, -1) == -1)
+            rt_log("pad prompts: %s, %s layout, the button for A labelled %s: %s", cfg_value("TOTK_PAD_PROMPTS"),
+                   layout == PAD_LAYOUT_XBOX ? "xbox" : "nintendo", label >= 0 && label < 9 ? labels[label] : "?",
+                   d ? "A/B and X/Y prompts swapped" : "the game's letters");
+        on = plat_cas32(&prompts_on, 0, 0);
+    }
+    if (!on) return;
+    int r = pad_prompts_rename(b, n, 1, name, sizeof name);
+    if (r && plat_inc64(&prompts_logged) <= 512) {
+        if (r > 0) rt_log("pad prompts: %s: %d names swapped", name[0] ? name : "archive", r);
+        else rt_log("pad prompts: an archive of %llu bytes does not parse; left as it is", (unsigned long long)n);
+    }
+}
+
+// The menu: 1 when the pad_prompts value, controller or layout now asks for other letters than this run shows.
+int data_patch_prompts_restart(void) {
+    if (prompts_style < 0) return 0;
+    int style = pad_prompts_style(cfg_value("TOTK_PAD_PROMPTS")), layout = -1, label = 0;
+    int d = prompts_decide(style, &layout, &label), on = plat_cas32(&prompts_on, 0, 0);
+    if (!prompts_active()) return d > 0;   // the hook is off for this run
+    return on >= 0 && d >= 0 && d != on;
+}
+
+void data_patch_overlay_file(const char *name, void *buf, uint64_t n) {
+    size_t len = name ? strlen(name) : 0;
+    if (len > 4 && !strcmp(name + len - 4, ".arc")) prompts_file(buf, n);
+}
+
+int data_patch_wants_decodes(void) {
+    return ndecoded > 0 || ntexts > 0 || nmod_files > 0 || find_on || step_wanted() || prompts_active();
+}
 
 // Fields of packed files not set yet (data_watch.c turns its decoder redirect off at 0).
 int data_patch_open(void) {
     if (find_on || step_wanted() || nmod_files) return 1;   // the search, the step and mod files want every decode
+    if (prompts_active() && plat_cas32(&prompts_on, 0, 0) != 0) return 1;   // UI archives load all through the run
     int n = 0;
     for (int i = 0; i < ndecoded; i++) n += !__atomic_load_n(&decoded[i].done, __ATOMIC_RELAXED);
     for (int i = 0; i < ntexts; i++) n += !__atomic_load_n(&texts[i].done, __ATOMIC_RELAXED);
@@ -612,6 +681,7 @@ void data_patch_init(void) {
     const char *mv = cfg_get("TOTK_MOD_VALUES");
     int mods = mv && *mv && strcmp(mv, "0");
     find_on = rt_knob("DATA_FIND", "0");
+    prompts_style = pad_prompts_style(cfg_value("TOTK_PAD_PROMPTS"));
     if (find_on) {
         FILE *fp = fopen("game/data_find.txt", "w");   // a fresh list each run
         if (fp) fputs("# double 1/30 found by TOTK_DATA_FIND (pokinative); apply with TOTK_MOD_VALUES=game/data_find.txt\n", fp), fclose(fp);
@@ -993,4 +1063,5 @@ void data_patch_decoded(const uint8_t *packed, uint64_t packed_n, uint8_t *out, 
         if (!dry) apply_text(t, out, n);
         __atomic_store_n(&t->done, 1, __ATOMIC_RELAXED);
     }
+    prompts_file(out, n);
 }

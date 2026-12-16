@@ -58,6 +58,8 @@ void vk_queue_lock(void);
 void vk_queue_unlock(void);
 void res_sizes(unsigned out[2], unsigned scene[2]);
 double frame_step_limit_hz(void);
+// host.h (data_patch.c): pad_prompts, the controller or the layout now ask for other prompt letters than this run shows.
+int data_patch_prompts_restart(void);
 // fs.h (romfs.c): romfs-patches-xbox was next to romfs-index.bin at start, and was loaded.
 int romfs_xbox_prompts_ready(void);
 int romfs_xbox_prompts_active(void);
@@ -1038,6 +1040,9 @@ static void tab_controls(float scale) {
     static const UiTextId layout[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO, UI_MENU_PAD_LAYOUT_XBOX,
                                       UI_MENU_PAD_LAYOUT_XBOX_PROMPTS};
     opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 4, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
+    static const UiTextId prompts[] = {UI_MENU_PAD_PROMPTS_AUTO, UI_MENU_PAD_PROMPTS_NINTENDO, UI_MENU_PAD_PROMPTS_XBOX};
+    opt_choice("TOTK_PAD_PROMPTS", UI_MENU_PAD_PROMPTS, prompts, 3, UI_MENU_PAD_PROMPTS_DESC,
+               data_patch_prompts_restart() ? menu_text(UI_MENU_PAD_LAYOUT_PROMPTS_RESTART) : nullptr);
     opt_toggle("TOTK_MOTION", UI_MENU_MOTION, UI_MENU_MOTION_DESC);
     opt_slider("TOTK_RUMBLE_STRENGTH", UI_MENU_RUMBLE_STRENGTH, 0, 300, UI_MENU_RUMBLE_STRENGTH_DESC, 10, "%.0f %%");
     opt_slider("TOTK_RUMBLE_CURVE", UI_MENU_RUMBLE_CURVE, 0.2f, 1.5f, UI_MENU_RUMBLE_CURVE_DESC, 0.05f, "%.2f");

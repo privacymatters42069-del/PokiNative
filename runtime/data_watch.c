@@ -140,7 +140,7 @@ void data_watch_init(void) {
     }
     if (!rt_patch_enabled(set) && data_patch_wants_decodes()) {
         rt_patch_enable(set);
-        rt_log("data watch: set data_watch on for the distance fields in packed files (VIEW_DIST / SPAWN_DIST)");
+        rt_log("data watch: set data_watch on for changes in packed files (VIEW_DIST / SPAWN_DIST, mods, PAD_PROMPTS)");
     }
     if (!rt_patch_enabled(set)) return;
     rt_log("data watch: every call of the Oodle decoder main+%#x goes through the host", OODLE_DECOMPRESS);
