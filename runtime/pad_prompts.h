@@ -9,9 +9,10 @@
 #pragma once
 #include <stdint.h>
 
-enum { PAD_PROMPTS_AUTO, PAD_PROMPTS_NINTENDO, PAD_PROMPTS_XBOX };
+enum { PAD_PROMPTS_NINTENDO, PAD_PROMPTS_AUTO, PAD_PROMPTS_XBOX };
 
-// "auto", "nintendo" or "xbox" (any case); anything else is auto.
+// "nintendo" (the game's own letters, the default), "auto" (match the controller) or "xbox", any case; anything else
+// is nintendo.
 int pad_prompts_style(const char *value);
 
 // 1 when the prompts should show the other letters. style PAD_PROMPTS_*; layout the gamepad layout in effect
@@ -22,8 +23,17 @@ int pad_prompts_style(const char *value);
 // nintendo keeps the game's own.
 int pad_prompts_swap(int style, int layout, int a_label);
 
+// The choice from what input.c reports: present 1 with a gamepad open, its layout (PAD_LAYOUT_*, -1 not picked yet)
+// and the labels of its south and east buttons. 1 swap, 0 keep (also without a gamepad), -1 not settled.
+int pad_prompts_decide(int style, int present, int layout, int south, int east);
+
+typedef struct {
+    char layout[96];    // the path of the archive's first layout, "" without one
+    char missing[64];   // with result -2: the texture a prompt name would be swapped to, which the archive lacks
+} PadPromptsResult;
+
 // Swaps (apply 1) or counts (apply 0) the prompt texture names in every layout and animation of the SARC archive at b
-// (n bytes), nested archives included. Returns the number of names, 0 for an archive without them, or -1 when
-// anything in it does not parse; then nothing was changed. Names are only touched in the parsed name lists, by exact
-// prefix. name (cap bytes, may be NULL) gets the path of the archive's first layout, "" without one.
-int pad_prompts_rename(uint8_t *b, uint64_t n, int apply, char *name, int cap);
+// (n bytes), nested archives included. Names are only touched in the parsed name lists, by exact prefix, and only when
+// the archive's image sheets have every swapped name. Returns the number of names, 0 for an archive without them, -1
+// when anything in it does not parse, -2 when a sheet lacks a swapped name; then nothing was changed. res may be NULL.
+int pad_prompts_rename(uint8_t *b, uint64_t n, int apply, PadPromptsResult *res);

@@ -33,9 +33,9 @@ partial class MainForm
         { ("auto", "Automatic (from the controller)"), ("nintendo", "Nintendo (A on the right)"), ("xbox", "Xbox (A at the bottom)"),
           ("xbox_prompts", "Nintendo positions, Xbox button names") };
 
-    // pad_prompts (runtime/data_patch.c prompts_file): the letters the game's A/B/X/Y prompts show; chosen at the game's start.
+    // pad_prompts (runtime/data_patch.c): the letters the game's A/B/X/Y prompts show; chosen at the game's start.
     static readonly (string, string)[] PadPrompts =
-        { ("auto", "Match the controller"), ("nintendo", "Nintendo letters"), ("xbox", "Xbox letters") };
+        { ("nintendo", "Game's letters"), ("auto", "Match the controller"), ("xbox", "Xbox letters") };
 
     readonly ComboBox padLayout = Combo();
     readonly ComboBox padPrompts = Combo();
@@ -208,7 +208,7 @@ partial class MainForm
         bool built = targetBox.Text != "" && File.Exists(Builder.Exe(targetBox.Text));
         var ini = new Ini(built ? Builder.Ini(targetBox.Text) : "");
         Select(padLayout, built ? ini.Get("pad_layout") : null, "auto");
-        Select(padPrompts, built ? ini.Get("pad_prompts") : null, "auto");
+        Select(padPrompts, built ? ini.Get("pad_prompts") : null, "nintendo");
         deadzone.Value = Math.Clamp(int.TryParse(built ? ini.Get("stick_deadzone") : null, out int dz) ? dz : 8, 0, 50);
         double ms = double.TryParse(built ? ini.Get("mouse_sens") : null, System.Globalization.NumberStyles.Float,
                                     System.Globalization.CultureInfo.InvariantCulture, out double m) ? m : 1.0;

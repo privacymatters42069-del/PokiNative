@@ -1584,9 +1584,9 @@ sealed partial class MainWindow : Window
         var deck = new CheckBox { Content = "Steam Deck controls", IsChecked = state.DeckControls };
         var layout = ChoiceBox(["auto", "nintendo", "xbox"],
             ini.Get("pad_layout") is "nintendo" or "xbox" ? ini.Get("pad_layout") : "auto");
-        // pad_prompts (runtime/data_patch.c prompts_file): the letters the game's A/B/X/Y prompts show
-        var prompts = ChoiceBox(["auto", "nintendo", "xbox"],
-            ini.Get("pad_prompts") is "nintendo" or "xbox" ? ini.Get("pad_prompts") : "auto");
+        // pad_prompts (runtime/data_patch.c): the letters the game's A/B/X/Y prompts show
+        var prompts = ChoiceBox(["nintendo", "auto", "xbox"],
+            ini.Get("pad_prompts") is "auto" or "xbox" ? ini.Get("pad_prompts") : "nintendo");
         var swap = new CheckBox { Content = "Swap movement and camera sticks", IsChecked = ini.Get("stick_swap") == "1" };
         var invertX = new CheckBox { Content = "Invert camera horizontally", IsChecked = ini.Get("camera_invert_x") == "1" };
         var invertY = new CheckBox { Content = "Invert camera vertically", IsChecked = ini.Get("camera_invert_y") == "1" };
@@ -1601,7 +1601,7 @@ sealed partial class MainWindow : Window
                 Text("Steam Deck mode ignores Steam's duplicate keyboard and mouse gameplay input while a gamepad is connected.", 13, "#B9AECF"))),
             Card(Stack(Text("Button layout", 14), layout,
                 Text("Button prompts", 14), prompts,
-                Text("auto shows the letters printed on the controller connected when the game starts; nintendo keeps the game's letters; xbox shows an Xbox controller's.", 13, "#B9AECF"),
+                Text("nintendo keeps the game's letters; auto shows the letters printed on the controller connected when the game starts (turn it on for a Deck or Steam controller with the Nintendo layout); xbox shows an Xbox controller's.", 13, "#B9AECF"),
                 Text("Stick dead zone (%)", 14), dead,
                 swap, invertX, invertY, mouseCapture,
                 Text("When enabled, the pointer is captured while the game window is active. Press Esc to release it; click the game window to capture it again.", 13, "#B9AECF"),
