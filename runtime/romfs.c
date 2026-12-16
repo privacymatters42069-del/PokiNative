@@ -969,6 +969,8 @@ uint32_t romfs_read(uint64_t *out, uint64_t h, int64_t offset, void *buffer, uin
         if (prefix_n) read_edge(f, prefix, prefix_n, file_off - prefix_n);
         if (suffix_n) read_edge(f, suffix, suffix_n, after);
         data_patch_overlay_read(buffer, done, prefix, prefix_n, suffix, suffix_n);
+    } else if (done && overlay_name && !offset && done == fsize) {
+        data_patch_overlay_file(overlay_name, buffer, done);   // a mod pack's UI archive read whole (pad prompts)
     }
     *out = done;
     return 0;

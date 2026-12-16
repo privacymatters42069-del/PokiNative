@@ -220,6 +220,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_PAD_LAYOUT_IN_USE] = "in use: %s",
     [UI_MENU_PAD_LAYOUT_PROMPTS_MISSING] = "prompt files missing: run the setup again",
     [UI_MENU_PAD_LAYOUT_PROMPTS_RESTART] = "prompts change after restart",
+    [UI_MENU_PAD_PROMPTS] = "Button prompts",
+    [UI_MENU_PAD_PROMPTS_DESC] = "Which letters the game's A, B, X and Y prompts show. Game's letters: as on the "
+                                 "Switch. Match controller: the letter printed on the button you press (with the "
+                                 "Nintendo layout a Steam, Xbox or Deck controller shows B where the game says A, "
+                                 "and Y for X). Xbox letters: an Xbox controller's, wherever the layout puts the "
+                                 "buttons. Chosen with the controller connected when the game starts; a change "
+                                 "applies after a restart.",
+    [UI_MENU_PAD_PROMPTS_AUTO] = "Match controller", [UI_MENU_PAD_PROMPTS_NINTENDO] = "Game's letters",
+    [UI_MENU_PAD_PROMPTS_XBOX] = "Xbox letters",
     [UI_MENU_STICK_DEADZONE] = "Stick dead zone",
     [UI_MENU_STICK_DEADZONE_DESC] = "How far a gamepad stick moves before the game sees it. Raise it if the character or the camera moves on its own.",
     [UI_MENU_MOUSE_SENS] = "Mouse camera sensitivity",
@@ -608,6 +617,15 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_PAD_LAYOUT_IN_USE] = "сейчас: %s",
     [UI_MENU_PAD_LAYOUT_PROMPTS_MISSING] = "нет файлов подсказок: запустите установку снова",
     [UI_MENU_PAD_LAYOUT_PROMPTS_RESTART] = "подсказки сменятся после перезапуска",
+    [UI_MENU_PAD_PROMPTS] = "Подсказки кнопок",
+    [UI_MENU_PAD_PROMPTS_DESC] = "Какие буквы показывают подсказки A, B, X и Y в игре. Буквы игры: как на Switch. "
+                                 "Как на контроллере: буква, напечатанная на нажимаемой кнопке (при раскладке "
+                                 "Nintendo контроллер Steam, Xbox или Deck показывает B там, где игра пишет A, и Y "
+                                 "вместо X). Буквы Xbox: буквы контроллера Xbox, где бы раскладка ни размещала "
+                                 "кнопки. Выбирается по контроллеру, подключённому при запуске игры; изменение "
+                                 "действует после перезапуска.",
+    [UI_MENU_PAD_PROMPTS_AUTO] = "Как на контроллере", [UI_MENU_PAD_PROMPTS_NINTENDO] = "Буквы игры",
+    [UI_MENU_PAD_PROMPTS_XBOX] = "Буквы Xbox",
     [UI_MENU_STICK_DEADZONE] = "Мёртвая зона стиков",
     [UI_MENU_STICK_DEADZONE_DESC] = "Насколько нужно отклонить стик геймпада, чтобы игра это заметила. Увеличьте, если персонаж или камера двигаются сами.",
     [UI_MENU_MOUSE_SENS] = "Чувствительность мыши",
@@ -823,6 +841,15 @@ static const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_PAD_LAYOUT_IN_USE] = "aktiv: %s",
     [UI_MENU_PAD_LAYOUT_PROMPTS_MISSING] = "Symbol-Dateien fehlen: Einrichtung erneut ausführen",
     [UI_MENU_PAD_LAYOUT_PROMPTS_RESTART] = "Symbole ändern sich nach Neustart",
+    [UI_MENU_PAD_PROMPTS] = "Tastensymbole",
+    [UI_MENU_PAD_PROMPTS_DESC] = "Welche Buchstaben die A-, B-, X- und Y-Symbole des Spiels zeigen. Buchstaben des "
+                                 "Spiels: wie auf der Switch. Wie am Controller: der Buchstabe auf der Taste, die du "
+                                 "drückst (mit dem Nintendo-Layout zeigt ein Steam-, Xbox- oder Deck-Controller B, "
+                                 "wo das Spiel A sagt, und Y statt X). Xbox-Buchstaben: die eines Xbox-Controllers, "
+                                 "wo immer das Layout die Tasten hinlegt. Gewählt mit dem Controller, der beim "
+                                 "Spielstart verbunden ist; eine Änderung gilt nach einem Neustart.",
+    [UI_MENU_PAD_PROMPTS_AUTO] = "Wie am Controller", [UI_MENU_PAD_PROMPTS_NINTENDO] = "Buchstaben des Spiels",
+    [UI_MENU_PAD_PROMPTS_XBOX] = "Xbox-Buchstaben",
     [UI_MENU_STICK_DEADZONE] = "Stick-Totzone",
     [UI_MENU_STICK_DEADZONE_DESC] = "Wie weit ein Controller-Stick bewegt werden muss, bevor das Spiel reagiert. Erhöhe "
                                     "den Wert, wenn sich Figur oder Kamera von allein bewegen.",
