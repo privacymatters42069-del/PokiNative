@@ -222,6 +222,8 @@ int data_patch_open(void);
 uint64_t data_patch_replace(const uint8_t *packed, uint64_t packed_n, uint8_t *out, uint64_t out_n);   // a mod file for this decode, or 0                                 // fields of packed files not set yet
 void data_watch_init(void);                                // KarPur data_watch.c: from rt_patches_init
 int data_patch_ui_loaded(void);                            // data_patch.c: the UI list (game/ui_patch.txt) is in use
+void data_patch_overlay_file(const char *name, void *buf, uint64_t n);   // data_patch.c: a mod pack file read whole
+int data_patch_prompts_restart(void);                     // data_patch.c: pad_prompts asks for other letters now
 void lua_mod_init(void);                                   // KarPur lua_mod.c: from rt_patches_init
 void lua_mod_command(const char *text, uint64_t n);        // lua_mod.c: a guest debug string; acts on KARPUR_CMD lines
 void sv_move_arrival_init(void);                           // sv_move_arrival.c: scripted-walk hook
