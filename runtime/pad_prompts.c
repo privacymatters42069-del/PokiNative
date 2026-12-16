@@ -3,12 +3,17 @@
 #include "input.h"
 #include "input_map.h"
 #include <string.h>
-#include <strings.h>
+
+static int same_word(const char *a, const char *b) {   // ASCII, any case
+    for (; *a && *b; a++, b++)
+        if ((*a | 0x20) != (*b | 0x20)) return 0;
+    return !*a && !*b;
+}
 
 int pad_prompts_style(const char *value) {
-    if (value && !strcasecmp(value, "nintendo")) return PAD_PROMPTS_NINTENDO;
-    if (value && !strcasecmp(value, "xbox")) return PAD_PROMPTS_XBOX;
-    return PAD_PROMPTS_AUTO;
+    if (value && same_word(value, "auto")) return PAD_PROMPTS_AUTO;
+    if (value && same_word(value, "xbox")) return PAD_PROMPTS_XBOX;
+    return PAD_PROMPTS_NINTENDO;
 }
 
 int pad_prompts_swap(int style, int layout, int a_label) {
@@ -17,36 +22,45 @@ int pad_prompts_swap(int style, int layout, int a_label) {
     return a_label == PAD_LABEL_B;
 }
 
-#define MAX_NAMES 512   // prompt names in one archive; more is not a UI archive of this game
-#define MAX_DEPTH 4     // archives inside archives
+int pad_prompts_decide(int style, int present, int layout, int south, int east) {
+    if (style == PAD_PROMPTS_NINTENDO || !present) return 0;
+    if (layout != PAD_LAYOUT_NINTENDO && layout != PAD_LAYOUT_XBOX) return -1;
+    return pad_prompts_swap(style, layout, layout == PAD_LAYOUT_XBOX ? south : east);
+}
+
+#define MAX_NAMES 256      // prompt names in one archive; more is not a UI archive of this game
+#define MAX_TEXTURES 1024  // texture names in its image sheets
+#define MAX_DEPTH 4        // archives inside archives
+#define PREFIX "icon_key_"
+#define LETTER (sizeof PREFIX - 1)   // where the letter is in a prompt name
 
 typedef struct {
-    uint64_t at[MAX_NAMES];   // offsets of the letters to swap
-    int n;
-    char *name;               // the first layout's path in the archive, for the log
-    int cap;
+    uint32_t at[MAX_NAMES], len[MAX_NAMES];   // prompt names in the lists: start and length
+    uint32_t tex[MAX_TEXTURES], tex_len[MAX_TEXTURES];   // texture names in the image sheets
+    int n, ntex;
+    PadPromptsResult *res;
 } Found;
 
 static uint16_t rd16(const uint8_t *b, uint64_t at) { return (uint16_t)(b[at] | b[at + 1] << 8); }
 static uint32_t rd32(const uint8_t *b, uint64_t at) {
     return (uint32_t)b[at] | (uint32_t)b[at + 1] << 8 | (uint32_t)b[at + 2] << 16 | (uint32_t)b[at + 3] << 24;
 }
+static uint64_t rd64(const uint8_t *b, uint64_t at) { return rd32(b, at) | (uint64_t)rd32(b, at + 4) << 32; }
 
-// The name at b[at] inside [at, end): 0 when it is not a prompt texture, 1 (letter noted) when it is, -1 for a name
-// that runs past the list.
+static uint8_t partner(uint8_t c) { return c == 'a' ? 'b' : c == 'b' ? 'a' : c == 'x' ? 'y' : c == 'y' ? 'x' : 0; }
+
+// The name at b[at] inside [at, end) (base: where b is in the archive): 0 when it is not a prompt texture, 1 (noted)
+// when it is, -1 for a name that runs past the list or too many names.
 static int name_at(const uint8_t *b, uint64_t base, uint64_t at, uint64_t end, Found *f) {
-    static const char prefix[] = "icon_key_";
     uint64_t len = 0;
     while (at + len < end && b[at + len]) len++;
     if (at + len >= end) return -1;
-    const uint64_t p = sizeof prefix - 1;
-    if (len < p + 2 || memcmp(b + at, prefix, p) || b[at + p + 1] != '_') return 0;
-    uint8_t c = b[at + p];
-    if (c != 'a' && c != 'b' && c != 'x' && c != 'y') return 0;
+    if (len < LETTER + 2 || memcmp(b + at, PREFIX, LETTER) || !partner(b[at + LETTER]) || b[at + LETTER + 1] != '_')
+        return 0;
     for (int i = 0; i < f->n; i++)
-        if (f->at[i] == base + at + p) return 1;   // two offsets to one name: swapped once
+        if (f->at[i] == base + at) return 1;   // two offsets to one name: swapped once
     if (f->n == MAX_NAMES) return -1;
-    f->at[f->n++] = base + at + p;
+    f->at[f->n] = (uint32_t)(base + at), f->len[f->n++] = (uint32_t)len;
     return 1;
 }
 
@@ -78,6 +92,24 @@ static int layout_file(const uint8_t *b, uint64_t base, uint64_t n, int flan, Fo
     return 0;
 }
 
+// A BNTX image sheet: the names of its textures. Header 0x20 bytes, then "NX  ": u32 count, u64 offset of the array of
+// u64 offsets to each texture's BRTI block; a BRTI has the u64 offset of its name (u16 length, then the characters)
+// at +0x60.
+static int image_sheet(const uint8_t *b, uint64_t base, uint64_t n, Found *f) {
+    if (n < 0x30 || rd16(b, 0x0C) != 0xFEFF || memcmp(b + 0x20, "NX  ", 4)) return -1;
+    uint64_t count = rd32(b, 0x24), info = rd64(b, 0x28);
+    if (info > n || count > (n - info) / 8) return -1;
+    for (uint64_t i = 0; i < count; i++) {
+        uint64_t brti = rd64(b, info + 8 * i);
+        if (brti > n || n - brti < 0x68 || memcmp(b + brti, "BRTI", 4)) return -1;
+        uint64_t name = rd64(b, brti + 0x60);
+        if (name > n || n - name < 2 || rd16(b, name) > n - name - 2) return -1;
+        if (f->ntex == MAX_TEXTURES) return -1;
+        f->tex[f->ntex] = (uint32_t)(base + name + 2), f->tex_len[f->ntex++] = rd16(b, name);
+    }
+    return 0;
+}
+
 static int archive(const uint8_t *b, uint64_t base, uint64_t n, int depth, Found *f) {
     if (n < 0x14 || memcmp(b, "SARC", 4) || rd16(b, 6) != 0xFEFF) return -1;
     uint64_t sfat = rd16(b, 4), data = rd32(b, 0x0C);
@@ -92,26 +124,53 @@ static int archive(const uint8_t *b, uint64_t base, uint64_t n, int depth, Found
         uint64_t len = end - start;
         int r = 0;
         if (len >= 4 && !memcmp(p, "SARC", 4)) r = depth < MAX_DEPTH ? archive(p, base + start, len, depth + 1, f) : -1;
+        else if (len >= 4 && !memcmp(p, "BNTX", 4)) r = image_sheet(p, base + start, len, f);
+        else if (len >= 4 && !memcmp(p, "FLAN", 4)) r = layout_file(p, base + start, len, 1, f);
         else if (len >= 4 && !memcmp(p, "FLYT", 4)) {
             r = layout_file(p, base + start, len, 0, f);
             uint32_t attr = rd32(b, nodes + 16 * i + 4);
             uint64_t at = names + 4 * (uint64_t)(attr & 0xFFFF);
-            if (f->name && !f->name[0] && attr >> 24 && at < start)   // names come before the data
-                for (int k = 0; k + 1 < f->cap && at + k < start && b[at + k] >= 32 && b[at + k] < 127; k++)
-                    f->name[k] = (char)b[at + k], f->name[k + 1] = 0;
-        } else if (len >= 4 && !memcmp(p, "FLAN", 4)) r = layout_file(p, base + start, len, 1, f);
+            char *out = f->res->layout;
+            if (!out[0] && attr >> 24 && at < start)   // names come before the data
+                for (size_t k = 0; k + 1 < sizeof f->res->layout && at + k < start && b[at + k] >= 32 && b[at + k] < 127;
+                     k++)
+                    out[k] = (char)b[at + k], out[k + 1] = 0;
+        }
         if (r < 0) return -1;
     }
     return 0;
 }
 
-int pad_prompts_rename(uint8_t *b, uint64_t n, int apply, char *name, int cap) {
-    static const uint8_t other[256] = {['a'] = 'b', ['b'] = 'a', ['x'] = 'y', ['y'] = 'x'};
+// 1 when an image sheet of the archive has a texture named like the prompt name at `at` with the other letter.
+static int has_partner(const uint8_t *b, const Found *f, uint32_t at, uint32_t len) {
+    for (int t = 0; t < f->ntex; t++) {
+        const uint8_t *s = b + f->tex[t];
+        if (f->tex_len[t] == len && !memcmp(s, b + at, LETTER) && s[LETTER] == partner(b[at + LETTER]) &&
+            !memcmp(s + LETTER + 1, b + at + LETTER + 1, len - LETTER - 1))
+            return 1;
+    }
+    return 0;
+}
+
+int pad_prompts_rename(uint8_t *b, uint64_t n, int apply, PadPromptsResult *res) {
     Found f;
-    f.n = 0, f.name = name && cap > 0 ? name : NULL, f.cap = cap;
-    if (f.name) f.name[0] = 0;
-    if (!b || archive(b, 0, n, 0, &f) < 0) return -1;
+    f.n = f.ntex = 0;
+    PadPromptsResult own;
+    f.res = res ? res : &own;
+    memset(f.res, 0, sizeof *f.res);
+    if (!b || n > UINT32_MAX || archive(b, 0, n, 0, &f) < 0) return -1;
+    for (int i = 0; i < f.n; i++)
+        if (!has_partner(b, &f, f.at[i], f.len[i])) {
+            size_t k = 0;
+            for (; k + 1 < sizeof f.res->missing && k < f.len[i]; k++) {
+                uint8_t c = b[f.at[i] + k];
+                f.res->missing[k] = c >= 32 && c < 127 ? (char)c : '?';
+            }
+            f.res->missing[k] = 0;
+            if (k > LETTER) f.res->missing[LETTER] = (char)partner(b[f.at[i] + LETTER]);
+            return -2;
+        }
     if (apply)
-        for (int i = 0; i < f.n; i++) b[f.at[i]] = other[b[f.at[i]]];
+        for (int i = 0; i < f.n; i++) b[f.at[i] + LETTER] = partner(b[f.at[i] + LETTER]);
     return f.n;
 }

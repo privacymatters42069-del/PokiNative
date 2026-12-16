@@ -34,7 +34,6 @@ static int pad_east_a;               // ... and labels its east face button A (N
 static int pad_layout = -1;          // PAD_LAYOUT_* in effect for the open gamepad, -1 to pick again; live (cfg_version)
 static unsigned pad_layout_seen;
 static volatile int32_t pad_layout_shown = -1;   // pad_layout for the menu (any thread), -1 without a gamepad
-static volatile int32_t pads_scanned;           // start() looked for gamepads: 1 found none, 2 found one (any thread)
 static volatile int32_t deck_paddle_available;
 static SDL_JoystickID sensor_pad;    // the gamepad whose sensors the motion thread set up, 0 none
 static int sensor_ok;                // ... and it has both sensors, enabled
@@ -360,8 +359,10 @@ static int pad_layout_get(void) {
     int was = pad_layout;
     const char *set = cfg_value("TOTK_PAD_LAYOUT");
     pad_layout = input_deck_mode() && !strcmp(set, "auto") ? PAD_LAYOUT_NINTENDO : input_pad_layout_pick(set, pad_east_a);
-    if (pad_layout != was)
+    if (pad_layout != was) {
         rt_log("input: gamepad layout %s (pad_layout = %s)", pad_layout == PAD_LAYOUT_XBOX ? "xbox" : "nintendo", set);
+        data_patch_prompts_pad(pad_layout, pad_labels[0], pad_labels[1]);   // logs when the prompts would differ
+    }
     plat_xchg32(&pad_layout_shown, pad_layout);
     return pad_layout;
 }
@@ -422,12 +423,7 @@ static void test_pad_attach(void) {
 static void start(void) {
     binds_refresh();
     const char *e = cfg_get("TOTK_INPUT");
-    if (e && !strcmp(e, "none")) {
-        state = -1;
-        plat_xchg32(&pads_scanned, 1);
-        rt_log("input: disabled (TOTK_INPUT=none)");
-        return;
-    }
+    if (e && !strcmp(e, "none")) { state = -1; rt_log("input: disabled (TOTK_INPUT=none)"); return; }
 #if defined(__linux__)
     if (input_deck_mode()) SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK, "1");
 #endif
@@ -439,7 +435,6 @@ static void start(void) {
         if (!pad) rt_log("input: no gamepad (keyboard only until one is connected)");
     }
     if (state == -1) state = 2;   // keyboard only
-    plat_xchg32(&pads_scanned, pad ? 2 : 1);
 }
 
 static void stick_bits(uint64_t *b, int32_t x, int32_t y, int first) {
@@ -613,9 +608,31 @@ int input_pad_layout(void) {
     return (int)plat_cas32(&pad_layout_shown, 0, 0);
 }
 
-int input_pad_known(void) {
-    // a gamepad counts once the poll picked its layout (right after the scan)
-    return plat_cas32(&pad_layout_shown, 0, 0) >= 0 || plat_cas32(&pads_scanned, 0, 0) == 1;
+int input_wait_pad(uint32_t ms) {
+    uint64_t end = plat_now_ns() / 1000000u + ms;
+    for (;;) {
+        plat_mutex_lock(&lock);
+        if (!state) start();
+        int live = state == 1;
+        if (live && !pad) {
+            SDL_UpdateGamepads();   // lets SDL find devices that arrive after SDL_Init
+            scan_pads();
+        }
+        if (live && pad) pad_layout_get();
+        int found = live && pad;
+        plat_mutex_unlock(&lock);
+        if (found || !live || plat_now_ns() / 1000000u >= end) return found;
+        plat_sleep_ms(50);
+    }
+}
+
+void input_pad_snapshot(int *present, int *layout, int *south, int *east) {
+    plat_mutex_lock(&lock);
+    *present = state == 1 && pad;
+    *layout = *present ? pad_layout : -1;
+    *south = *present ? pad_labels[0] : PAD_LABEL_NONE;
+    *east = *present ? pad_labels[1] : PAD_LABEL_NONE;
+    plat_mutex_unlock(&lock);
 }
 
 int input_pad_label(int pad_id) {

@@ -1,9 +1,11 @@
 """Check the button prompts that follow the controller (runtime/pad_prompts.c) without game files.
 
 Compiles runtime/pad_prompts.c on its own with a small C harness (clang, or the compiler in $CC) and checks:
-- which pad_prompts value, layout and controller swap the prompts (every combination);
+- which pad_prompts value, layout and controller swap the prompts (every combination), and the choice from what
+  input.c reports (no controller, a layout not picked yet);
 - that the A/B and X/Y prompt texture names are swapped only in the name lists of layouts (txl1) and animations (pai1),
   nested archives included, while every other byte of the archive stays as it was;
+- that the swap happens only when the archive's image sheets have every texture a name is swapped to;
 - that a damaged archive or table is left exactly as it was, and an archive without prompts is unchanged.
 The archives are made here (SARC with FLYT, FLAN and other files laid out as the Switch UI files are); no game bytes.
 
@@ -20,7 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# swap STYLE LAYOUT LABEL: prints the choice. rename IN OUT APPLY: prints "<result> <first layout name>", writes OUT.
+# swap STYLE LAYOUT LABEL and decide STYLE PRESENT LAYOUT SOUTH EAST: print the choice.
+# rename IN OUT APPLY: prints "<result>|<first layout name>|<missing texture>" and writes OUT.
 HARNESS = r'''
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,17 +34,22 @@ int main(int argc, char **argv) {
         printf("%d\n", pad_prompts_swap(pad_prompts_style(argv[2]), atoi(argv[3]), atoi(argv[4])));
         return 0;
     }
+    if (argc == 7 && !strcmp(argv[1], "decide")) {
+        printf("%d\n", pad_prompts_decide(pad_prompts_style(argv[2]), atoi(argv[3]), atoi(argv[4]), atoi(argv[5]),
+                                          atoi(argv[6])));
+        return 0;
+    }
     if (argc != 5 || strcmp(argv[1], "rename")) return 2;
     FILE *f = fopen(argv[2], "rb");
     static unsigned char b[64 << 20];
     size_t n = fread(b, 1, sizeof b, f);
     fclose(f);
-    char name[64];
-    int r = pad_prompts_rename(b, n, atoi(argv[4]), name, sizeof name);
+    PadPromptsResult res;
+    int r = pad_prompts_rename(b, n, atoi(argv[4]), &res);
     f = fopen(argv[3], "wb");
     fwrite(b, 1, n, f);
     fclose(f);
-    printf("%d %s\n", r, name);
+    printf("%d|%s|%s\n", r, res.layout, res.missing);
     return 0;
 }
 '''
@@ -121,7 +129,35 @@ def sarc(files):
 
 PROMPTS = [b'icon_key_a_52px_00^t', b'icon_key_b_52px_00^t', b'icon_key_x_52px_00^t', b'icon_key_y_52px_00^t']
 OTHERS = [b'icon_key_lr_52px_00^t', b'icon_key_ab_52px_00^t', b'icon_key_a', b'xicon_key_a_52px', b'icon_key_zl_52px_00^t']
-SHEET = b'BNTX\0\0\0\0' + b''.join(n + b'\0' for n in PROMPTS)   # an image sheet: its names must stay
+
+
+def bntx(textures):
+    """An image sheet with these texture names and no pixels: the header, "NX  " with the texture count and the
+    offset of the BRTI pointer array, one BRTI block per texture (its name's offset at +0x60), then the names
+    (u16 length, characters, NUL)."""
+    count = len(textures)
+    info = 0x40
+    brti0 = info + 8 * count
+    names0 = brti0 + 0x80 * count
+    names, name_offs = b'', []
+    for t in textures:
+        name_offs.append(names0 + len(names))
+        names += struct.pack('<H', len(t)) + t + b'\0'
+        names += b'\0' * (-len(names) % 2)
+    head = b'BNTX' + struct.pack('<IIHBBIHHII', 0, 0x40000, 0xFEFF, 12, 64, 0, 0, 0, 0, names0 + len(names))
+    nx = b'NX  ' + struct.pack('<IQ', count, info)
+    out = bytearray(head + nx)
+    out += b'\0' * (info - len(out))
+    for i in range(count):
+        out += struct.pack('<Q', brti0 + 0x80 * i)
+    for i in range(count):
+        blk = bytearray(b'BRTI' + b'\0' * 0x7C)
+        struct.pack_into('<Q', blk, 0x60, name_offs[i])
+        out += blk
+    return bytes(out + names)
+
+
+SHEET = bntx([b'dummy_white^d'] + PROMPTS + [b'icon_key_lr_52px_00^t'])   # the image sheet: must stay as it is
 
 
 def swapped(name):
@@ -142,7 +178,7 @@ def main():
                 fails.append(what)
 
         for style in ('auto', 'nintendo', 'xbox', 'AUTO', 'Xbox', 'bogus', ''):
-            key = style.lower() if style.lower() in ('auto', 'nintendo', 'xbox') else 'auto'
+            key = style.lower() if style.lower() in ('auto', 'nintendo', 'xbox') else 'nintendo'   # off by default
             for layout in (NINTENDO, XBOX):
                 for pad, labels in PADS.items():
                     label = labels['east' if layout == NINTENDO else 'south']
@@ -151,12 +187,23 @@ def main():
                     want = EXPECT[(key, layout)][pad]
                     check(got == str(want), f'swap {style!r} layout {layout} {pad}: {got}, want {want}')
 
-        def rename(blob, apply=1):
+                    # decide: the same with a controller present and its layout picked
+                    got = subprocess.run([str(exe), 'decide', style, '1', str(layout), str(labels['south']),
+                                          str(labels['east'])], capture_output=True, text=True, check=True).stdout.strip()
+                    check(got == str(want), f'decide {style!r} layout {layout} {pad}: {got}, want {want}')
+            for present, layout, south, east, want in ((0, -1, NONE, NONE, 0), (0, NINTENDO, A, B, 0), (1, -1, A, B, -1),
+                                                       (1, 7, A, B, -1)):
+                want = 0 if key == 'nintendo' else want   # the game's letters need nothing from the controller
+                got = subprocess.run([str(exe), 'decide', style, str(present), str(layout), str(south), str(east)],
+                                     capture_output=True, text=True, check=True).stdout.strip()
+                check(got == str(want), f'decide {style!r} present {present} layout {layout}: {got}, want {want}')
+
+        def rename(blob, apply=1, missing=False):
             src, dst = work / 'in.bin', work / 'out.bin'
             src.write_bytes(blob)
-            out = subprocess.run([str(exe), 'rename', str(src), str(dst), str(apply)], capture_output=True, text=True,
-                                 check=True).stdout.rstrip('\n').split(' ', 1)
-            return int(out[0]), out[1] if len(out) > 1 else '', dst.read_bytes()
+            r, layout, miss = subprocess.run([str(exe), 'rename', str(src), str(dst), str(apply)], capture_output=True,
+                                             text=True, check=True).stdout.rstrip('\n').split('|')
+            return (int(r), layout, dst.read_bytes()) + ((miss,) if missing else ())
 
         # A HUD-like archive: the layout names one prompt, the animation all four and others, the sheet has them too;
         # a nested archive has a layout of its own.
@@ -182,8 +229,22 @@ def main():
 
         # Two offsets to one name: swapped once.
         shared = section(b'txl1', struct.pack('<HHII', 2, 0, 8, 8) + PROMPTS[1] + b'\0' * 3)
-        r, _, out = rename(sarc([('blyt/s.bflyt', layout_file(b'FLYT', [shared]))]))
+        r, _, out = rename(sarc([('blyt/s.bflyt', layout_file(b'FLYT', [shared])), ('timg/t.bntx', SHEET)]))
         check(r == 1 and swapped(PROMPTS[1]) in out, f'shared name: {r}')
+
+        # A texture a name would be swapped to is missing from the sheets: -2, the archive unchanged.
+        for what, files, miss in (
+                ('sheet without the B texture', [('blyt/hud_00.bflyt', flyt(tex)),
+                                                 ('timg/t.bntx', bntx([PROMPTS[0], PROMPTS[2], PROMPTS[3]]))],
+                 PROMPTS[1]),
+                ('sheet without the Y texture (the X one asked for in a nested archive)',
+                 [('parts/inner.arc', inner), ('timg/t.bntx', bntx(PROMPTS[:3]))], PROMPTS[3]),
+                ('other size of the same letter', [('blyt/hud_00.bflyt', flyt([b'icon_key_a_36px_00^t'])),
+                                                   ('timg/t.bntx', SHEET)], b'icon_key_b_36px_00^t'),
+                ('no image sheet at all', [('blyt/hud_00.bflyt', flyt(tex))], PROMPTS[1])):
+            blob = sarc(files)
+            r, _, out, m = rename(blob, missing=True)
+            check(r == -2 and out == blob and m == miss.decode(), f'{what}: {r} {m!r}, changed {out != blob}')
 
         # No prompts: unchanged, 0.
         plain = sarc([('blyt/bg.bflyt', flyt([b'common_bg_00^d', b'icon_key_lr_52px_00^t'])),
@@ -201,6 +262,12 @@ def main():
         flyt_good = flyt(PROMPTS)
         txl_at = flyt_good.index(b'txl1')
         damaged('not an archive', b'BNTX' + good[4:])
+        bad_sheet = bytearray(SHEET)
+        struct.pack_into('<I', bad_sheet, 0x24, 0x10000)   # more textures than the sheet holds
+        damaged('image sheet count', sarc([('blyt/a.bflyt', flyt(PROMPTS)), ('timg/t.bntx', bytes(bad_sheet))]))
+        bad_name = bytearray(SHEET)
+        struct.pack_into('<Q', bad_name, 0x40 + 8 * 6 + 0x60, len(SHEET) - 1)   # a texture name past the sheet's end
+        damaged('image sheet name', sarc([('blyt/a.bflyt', flyt(PROMPTS)), ('timg/t.bntx', bytes(bad_name))]))
         damaged('archive cut short', good[:len(good) // 2])
         damaged('archive byte order', good[:6] + b'\xfe\xff' + good[8:])
         bad_end = bytearray(good)

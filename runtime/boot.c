@@ -383,6 +383,7 @@ void rt_boot(void) {
     // Shaders and pipelines recorded in earlier runs are made ready while the modules load; the guest waits for them.
     PlatThread *warm = plat_thread_new(prewarm_main, NULL, "prewarm");
     ldr_load(rt_config()->exefs);
+    data_patch_prompts_prepare();   // pad_prompts: the controller's letters, before the patches and the game's loading
     rt_patches_init();
     frame_step_init();
     res_init();

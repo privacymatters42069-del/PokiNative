@@ -1039,7 +1039,7 @@ static void tab_controls(float scale) {
     static const UiTextId layout[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO, UI_MENU_PAD_LAYOUT_XBOX,
                                       UI_MENU_PAD_LAYOUT_XBOX_PROMPTS};
     opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 4, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
-    static const UiTextId prompts[] = {UI_MENU_PAD_PROMPTS_AUTO, UI_MENU_PAD_PROMPTS_NINTENDO, UI_MENU_PAD_PROMPTS_XBOX};
+    static const UiTextId prompts[] = {UI_MENU_PAD_PROMPTS_NINTENDO, UI_MENU_PAD_PROMPTS_AUTO, UI_MENU_PAD_PROMPTS_XBOX};
     opt_choice("TOTK_PAD_PROMPTS", UI_MENU_PAD_PROMPTS, prompts, 3, UI_MENU_PAD_PROMPTS_DESC,
                data_patch_prompts_restart() ? menu_text(UI_MENU_PAD_LAYOUT_PROMPTS_RESTART) : nullptr);
     opt_toggle("TOTK_MOTION", UI_MENU_MOTION, UI_MENU_MOTION_DESC);
