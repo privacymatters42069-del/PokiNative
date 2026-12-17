@@ -137,6 +137,7 @@ partial class MainForm : Form
           ("5120x1440", "32:9 (5120 × 1440, experimental)"),
           ("1440x1080", "4:3 (1440 × 1080, experimental)"),
           ("1620x1080", "3:2 (1620 × 1080, experimental)"),
+          ("1280x800", "16:10 (1280 × 800, experimental)"),
           ("1920x1200", "16:10 (1920 × 1200, experimental)"),
           ("1080x1920", "9:16 (1080 × 1920, experimental)") };
     static readonly (string, string)[] Fps =

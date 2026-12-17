@@ -74,7 +74,7 @@ The `0.4.6.1` tag starts the GitHub Actions build. After checks pass, Actions cr
 
 ## Settings and saves
 
-Settings are written to `build/game/karpur.ini` while preserving existing comments and other values. Window size selects the display size; Render scale selects the game's image size on a supported Violet 4.0.0 build. Choices include 800×450 through 3840×2160 and experimental wide, tall and portrait shapes. The former Steam Deck experiments for `MEMORY=import` and compute shader translation have been removed. Old values in `launcher.json` no longer affect game launches.
+Settings are written to `build/game/karpur.ini` while preserving existing comments and other values. Window size selects the display size; Render scale selects the game's image size on a supported Violet 4.0.0 build. Choices include 800×450 through 3840×2160 and experimental wide, tall, portrait, 4:3, 3:2 and 16:10 shapes, including 1280×800 and 1920×1200. The former Steam Deck experiments for `MEMORY=import` and compute shader translation have been removed. Old values in `launcher.json` no longer affect game launches.
 
 Saved launcher Settings and Controls changes are recorded in `launcher-linux.log` in the installation folder. `build/game/logs/karpur.log` lists settings at startup and records later in-game changes and resets, comparing them with the active device-profile defaults. Restart-required changes are identified; configured values do not prove that a graphics feature was supported or active. The summary excludes free-text settings except display sizes, upscaler outputs, and the GPU index. Game entries require logging to be enabled and stop at the log size limit; enabling logging during play records the current settings.
 

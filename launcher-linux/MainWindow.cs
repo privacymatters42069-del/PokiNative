@@ -1262,10 +1262,10 @@ sealed class MainWindow : Window
             "3440x1440", "3840x2160", "5120x1440"], ini.Get("window_size") ?? "1280x800");
         bool renderScaleAvailable = File.Exists(Path.Combine(state.Target, "build", "svhost_supported.txt")) &&
             File.ReadAllText(Path.Combine(state.Target, "build", "svhost_supported.txt")).Trim() == "1";
-        // The game renders only these sizes when svhost is on (runtime/resolution.c sv_host_decide): a saved size
-        // outside the list black-screens it, so a stale or device-profile value falls back to the game's own 1080p.
+        // The game renders only these sizes when svhost is on (runtime/resolution.c sv_host_decide): other saved
+        // sizes fall back to the game's own 1080p.
         string[] renderChoices = ["800x450", "854x480", "1280x720", "1920x1080", "2560x1440", "3840x2160",
-            "2560x1080", "3440x1440", "5120x1440", "1440x1080", "1620x1080", "1920x1200", "1080x1920"];
+            "2560x1080", "3440x1440", "5120x1440", "1440x1080", "1620x1080", "1280x800", "1920x1200", "1080x1920"];
         string savedOutput = ini.Get("output_res") ?? "1920x1080";
         var renderScale = ChoiceBox(renderChoices, renderChoices.Contains(savedOutput) ? savedOutput : "1920x1080");
         renderScale.IsEnabled = renderScaleAvailable;
@@ -1477,8 +1477,8 @@ sealed class MainWindow : Window
             SelectProbe(size, "WINDOW_SIZE", ["800x450", "854x480", "960x720", "1080x1920", "1200x800", "1280x720", "1280x800",
                 "1440x1080", "1600x900", "1620x1080", "1920x1080", "1920x1200", "2560x1080", "2560x1440",
                 "3440x1440", "3840x2160", "5120x1440"]);
-            // The render scale is deliberately not re-selected: a device profile may ship a size the svhost path
-            // cannot render (the Deck's 1280x800), and saving that would black-screen the game.
+            // The render scale is deliberately not re-selected: a device profile may ship a size this build cannot
+            // render.
             SelectProbe(scale, "UPSCALER", ["fsr", "bilinear"]);
             SelectProbe(present, "VK_PRESENT", ["mailbox", "fifo", "immediate"]);
             SelectProbe(overlay, "PERF_OVERLAY", ["off", "fps", "full"]);

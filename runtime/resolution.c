@@ -154,15 +154,14 @@ static void sv_host_decide(void) {
     unsigned w = 0, h = 0;
     char tail;
     if (sscanf(size, "%ux%u%c", &w, &h, &tail) != 2 ||
-        !((w == 800 && h == 450) || (w == 854 && h == 480) || (w == 1280 && h == 720) ||
+        !((w == 800 && h == 450) || (w == 854 && h == 480) || (w == 1280 && (h == 720 || h == 800)) ||
           (w == 1920 && h == 1080) || (w == 2560 && h == 1440) ||
           (w == 3840 && h == 2160) || (w == 2560 && h == 1080) ||
           (w == 3440 && h == 1440) || (w == 5120 && h == 1440) ||
           (w == 1440 && h == 1080) || (w == 1620 && h == 1080) ||
           (w == 1920 && h == 1200) || (w == 1080 && h == 1920))) {
-        // The in-game menu and the device profile can name a size this build cannot render (the Deck's 1280x800
-        // reached karpur.ini through both). Declining left the game at its vanilla sizes with no patch sets, which
-        // black-screens; the game's own 1920x1080 through svhost is the known-good state until a size is chosen.
+        // Unsupported choices previously left the game at its vanilla sizes with no patch sets, causing a black
+        // screen. The game's own 1920x1080 through svhost is the known-good state until a supported size is chosen.
         rt_log("resolution host: unsupported output %s; rendering 1920x1080 until a Render scale is chosen", size);
         w = BASE_W, h = BASE_H;
     }

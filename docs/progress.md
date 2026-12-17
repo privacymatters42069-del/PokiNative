@@ -1,5 +1,22 @@
 # Progress
 
+## Add a 1280×800 16:10 render option (2026-12-17)
+
+- Added the experimental 1280×800 16:10 render choice to the runtime, in-game settings, and Windows and Linux launchers. It was already available as a window size but was not accepted as a rendered output, so Steam Deck users could not choose native 16:10 rendering.
+- Changed: `runtime/resolution.c`, `runtime/ui/menu.cpp`, `launcher/MainForm.cs`, `launcher-linux/MainWindow.cs`, `docs/launcher.md`, `docs/launcher-linux.md`, and this entry. No generated game code or game content changed.
+- Verification: Windows and Linux launcher Release builds passed with 0 warnings and 0 errors; the Linux launcher self-check passed all 60 checks; `tools/check_launcher.py` and `git diff --check` passed. `tools/check_compile.py` could not run because Clang is unavailable.
+- Limitations: this new render size has not been tested in gameplay; aspect-ratio layouts and character-creation framing remain experimental.
+- Next: build with the supported Violet 4.0.0 patches, select 1280×800 on a 16:10 display, and check gameplay, map UI, and character creation.
+
+## Investigate Linux black screen on boot (2026-12-17)
+
+- A player reports a black screen on an RX 580 with RADV, Wayland and RecompLauncher. The supplied log shows the game passing its startup logo, recording draws and continuing for 1,421 frames before the window closed. It does not report what pixels were displayed or establish why the screen was black.
+- The run loaded vkBasalt with an enabled external effect and enabled experimental ambient occlusion. These are candidates for isolation, not established causes. The reported application-pool limit probe is explicitly logged as expected.
+- Changed: this entry only. No runtime or launcher behavior changed because the log does not identify a safe fix.
+- Verification: inspected the supplied startup, renderer, frame and exit logs and the Linux launcher's ambient-occlusion setting. No player-machine reproduction, rebuilt game or GPU test was available.
+- Limitations: the visibility of the game and F1 menu, audio, and whether the problem persists without vkBasalt are unknown.
+- Next: ask the player to disable vkBasalt's effect, restart and report whether the game and F1 menu are visible; if the screen remains black, separately disable ambient occlusion and share the new log and results.
+
 ## Investigate town traversal stutter (2026-12-16)
 
 - The maintainer reports stutter while moving through town and supplied five Windows game logs. In the traced run, the 60 FPS game on a 60 Hz display had a 15-second interval with a 69.9 ms p99 and a 347.6 ms maximum. The worst frame included 339.0 ms in command replay; its window averaged 22.0 ms replay and 6.4 ms GPU time, with 875 texture uploads in 60 frames. Shader translation and measured texture-upload waits do not explain that worst frame. The timing covers command recording and does not identify which operation inside it stalled.
