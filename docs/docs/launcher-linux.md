@@ -1,6 +1,6 @@
 # PokiNative Launcher for Linux
 
-This separate Linux launcher uses Avalonia. The 0.4.6.1 release uses one x86-64 AppImage, `PokiNative-0.4.6.1-linux-x86_64.AppImage`, for desktop Linux and Steam Deck; there is no separate Deck binary. A local build also creates a complete folder archive for testing, but the release publishes only the AppImage and its SHA-256 file.
+This separate Linux launcher uses Avalonia. The release uses one x86-64 AppImage, `PokiNative-Linux-Launcher.AppImage`, for desktop Linux and Steam Deck; there is no separate Deck binary. A local build also creates a complete folder archive for testing, but the release publishes only the AppImage and its SHA-256 file.
 
 The launcher builds and repairs the native Linux game from your own dumps, starts an existing installation, manages graphics settings and saves, and shows the build log. Home uses the existing edition artwork and logos. The interface includes separate Controls, Update, Saves, and Settings pages.
 
@@ -11,13 +11,13 @@ The launcher builds and repairs the native Linux game from your own dumps, start
 This release requires x86-64 Linux with glibc 2.38 or newer, such as Ubuntu 24.04 or newer. The minimum comes from the bundled SDL3 library. Make the AppImage executable:
 
 ```sh
-chmod +x PokiNative-0.4.6.1-linux-x86_64.AppImage
+chmod +x PokiNative-Linux-Launcher.AppImage
 ```
 
 Then start it:
 
 ```sh
-./PokiNative-0.4.6.1-linux-x86_64.AppImage
+./PokiNative-Linux-Launcher.AppImage
 ```
 
 Developers testing a locally built folder package should extract the entire archive and start `linux-x64/PokiNative-Launcher-Linux`. Keep `linux-x64/payload.zip` beside the executable. A launcher copied on its own from `bin/Release` cannot install the game. The folder archive is not a separate public release download.
@@ -25,7 +25,7 @@ Developers testing a locally built folder package should extract the entire arch
 If your system cannot mount AppImages with FUSE, use the extraction fallback:
 
 ```sh
-./PokiNative-0.4.6.1-linux-x86_64.AppImage --appimage-extract-and-run
+./PokiNative-Linux-Launcher.AppImage --appimage-extract-and-run
 ```
 
 ## Set up the game

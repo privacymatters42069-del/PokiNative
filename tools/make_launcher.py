@@ -123,13 +123,11 @@ def main():
     manifest = output_dir / 'recomplauncher.json' if test_build else DIST / 'recomplauncher.json'
     manifest.write_bytes((ROOT / 'recomplauncher.json').read_bytes())
     print(f'{manifest}: RecompLauncher manifest')
-    windows_asset = target.with_name('PokiNative-Launcher-Windows-x86_x64.exe')
-    shutil.copyfile(target, windows_asset)
-    with windows_asset.open('rb') as f:
+    with target.open('rb') as f:
         digest = hashlib.file_digest(f, 'sha256').hexdigest()
-    checksum = windows_asset.with_name(windows_asset.name + '.sha256')
-    checksum.write_text(f'{digest}  {windows_asset.name}\n', encoding='ascii')
-    print(f'{windows_asset}: Windows x86-64 launcher')
+    checksum = target.with_name(target.name + '.sha256')
+    checksum.write_text(f'{digest}  {target.name}\n', encoding='ascii')
+    print(f'{target}: Windows x86-64 launcher')
     print(f'{checksum}: SHA-256')
     if not test_build:
         project = (ROOT / 'launcher' / 'PokiNativeLauncher.csproj').read_text(encoding='utf-8')

@@ -103,8 +103,8 @@ jobs:
           retention-days: 30
           if-no-files-found: error
           path: |
-            dist/PokiNative-Launcher-Windows-x86_x64.exe
-            dist/PokiNative-Launcher-Windows-x86_x64.exe.sha256
+            dist/PokiNative-Launcher.exe
+            dist/PokiNative-Launcher.exe.sha256
             dist/recomplauncher.json
             dist/PokiNative-*-Windows-x64.zip
 
@@ -150,5 +150,5 @@ jobs:
           retention-days: 30
           if-no-files-found: error
           path: |
-            dist/linux/PokiNative-*-linux-x86_64.AppImage
-            dist/linux/PokiNative-*-linux-x86_64.AppImage.sha256
+            dist/linux/PokiNative-Linux-Launcher.AppImage
+            dist/linux/PokiNative-Linux-Launcher.AppImage.sha256

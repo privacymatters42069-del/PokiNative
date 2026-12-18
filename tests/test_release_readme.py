@@ -11,7 +11,7 @@ WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "buil
 RELEASES_LINK = (
     "[releases page](https://github.com/privacymatters42069-del/PokiNative/releases)"
 )
-APPIMAGE = "PokiNative-0.7.3-linux-x86_64.AppImage"
+APPIMAGE = "PokiNative-Linux-Launcher.AppImage"
 NOTES = "[0.7.3 release notes](docs/releases/0.7.3.md)"
 
 
@@ -39,7 +39,7 @@ class ReleaseReadmeTests(unittest.TestCase):
         result, writes = run_readme_step(f"{APPIMAGE} {NOTES} {RELEASES_LINK}")
         self.assertEqual(
             result,
-            f"PokiNative-0.7.4-linux-x86_64.AppImage "
+            f"PokiNative-Linux-Launcher.AppImage "
             f"[0.7.4 release notes](docs/releases/0.7.4.md) {RELEASES_LINK}",
         )
         self.assertEqual(writes, 1)
@@ -48,16 +48,14 @@ class ReleaseReadmeTests(unittest.TestCase):
         result, writes = run_readme_step(f"{APPIMAGE} {RELEASES_LINK}")
         self.assertEqual(
             result,
-            f"PokiNative-0.7.4-linux-x86_64.AppImage "
+            f"PokiNative-Linux-Launcher.AppImage "
             f"[0.7.4 release notes](docs/releases/0.7.4.md) · {RELEASES_LINK}",
         )
         self.assertEqual(writes, 1)
 
     def test_rejects_missing_or_ambiguous_references_without_writing(self):
         for text, expected in (
-            (NOTES, "Expected one README AppImage reference, found 0"),
-            (f"{APPIMAGE} {APPIMAGE} {NOTES}", "Expected one README AppImage reference, found 2"),
-            (f"{APPIMAGE} {NOTES} {NOTES}", "Expected at most one README release-notes reference, found 2"),
+            (f"{NOTES} {NOTES} {RELEASES_LINK}", "Expected at most one README release-notes reference, found 2"),
             (APPIMAGE, "Expected one README releases-page link"),
         ):
             with self.subTest(text=text):

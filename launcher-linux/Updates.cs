@@ -17,11 +17,12 @@ static class Updates
     }
 
     internal static bool IsSupportedAppImageAsset(string name) =>
-        name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase) &&
-        (name.StartsWith("PokiNative-", StringComparison.OrdinalIgnoreCase) ||
-         name.StartsWith("PokiNative-Linux-Launcher", StringComparison.OrdinalIgnoreCase) ||
-         name.StartsWith("PokiNative-Launcher-Linux", StringComparison.OrdinalIgnoreCase) ||
-         name.StartsWith("PokiNative-SteamDeck-Installer", StringComparison.OrdinalIgnoreCase));
+        name.Equals("PokiNative-Linux-Launcher.AppImage", StringComparison.OrdinalIgnoreCase) ||
+        (name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase) &&
+         (name.StartsWith("PokiNative-", StringComparison.OrdinalIgnoreCase) ||
+          name.StartsWith("PokiNative-Linux-Launcher", StringComparison.OrdinalIgnoreCase) ||
+          name.StartsWith("PokiNative-Launcher-Linux", StringComparison.OrdinalIgnoreCase) ||
+          name.StartsWith("PokiNative-SteamDeck-Installer", StringComparison.OrdinalIgnoreCase)));
 
     public static async Task<LinuxRelease?> Latest(CancellationToken token = default)
     {
@@ -34,7 +35,11 @@ static class Updates
         string tag = release.GetProperty("tag_name").GetString() ?? "";
         if (!TryParseTag(tag, out var version)) return null;
         var assets = release.GetProperty("assets").EnumerateArray().ToArray();
-        var appImage = assets.FirstOrDefault(a => IsSupportedAppImageAsset(a.GetProperty("name").GetString() ?? ""));
+        var appImage = assets.FirstOrDefault(a =>
+            string.Equals(a.GetProperty("name").GetString(), "PokiNative-Linux-Launcher.AppImage",
+                StringComparison.OrdinalIgnoreCase));
+        if (appImage.ValueKind == JsonValueKind.Undefined)
+            appImage = assets.FirstOrDefault(a => IsSupportedAppImageAsset(a.GetProperty("name").GetString() ?? ""));
         if (appImage.ValueKind == JsonValueKind.Undefined) return null;
         string imageName = appImage.GetProperty("name").GetString()!;
         string? checksum = assets.Where(a => a.GetProperty("name").GetString() == imageName + ".sha256")

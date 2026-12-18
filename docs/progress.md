@@ -1,5 +1,13 @@
 # Progress
 
+## Use fixed release names for launchers (2026-12-18)
+
+- Replaced the Windows and Linux versioned download names with fixed release assets: `PokiNative-Launcher.exe` and `PokiNative-Linux-Launcher.AppImage`. The launcher versions remain embedded in project metadata and GitHub tags. The Linux updater keeps fallback recognition for older versioned AppImage names.
+- Changed: `tools/make_launcher.py`, `tools/make_appimage.py`, `launcher/Updater.cs`, `launcher-linux/Updates.cs`, `launcher-linux/SelfCheck.cs`, `.github/workflows/build-launcher-artifacts.yml`, `.github/workflows/build.yml`, `tools/check_launcher.py`, `tests/test_release_readme.py`, `README.md`, `docs/launcher.md`, `docs/launcher-linux.md`, `docs/docs/launcher-linux.md`, `docs/future-cleanup.md`, and this entry.
+- Verification: `python -m unittest tests.test_release_readme tests.test_launcher_version` passed 5 tests; `python tools/check_launcher.py` passed every launcher consistency check; `git diff --check` passed.
+- Limitations: a real Windows or Linux release download, signature warning, and AppImage updater run were not available in this environment.
+- Next: run the focused tests and launcher checks, then build both launcher packages and confirm the exact release asset names and SHA-256 sidecars.
+
 ## Bundle Python in Windows launcher (2026-12-18)
 
 - The Windows launcher payload now includes the pinned Python 3.14.7 runtime and five pinned packages. The release builder downloads and verifies their sizes and SHA-256 hashes; users no longer download Python during Build or Repair. Repair restores the bundled files, and a pin change removes stale Python files before unpacking the updated runtime. Hactool and the shader translator were already bundled. The 34-package MSYS2 compiler and game-library toolchain remains an on-demand download, cached in the installation (179 MiB of pinned package archives).

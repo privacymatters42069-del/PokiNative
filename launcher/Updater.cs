@@ -10,7 +10,7 @@ namespace PokiNativeLauncher;
 static class Updater
 {
     const string Api = "https://api.github.com/repos/privacymatters42069-del/PokiNative/releases/latest";
-    const string Asset = "PokiNative-Launcher-Windows-x86_x64.exe";
+    const string Asset = "PokiNative-Launcher.exe";
 
     public record Release(Version Version, string Tag, string Url, string Notes);
 

@@ -86,7 +86,7 @@ Create an exclusion list for the build process to:
 ## Launcher Naming and Versioning
 
 **Observation:** The build workflow produces both versioned and unversioned launcher executables:
-- `PokiNative-Launcher-Windows-x86_x64.exe` (versioned, for releases)
+- `PokiNative-Launcher.exe` (fixed name, for releases and installations)
 - `PokiNative-Launcher.exe` (unversioned, copied by Builder.cs during build)
 
 The unversioned copy is created by `launcher/Builder.cs` in the `Install()` function:

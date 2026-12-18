@@ -159,16 +159,6 @@ jobs:
                   )
               text = text.replace(releases_link, f"{new_notes} · {releases_link}", 1)
 
-          appimage_pattern = re.compile(
-              r"PokiNative-\d+(?:\.\d+)+-linux-x86_64\.AppImage"
-          )
-          count = len(appimage_pattern.findall(text))
-          if count != 1:
-              raise SystemExit(f"Expected one README AppImage reference, found {count}")
-          text = appimage_pattern.sub(
-              lambda _: f"PokiNative-{version}-linux-x86_64.AppImage", text, count=1
-          )
-
           readme.write_text(text, encoding="utf-8", newline="")
           print(f"Updated README.md release references to {version}")
           PY

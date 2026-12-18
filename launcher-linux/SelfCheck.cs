@@ -89,6 +89,8 @@ static class SelfCheck
             if (Environment.GetEnvironmentVariable("APPDIR") is { Length: > 0 } appDir)
                 Check(File.Exists(Path.Combine(appDir, "recomplauncher.json")),
                     "RecompLauncher manifest at AppImage root");
+            Check(Updates.IsSupportedAppImageAsset("PokiNative-Linux-Launcher.AppImage"),
+                "fixed PokiNative Linux AppImage release asset is recognized");
             Check(Updates.IsSupportedAppImageAsset($"PokiNative-{Program.Version}-linux-x86_64.AppImage"),
                 "current PokiNative Linux AppImage release assets are recognized");
             Check(Updates.IsSupportedAppImageAsset("PokiNative-0.4.6.1-linux-x86_64.AppImage"),

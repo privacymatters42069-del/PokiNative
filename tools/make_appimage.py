@@ -16,7 +16,6 @@ import sys
 import tarfile
 import urllib.request
 import zipfile
-import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / 'dist' / 'linux'
@@ -274,34 +273,17 @@ def main():
     shutil.copy2(license_file, publish / 'AppImage-runtime-LICENSE')
     squash = DIST / 'pokinative.squashfs'
     run('mksquashfs', appdir, squash, '-noappend', '-all-root', '-comp', 'gzip', '-no-xattrs', '-quiet')
-    image = DIST / 'PokiNative-Launcher-Linux-x86_64.AppImage'
+    image = DIST / 'PokiNative-Linux-Launcher.AppImage'
     with image.open('wb') as f, runtime.open('rb') as stub, squash.open('rb') as filesystem:
         shutil.copyfileobj(stub, f)
         shutil.copyfileobj(filesystem, f)
     image.chmod(0o755)
     if not a.skip_self_check:
         run(image, '--appimage-extract-and-run', '--self-check', '--require-payload')
-    version = ET.parse(ROOT / 'launcher-linux' / 'PokiNativeLauncher.Linux.csproj').findtext('.//Version')
-    if not version:
-        raise RuntimeError('launcher-linux/PokiNativeLauncher.Linux.csproj has no <Version>')
-    release_image = DIST / f'PokiNative-{version}-linux-x86_64.AppImage'
-    try:
-        release_image.unlink(missing_ok=True)
-        os.link(image, release_image)
-    except OSError:
-        shutil.copy2(image, release_image)
-    release_image.chmod(0o755)
     with image.open('rb') as f:
         digest = hashlib.file_digest(f, 'sha256').hexdigest()
     image.with_suffix('.AppImage.sha256').write_text(f'{digest}  {image.name}\n', encoding='ascii')
-    deck_image = DIST / f'PokiNative-Linux-Launcher-{version}.AppImage'
-    shutil.copy2(image, deck_image)
-    deck_image.with_suffix('.AppImage.sha256').write_text(f'{digest}  {deck_image.name}\n', encoding='ascii')
-    release_image.with_suffix('.AppImage.sha256').write_text(
-        f'{digest}  {release_image.name}\n', encoding='ascii')
     print(f'AppImage built: {image} ({image.stat().st_size / 2**20:.1f} MiB)')
-    print(f'RecompLauncher Linux release package: {release_image} ({release_image.stat().st_size / 2**20:.1f} MiB)')
-    print(f'Steam Deck launcher: {deck_image} ({deck_image.stat().st_size / 2**20:.1f} MiB)')
     print(f'Complete Linux folder built: {folder_archive} ({folder_archive.stat().st_size / 2**20:.1f} MiB)')
     print(f'Payload contains {len(names)} source files and the Linux tool dependencies.')
 

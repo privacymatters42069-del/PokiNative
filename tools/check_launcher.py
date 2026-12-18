@@ -282,7 +282,7 @@ def build_phase_timing_problems():
 
 def updater_asset_problems():
     source = (LAUNCHER / 'Updater.cs').read_text(encoding='utf-8')
-    expected = 'const string Asset = "PokiNative-Launcher-Windows-x86_x64.exe";'
+    expected = 'const string Asset = "PokiNative-Launcher.exe";'
     return [] if expected in source else ['Windows updater does not look for the published release asset']
 
 
@@ -516,7 +516,7 @@ def main():
     check('Build phase timings', build_phase_timing_problems(),
           'launcher.log records durations for setup phases and build steps')
     check('Windows updater asset', updater_asset_problems(),
-          'release checks find PokiNative-Launcher-Windows-x86_x64.exe')
+          'release checks find PokiNative-Launcher.exe')
     check('Performance presets', performance_preset_problems(),
           'Balanced, Performance and Quality are consistent across both launchers')
     check('F1 menu presets', f1_menu_preset_problems(),
