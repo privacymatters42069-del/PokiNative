@@ -42,6 +42,11 @@ def sha256(path):
     return h.hexdigest()
 
 
+def sha256_matches(path, size, digest):
+    """A package matches a pin regardless of whether the JSON hex is uppercase or lowercase."""
+    return path.is_file() and path.stat().st_size == size and sha256(path).lower() == digest.lower()
+
+
 def pin():
     """The installed version of each package, from the local pacman cache (names, sizes and hashes only)."""
     pins = []
@@ -94,7 +99,7 @@ def download(file, size, digest, dest, progress):
     the strict X.509 rules off and then through Windows' TLS. Every way ends at the pinned SHA-256, so a file that
     changed on the way is refused whichever way it came."""
     out = dest / file
-    if out.is_file() and out.stat().st_size == size and sha256(out) == digest:
+    if sha256_matches(out, size, digest):
         return out
     part = out.with_suffix(out.suffix + '.part')
     last = None
@@ -112,7 +117,7 @@ def download(file, size, digest, dest, progress):
                 if name == 'python' and not cert:
                     break   # not a certificate problem: the next mirror, not another way
                 continue
-            if part.stat().st_size == size and sha256(part) == digest:
+            if sha256_matches(part, size, digest):
                 part.replace(out)
                 if name != 'python':
                     print(f'LOG {file}: downloaded with {name} (Python rejected the certificate)', flush=True)
