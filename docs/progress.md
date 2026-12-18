@@ -1,5 +1,13 @@
 # Progress
 
+## Fix Windows home banner text spacing (2026-12-18)
+
+- Sized the home banner heading and description to their measured text and positioned the following controls below them, expanding the banner when needed. This prevents the two-line heading from being clipped or colliding with the description at narrower widths or larger fonts. The Linux launcher already uses a naturally sized vertical stack.
+- Changed: `launcher/Home.cs` and this entry.
+- Verification: Windows launcher build and `python tools/check_launcher.py` passed. An isolated Windows Forms check exercised installed and setup text at three banner widths and two font sizes, confirming text fits and controls do not overlap.
+- Limitations: the updated launcher was not visually checked with a real installation or across display scaling settings.
+- Next: open the Windows launcher Home page and confirm the banner spacing at the preferred display scaling.
+
 ## Add Windows executable icons for NUP builds (2026-12-18)
 
 - NUP builds now select the existing Scarlet or Violet launcher artwork from the NUP title ID and embed it in `pokinative.exe`, without requiring keys. XCI and NSP builds still extract the player's game icon. The Windows launcher payload includes both artwork files, and repair schedules the icon and build steps when the icon is missing. Linux uses its existing launcher artwork and has no Windows executable resource.

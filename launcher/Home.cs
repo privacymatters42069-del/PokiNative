@@ -497,9 +497,13 @@ partial class MainForm
         int copyWidth = Math.Max(1, Math.Min(510, hero.ClientSize.Width / 2 - 30));
         int x = Theme.Current.Name == "violet" ? hero.ClientSize.Width - copyWidth - 28 : 28;
         heroStatus.SetBounds(x, 20, copyWidth, 18);
-        heroTitle.SetBounds(x, 104, copyWidth, 64);
-        heroText.SetBounds(x, 172, copyWidth, 36);
-        heroSetup.Location = new Point(x, 208);
+        int titleHeight = Math.Max(64, heroTitle.GetPreferredSize(new Size(copyWidth, 0)).Height);
+        heroTitle.SetBounds(x, 104, copyWidth, titleHeight);
+        int textHeight = Math.Max(36, heroText.GetPreferredSize(new Size(copyWidth, 0)).Height);
+        heroText.SetBounds(x, heroTitle.Bottom + 4, copyWidth, textHeight);
+        heroSetup.Location = new Point(x, heroText.Bottom);
+        int contentBottom = heroSetup.Visible ? heroSetup.Bottom : heroText.Bottom;
+        hero.Height = Math.Max(258, contentBottom + 8);
     }
 
     void LayoutTeam()
