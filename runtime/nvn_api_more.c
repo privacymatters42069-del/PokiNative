@@ -1,6 +1,6 @@
 // NVN entry points Violet resolves beyond the ones TotK's NVN front end implements: getters that report stored object
 // state, debugging and checkpoint switches that only matter to NVN tools, and queue memory counters. None of them
-// changes rendering results. Written for KarPur (MIT); the object layouts are those of nvn_obj.h.
+// changes rendering results. Written for PokiNative (MIT); the object layouts are those of nvn_obj.h.
 //
 // Command-buffer entry points that would record GPU work (transform feedback, tessellation levels, indirect counts,
 // integer clears, downsampling, fence syncs inside command buffers) are not here: they stay weak stand-ins that stop

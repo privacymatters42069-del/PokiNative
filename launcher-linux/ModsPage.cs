@@ -4,9 +4,9 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using KarPurLauncher;
+using PokiNativeLauncher;
 
-namespace KarPurLinux;
+namespace PokiNativeLinux;
 
 sealed class LinuxModEntry
 {
@@ -40,7 +40,7 @@ sealed partial class MainWindow
 
     string ModsFile => Path.Combine(state.Target, "mods.json");
     string ModFiltersFile => Path.Combine(state.Target, "build", "mod_filters.json");
-    string GameIniFile => Path.Combine(state.Target, "build", "game", "karpur.ini");
+    string GameIniFile => Path.Combine(state.Target, "build", "game", "pokinative.ini");
     bool GameBuilt => !string.IsNullOrWhiteSpace(state.Target) && File.Exists(Install.Game(state.Target));
 
     void Mods()
@@ -101,10 +101,10 @@ sealed partial class MainWindow
             {
                 foreach (var mod in mods) mod.Enabled = false;
                 if (SaveMods())
-                    ModMessage("karpur.ini starts the game without mods. All mods are shown off; switch one on to use it again.");
+                    ModMessage("pokinative.ini starts the game without mods. All mods are shown off; switch one on to use it again.");
             }
             else if (enabled != null && enabled != "0" && mods.Count > 0 && !mods.Any(mod => mod.Enabled))
-                ModMessage("karpur.ini enables mod files, but none is selected here. Select the mods you want to use.");
+                ModMessage("pokinative.ini enables mod files, but none is selected here. Select the mods you want to use.");
 
             if (enabled != "1" || mods.Any(mod => mod.Enabled && Directory.Exists(mod.Path))) return;
             var ini = new Ini(GameIniFile);
@@ -114,7 +114,7 @@ sealed partial class MainWindow
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            ModMessage("Could not reconcile mod settings with karpur.ini: " + e.Message, true);
+            ModMessage("Could not reconcile mod settings with pokinative.ini: " + e.Message, true);
         }
     }
 

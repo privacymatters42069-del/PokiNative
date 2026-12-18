@@ -1,5 +1,5 @@
 # Violet 4.0.0 reference copy of game/ui_patch.txt (tools/pc_menu.py output): sizes, FNV-1a hashes and offsets of
-# the game's packed menu files, KarPur's new byte values and KarPur's own texts; no game bytes. runtime/data_patch.c
+# the game's packed menu files, PokiNative's new byte values and PokiNative's own texts; no game bytes. runtime/data_patch.c
 # applies a line only where size and hash match, so another game version is left alone. tools/setup_build.py copies it.
 # made by tools/pc_menu.py; UI bytes and texts set by runtime/data_patch.c
 oodle 64629 288704 6448977f0e9cf415 220ac u8 mod=120 part:L_xbutton_06

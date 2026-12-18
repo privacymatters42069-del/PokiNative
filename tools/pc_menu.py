@@ -1,6 +1,6 @@
 """Write game/ui_patch.txt, the list that makes the PC settings entry and page appear in Violet 4.0.0's main menu.
 
-The list holds only numbers and KarPur's own texts, but it is keyed to the player's game files, so it stays under game/
+The list holds only numbers and PokiNative's own texts, but it is keyed to the player's game files, so it stays under game/
 and every player makes their own. It sets (docs/progress.md 2026-11-03/04):
   - the seventh main menu button (the downloadable-content one) as a normal list button with the gear icon, in the row
     under Options (tools/uilayout.py: its part's layout, the default icon, its place, the longer box, Save one row lower)

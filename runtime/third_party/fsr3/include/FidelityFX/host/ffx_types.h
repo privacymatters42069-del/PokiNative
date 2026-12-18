@@ -24,7 +24,7 @@
 
 #include <stdint.h>
 
-// KarPur: the SDK's sources use MSVC's _countof and standard headers without including them, which MSVC supplies
+// PokiNative: the SDK's sources use MSVC's _countof and standard headers without including them, which MSVC supplies
 // transitively. Non-Windows compilers also need the secure string functions below.
 #if !defined(_MSC_VER)
 #include <string.h>
@@ -128,7 +128,7 @@ static inline int sprintf_s(char *dst, size_t dst_size, const char *format, ...)
 #define FFX_API __declspec(dllexport)
 #endif // #if defined (FFX_GCC)
 
-// KarPur: the contexts embed many FfxPipelineState structures with wchar_t debug names, which are 2 bytes wide on
+// PokiNative: the contexts embed many FfxPipelineState structures with wchar_t debug names, which are 2 bytes wide on
 // MSVC and 4 on GCC and Clang; the private context outgrows the 128 KiB blob under the wider wchar_t, so the
 // non-MSVC size doubles. Host-side only: the game never sees these structures.
 #if defined(_MSC_VER)

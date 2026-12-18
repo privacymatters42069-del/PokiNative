@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace KarPurLinux;
+namespace PokiNativeLinux;
 
 sealed class LinuxGamepad : IDisposable
 {

@@ -1,4 +1,4 @@
-// KarPur: the LOD bias of Violet's patch set lod_bias (tools/fps_patches.py).
+// PokiNative: the LOD bias of Violet's patch set lod_bias (tools/fps_patches.py).
 //
 // Two sites in main load a float from an object right before a virtual call that takes it as its argument; a
 // third-party frame-rate and camera mod for Violet replaces both with -15.0 and calls it the LOD bias (read for

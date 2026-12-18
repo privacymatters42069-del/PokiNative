@@ -231,7 +231,7 @@ static void request_update(AudioRenderer *r, const uint8_t *input, uint64_t in_s
     take(&in, h.render_info, "render info");
     need(in.p == in.end, "unconsumed update input");
 
-    // KarPur: as for voices below, an unused channel resource must not overwrite a used one of this update with the
+    // PokiNative: as for voices below, an unused channel resource must not overwrite a used one of this update with the
     // same id: the movie's stereo voice played on the right only, its left channel's mix volumes zeroed by an unused
     // entry with id 0 (docs/progress.md 2026-11-03).
     const uint32_t nch = (uint32_t)(h.voice_resources / sizeof(AudrenChannelIn));
@@ -243,7 +243,7 @@ static void request_update(AudioRenderer *r, const uint8_t *input, uint64_t in_s
         if (!chans[i].in_use && ch_used[chans[i].id]) continue;
         r->channels[chans[i].id] = chans[i];
     }
-    // KarPur: an entry not in use must not reset a voice that another entry of this update uses under the same id.
+    // PokiNative: an entry not in use must not reset a voice that another entry of this update uses under the same id.
     // Violet's movie player (Bink) acquires one voice, appends buffers and starts it, yet the server saw no voice in
     // use (docs/progress.md 2026-11-03): unused entries after it carried its id and reset it again.
     uint8_t used_id[1024] = {0};
@@ -419,7 +419,7 @@ static IpcBuffer pick(const IpcBuffer *a, unsigned na, const IpcBuffer *b, unsig
     return x.size ? x : y;
 }
 
-// KarPur TOTK_AUDIO_CENSUS=1: every 5 s a line with the most voices playing at once and their kinds (sample format,
+// PokiNative TOTK_AUDIO_CENSUS=1: every 5 s a line with the most voices playing at once and their kinds (sample format,
 // channels, rate), to tell which audio path a scene uses (Violet's prerendered intro scene plays without sound,
 // docs/progress.md 2026-11-03). Numbers only.
 static void census(AudioRenderer *r) {

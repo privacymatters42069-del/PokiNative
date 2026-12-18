@@ -1,4 +1,4 @@
--- KarPur: the "PC settings" entry in the game's main menu (X menu) and its page, run in the game's Lua state by
+-- PokiNative: the "PC settings" entry in the game's main menu (X menu) and its page, run in the game's Lua state by
 -- runtime/lua_mod.c, which has this file built in (TOTK_LUA_MOD_FILE names a file to try instead). docs/progress.md
 -- 2026-11-03/04.
 --
@@ -13,16 +13,16 @@
 -- startNum, defaultId, selectMax, detailSelect (the value labels), buttonType (0 a choice, 1 a gauge)}. Opening it
 -- (F7C68FEDB79AB6396) reads the saved options into numId by index, then sets up the scroll list (FE144991FA9F4B640),
 -- which takes the list's length; left / right (F58FE3DC34D491A25) only change numId. So in PC mode the list is
--- swapped right before the scroll setup, every change goes to the runtime at once ("KARPUR_CMD set KEY VALUE"), and
+-- swapped right before the scroll setup, every change goes to the runtime at once ("POKINATIVE_CMD set KEY VALUE"), and
 -- B (F1F6114A4533DE974) puts the game's own list back, untouched, before the page saves anything. Y (restore
--- defaults, F2D9FC67FADE8F60E) does nothing in PC mode. The texts are KarPur's, in labels of the message file "option"
+-- defaults, F2D9FC67FADE8F60E) does nothing in PC mode. The texts are PokiNative's, in labels of the message file "option"
 -- that the options page never shows (PC_LABELS; tools/pc_texts.py writes them). The current values come from the
--- runtime: "KARPUR_CMD sync <table> KEY:values ..." writes each setting's position into a Lua table of integers.
+-- runtime: "POKINATIVE_CMD sync <table> KEY:values ..." writes each setting's position into a Lua table of integers.
 --
 -- Everything here runs around the game's methods under pcall, so an error of ours never reaches the game; lines
--- starting with KARPUR go to the log.
-if rawget(_G, "KARPUR_MENU_MOD") then return "menu_mod: already set in this Lua state" end
-rawset(_G, "KARPUR_MENU_MOD", true)
+-- starting with POKINATIVE go to the log.
+if rawget(_G, "POKINATIVE_MENU_MOD") then return "menu_mod: already set in this Lua state" end
+rawset(_G, "POKINATIVE_MENU_MOD", true)
 
 local CLS, SETUP = "C2F32EE4ECA8A9B15", "F46013EC08BDF7153"
 local F_PANES, F_LABELS, F_ACTIONS = 5, 6, 11
@@ -126,10 +126,10 @@ local function current_values()
   for i, e in ipairs(PC) do
     slots[i] = -2
     if addr and e.key then
-      print("KARPUR_CMD sync " .. addr .. " " .. (i - 1) .. " " .. e.key .. ":" .. table.concat(e.values, ","))
+      print("POKINATIVE_CMD sync " .. addr .. " " .. (i - 1) .. " " .. e.key .. ":" .. table.concat(e.values, ","))
     end
   end
-  if addr then print("KARPUR_CMD sync " .. addr .. " " .. #PC .. " MONITOR_W") end
+  if addr then print("POKINATIVE_CMD sync " .. addr .. " " .. #PC .. " MONITOR_W") end
   local out = {}
   for i, e in ipairs(PC) do
     local pos = slots[i]
@@ -183,7 +183,7 @@ local function swap_in(self)
   local ours, values = our_list(game_list)
   rawset(self, P_ENTRIES, ours)
   swapped = { list = game_list, ours = ours, last = values }
-  print("KARPUR menu_mod: PC settings page opened (" .. #PC .. " entries)")
+  print("POKINATIVE menu_mod: PC settings page opened (" .. #PC .. " entries)")
 end
 
 local function swap_out(self)
@@ -202,10 +202,10 @@ local function send_changes()
     if type(v) == "number" and v + 1 ~= swapped.last[i] and e.values[v + 1] then
       if e.action then
         rawset(entry, "numId", swapped.last[i] - 1)   -- a button: its one label stays
-        print("KARPUR_CMD " .. e.action)
+        print("POKINATIVE_CMD " .. e.action)
       else
         swapped.last[i] = v + 1
-        print("KARPUR_CMD set " .. e.key .. " " .. e.values[v + 1])
+        print("POKINATIVE_CMD set " .. e.key .. " " .. e.values[v + 1])
       end
     end
   end
@@ -221,13 +221,13 @@ if type(pproto) == "table" then
     rawset(pproto, name, function(self, ...)
       if before then
         local ok, skip = pcall(before, self, ...)
-        if not ok then print("KARPUR menu_mod: " .. name .. ": " .. tostring(skip)) end
+        if not ok then print("POKINATIVE menu_mod: " .. name .. ": " .. tostring(skip)) end
         if ok and skip then return end
       end
       local res = table.pack(fn(self, ...))
       if after then
         local ok, err = pcall(after, self, ...)
-        if not ok then print("KARPUR menu_mod: " .. name .. ": " .. tostring(err)) end
+        if not ok then print("POKINATIVE menu_mod: " .. name .. ": " .. tostring(err)) end
       end
       return table.unpack(res, 1, res.n)
     end)
@@ -241,7 +241,7 @@ if type(pproto) == "table" then
   ok = wrap(M_RESET, function() return swapped ~= nil end) and ok
   ok = wrap(M_CLOSE, function(self) swap_out(self); pc_mode = false end) and ok
   page_note = ok and "options page wrapped for the PC mode" or "options page: a method is missing"
-  if ok then print("KARPUR_CMD pc_page_ready") end   -- only now the F1 menu may be locked
+  if ok then print("POKINATIVE_CMD pc_page_ready") end   -- only now the F1 menu may be locked
 end
 
 -- The page's title in PC mode: the header text it fetches becomes ours.
@@ -299,15 +299,15 @@ end
 local orig = proto[SETUP]
 proto[SETUP] = function(self, ...)
   local okp, rp = pcall(rename_text_pane, self)
-  if not okp then print("KARPUR menu_mod: error while renaming the text pane: " .. tostring(rp)) end
+  if not okp then print("POKINATIVE menu_mod: error while renaming the text pane: " .. tostring(rp)) end
   local res = table.pack(orig(self, ...))
   local ok, r = pcall(retarget, self)
   if not ok then
-    print("KARPUR menu_mod: error while setting the PC settings action: " .. tostring(r))
+    print("POKINATIVE menu_mod: error while setting the PC settings action: " .. tostring(r))
   elseif r then
-    print(string.format("KARPUR menu_mod: button %d (the DLC place) now opens the PC settings page", r))
+    print(string.format("POKINATIVE menu_mod: button %d (the DLC place) now opens the PC settings page", r))
   else
-    print("KARPUR menu_mod: no DLC or Options button with an action after the setup")
+    print("POKINATIVE menu_mod: no DLC or Options button with an action after the setup")
   end
   return table.unpack(res, 1, res.n)
 end

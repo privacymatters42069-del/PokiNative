@@ -3,7 +3,7 @@
 The build runs on the player's own PC, so the code may use what this CPU offers. A CPU without AVX2/FMA/BMI2 (older
 Intel Core up to Ivy Bridge, Pentium / Celeron / Atom, some virtual machines) gets -march=native: whatever that CPU has
 (often AVX and F16C), at least x86-64-v2. The FMADD family then runs as a float product in double (runtime/simd.h KFMA),
-not as the C library's software fma (issue #15: 1.5-16 FPS). KARPUR_MARCH=x86-64-v2 (or another -march value) forces a
+not as the C library's software fma (issue #15: 1.5-16 FPS). POKINATIVE_MARCH=x86-64-v2 (or another -march value) forces a
 level. The answer is clang's own view of the host (-march=native's predefined macros), so it needs the compiler.
 """
 
@@ -13,12 +13,12 @@ import subprocess
 
 
 def march(clang):
-    forced = os.environ.get('KARPUR_MARCH')
+    forced = os.environ.get('POKINATIVE_MARCH')
     if forced:
         return forced
     if platform.machine().lower() in ('arm64', 'aarch64'):
         return None   # The compiler default is the portable ARM64 baseline.
-    if os.environ.get('KARPUR_PORTABLE_ZIG') == '1' and os.name != 'nt':
+    if os.environ.get('POKINATIVE_PORTABLE_ZIG') == '1' and os.name != 'nt':
         try:
             flags = next(line.split(':', 1)[1].split() for line in open('/proc/cpuinfo') if line.startswith('flags'))
             return 'x86-64-v3' if {'avx2', 'fma', 'bmi2'} <= set(flags) else 'x86-64-v2'

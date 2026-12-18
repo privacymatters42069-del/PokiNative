@@ -1,4 +1,4 @@
-// KarPur: where Violet keeps its shader programs (TOTK_SHADER_CENSUS=1, a diagnostic run that ends the process).
+// PokiNative: where Violet keeps its shader programs (TOTK_SHADER_CENSUS=1, a diagnostic run that ends the process).
 //
 // Purpose (docs/progress.md, shader pre-build): building every shader after the install needs the shader code from the
 // player's own game files. The code is inside Oodle-packed files of arc/data.trpfs (tools/shader_where.py found none of
@@ -7,7 +7,7 @@
 // data.trpfs with the game's OodleLZ_Decompress itself, on that thread and with the arguments of that call (the six
 // arguments on the guest stack stay where they are: rt_call leaves sp alone), into a buffer of its own below
 // RT_ADDRESS_LIMIT, where guest addresses are host addresses. Each unpacked file is searched for the programs the
-// runtime recorded in play (shader-programs.bin next to karpur.exe, the player's own data): an 8-byte anchor from the
+// runtime recorded in play (shader-programs.bin next to pokinative.exe, the player's own data): an 8-byte anchor from the
 // middle of each program's code, at every byte, confirmed by 64 bytes around it.
 //
 // The report (game/report/shader-census.txt and the log) has numbers and names only: files and packs that hold
@@ -30,8 +30,8 @@
 // that length. Every BNSH of every unpacked file (header: "BNSH", 0, BOM 0xFEFF at +0xC, file size at +0x1C) is walked
 // for such triples; the stage comes from the shader program header after the code's first 0x30 bytes (Maxwell SPH:
 // type 1 with stage 1..4, or type 2 with stage 5), else compute. Each distinct program (by its code hash, the same as
-// gfx_shader.c records) goes to seed-programs.bin next to karpur.exe in shader-programs.bin's form (the player's own
-// data, never shared), with a seed answers record in seed-answers.bin: karpur.exe --prepare-shaders then translates
+// gfx_shader.c records) goes to seed-programs.bin next to pokinative.exe in shader-programs.bin's form (the player's own
+// data, never shared), with a seed answers record in seed-answers.bin: pokinative.exe --prepare-shaders then translates
 // all of them and builds their stage libraries into the driver's cache. The report counts them and checks them
 // against the recorded programs: how many the extraction reproduces exactly, and where its stage differs.
 //
@@ -279,7 +279,7 @@ static void extract(const uint8_t *b, uint64_t n) {
 // ---- growth curves for the launcher's team levels (runtime/team.c)
 // A party slot holds a Pokemon's EXP, not its level; the level follows from the species' growth curve, which the game
 // keeps in its personal table. That table is the player's own game data: the census finds it among the unpacked files
-// and writes only the curve per species number to growth.bin next to karpur.exe (never shared).
+// and writes only the curve per species number to growth.bin next to pokinative.exe (never shared).
 // Recognised without a schema: a FlatBuffer whose root has a vector of 900-4000 tables, one field of them (u16) the
 // species number and another (u8) a value that groups these well-known species alike: medium slow Bulbasaur 1,
 // Charmander 4, Squirtle 7, Hoppip 187, Bounsweet 761; fast Jigglypuff 39, Azumarill 184; slow Magikarp 129, Snorlax
@@ -487,7 +487,7 @@ static void catalog_probe(const char *nm, uint32_t nl, const uint8_t *b, uint64_
     }
 }
 
-// ---- team icons for the launcher's Home page (the player's own game data, written next to karpur.exe, never shared)
+// ---- team icons for the launcher's Home page (the player's own game data, written next to pokinative.exe, never shared)
 // Each Pokemon's icon is a pack pokemon/data/pmNNNN/pmNNNN_FF_GG/icon/pmNNNN_FF_GG_00.bntx (the trpfd names it without
 // slashes) holding two BNTX textures, 100x100 and 256x256, BC2 in the Tegra block-linear layout (test CZ: format 0x1b01,
 // block height 4 and 8 GOBs). The 100x100 one is decoded to icons/pmNNNN_FF_GG.png. The game's poke_resource_table
@@ -702,7 +702,7 @@ static void extract_begin(void) {
     out_f = fopen(path, "wb");
     strcpy(cut + 1, "seed-answers.bin");
     ans_f = fopen(path, "wb");
-    if (!out_f || !ans_f) { rt_log("shader census: cannot write the seed files next to karpur.exe"); return; }
+    if (!out_f || !ans_f) { rt_log("shader census: cannot write the seed files next to pokinative.exe"); return; }
     struct { char magic[8]; uint32_t version, rec_size; } hd = {"TOTKSPRG", 1, 0}, ha = {"TOTKSANS", 1, 4 + 32 + 32 + 147 + 1};
     fwrite(&hd, sizeof hd, 1, out_f);
     fwrite(&ha, sizeof ha, 1, ans_f);
@@ -1014,7 +1014,7 @@ void shader_census_run(Cpu *c, uint64_t decoder, const uint64_t a[8]) {
         if (progs[i].stage < 8) of_stage[progs[i].stage]++;
         if (progs[i].found == 1) { found++; if (progs[i].stage < 8) by_stage[progs[i].stage]++; }
     }
-    PUT("========================= KarPur shader census =========================\n");
+    PUT("========================= PokiNative shader census =========================\n");
     PUT("packs %llu; Oodle decodes %llu (%.2f GiB unpacked), failed %llu, too big %llu; stored files searched %llu; %.0f s\n",
         (unsigned long long)names_n, (unsigned long long)decodes, out_total / 1073741824.0, (unsigned long long)failed,
         (unsigned long long)too_big, (unsigned long long)stored_files, (plat_now_ns() - t0) / 1e9);

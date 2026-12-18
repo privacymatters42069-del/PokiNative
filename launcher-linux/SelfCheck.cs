@@ -1,14 +1,14 @@
 using System.IO.Compression;
 using System.Reflection;
-using KarPurLauncher;
+using PokiNativeLauncher;
 
-namespace KarPurLinux;
+namespace PokiNativeLinux;
 
 static class SelfCheck
 {
     public static int Run(bool requirePayload = false)
     {
-        string root = Path.Combine(Path.GetTempPath(), "karpur-linux-check-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "pokinative-linux-check-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         int checks = 0;
         void Check(bool condition, string name)
@@ -19,13 +19,13 @@ static class SelfCheck
         try
         {
             string versionIniPath = Path.Combine(root, "versioned.ini");
-            File.WriteAllText(versionIniPath, "; karpur_config_version = 0\n[display]\nvolume = 75\n");
+            File.WriteAllText(versionIniPath, "; pokinative_config_version = 0\n[display]\nvolume = 75\n");
             var versionedIni = new Ini(versionIniPath);
             versionedIni.Save();
             versionedIni.Save();
             string[] versionLines = File.ReadAllLines(versionIniPath);
-            Check(versionLines.Count(line => line == "; karpur_config_version = 1") == 1 &&
-                !versionLines.Contains("; karpur_config_version = 0") && versionLines.Contains("volume = 75"),
+            Check(versionLines.Count(line => line == "; pokinative_config_version = 1") == 1 &&
+                !versionLines.Contains("; pokinative_config_version = 0") && versionLines.Contains("volume = 75"),
                 "INI saves refresh the schema version without duplicating the marker or changing settings");
 
             PerformancePresetSettings balanced = PerformancePresets.Get("Balanced");
@@ -93,20 +93,20 @@ static class SelfCheck
                 "current PokiNative Linux AppImage release assets are recognized");
             Check(Updates.IsSupportedAppImageAsset("PokiNative-0.4.6.1-linux-x86_64.AppImage"),
                 "previous PokiNative Linux AppImage release assets remain recognized");
-            Check(Updates.IsSupportedAppImageAsset("KarPur-Linux-Launcher-0.4.2.AppImage"),
-                "legacy KarPur Linux AppImage assets remain recognized");
+            Check(Updates.IsSupportedAppImageAsset("PokiNative-Linux-Launcher-0.4.2.AppImage"),
+                "legacy PokiNative Linux AppImage assets remain recognized");
             Check(!Updates.IsSupportedAppImageAsset($"PokiNative-{Program.Version}-Windows-x64.zip"),
                 "non-AppImage release assets are ignored");
             Check(Program.Version == typeof(Program).Assembly.GetName().Version?.ToString() &&
                 Program.BuildRevision == Program.Version,
                 "Linux launcher version follows the project assembly version");
             string? sourceRevision = typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-                .FirstOrDefault(attribute => attribute.Key == "KarPurSourceRevision")?.Value;
+                .FirstOrDefault(attribute => attribute.Key == "PokiNativeSourceRevision")?.Value;
             Check(Program.GameBuildRevision == (string.IsNullOrWhiteSpace(sourceRevision)
                     ? Program.Version : $"{Program.Version}+{sourceRevision}"),
                 "Linux game build revision tracks the Test build source commit");
             string? buildLabel = typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-                .FirstOrDefault(attribute => attribute.Key == "KarPurBuildLabel")?.Value;
+                .FirstOrDefault(attribute => attribute.Key == "PokiNativeBuildLabel")?.Value;
             Check(Program.DisplayVersion == (string.IsNullOrWhiteSpace(buildLabel)
                     ? Program.Version : $"{Program.Version} ({buildLabel})"),
                 "Linux launcher displays its build label separately from its numeric version");
@@ -170,7 +170,7 @@ static class SelfCheck
             Check(LinuxGamepad.Directions(0, -16001) == LinuxGamepad.UpButton &&
                 LinuxGamepad.Directions(16000, 0) == 0,
                 "left-stick navigation uses a dead zone");
-            Check(Install.Game(root).EndsWith(Path.Combine("build", "game", "karpur")), "native executable path");
+            Check(Install.Game(root).EndsWith(Path.Combine("build", "game", "pokinative")), "native executable path");
             Check(Install.BuiltWith(root) == "", "missing game source revision is detected");
             Directory.CreateDirectory(Path.GetDirectoryName(Install.BuildRevisionFile(root))!);
             File.WriteAllText(Install.BuildRevisionFile(root), Program.GameBuildRevision);
@@ -187,13 +187,13 @@ static class SelfCheck
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllText(path, contents);
             }
-            WriteCleanupFile("build/game/karpur", "synthetic game");
+            WriteCleanupFile("build/game/pokinative", "synthetic game");
             WriteCleanupFile("build/game/romfs-index.bin", "synthetic index");
             WriteCleanupFile("build/game/libSDL3.so.0", "synthetic runtime library");
             WriteCleanupFile("build/game/shader-prepared.bin", "synthetic shader cache");
-            WriteCleanupFile("build/game/karpur.ini", "synthetic settings");
+            WriteCleanupFile("build/game/pokinative.ini", "synthetic settings");
             WriteCleanupFile("build/xlate/totk_xlate", "synthetic shader translator");
-            WriteCleanupFile("KarPur-Linux-Launcher.AppImage", "synthetic launcher");
+            WriteCleanupFile("PokiNative-Linux-Launcher.AppImage", "synthetic launcher");
             WriteCleanupFile("build/setup_state.json", "synthetic setup state");
             WriteCleanupFile("build/profile/save/user/main", "synthetic save");
             WriteCleanupFile("game/extracted/update/exefs/main", "synthetic executable data");
@@ -216,13 +216,13 @@ static class SelfCheck
                 !Directory.Exists(Path.Combine(cleanupRoot, "toolchain")) &&
                 !Directory.Exists(Path.Combine(cleanupRoot, "tools")),
                 "build cleanup removes generated code, intermediates, and setup tools");
-            Check(File.Exists(Path.Combine(cleanupRoot, "build", "game", "karpur")) &&
+            Check(File.Exists(Path.Combine(cleanupRoot, "build", "game", "pokinative")) &&
                 File.Exists(Path.Combine(cleanupRoot, "build", "game", "romfs-index.bin")) &&
                 File.Exists(Path.Combine(cleanupRoot, "build", "game", "libSDL3.so.0")) &&
                 File.Exists(Path.Combine(cleanupRoot, "build", "game", "shader-prepared.bin")) &&
-                File.Exists(Path.Combine(cleanupRoot, "build", "game", "karpur.ini")) &&
+                File.Exists(Path.Combine(cleanupRoot, "build", "game", "pokinative.ini")) &&
                 File.Exists(Path.Combine(cleanupRoot, "build", "xlate", "totk_xlate")) &&
-                File.Exists(Path.Combine(cleanupRoot, "KarPur-Linux-Launcher.AppImage")) &&
+                File.Exists(Path.Combine(cleanupRoot, "PokiNative-Linux-Launcher.AppImage")) &&
                 File.Exists(Path.Combine(cleanupRoot, "build", "setup_state.json")) &&
                 File.Exists(Path.Combine(cleanupRoot, "build", "profile", "save", "user", "main")) &&
                 File.Exists(Path.Combine(cleanupRoot, "game", "extracted", "update", "exefs", "main")) &&
@@ -237,14 +237,14 @@ static class SelfCheck
             Check(refusedRootCleanup, "build cleanup refuses filesystem roots");
             string sourceRoot = Path.Combine(root, "source-checkout");
             Directory.CreateDirectory(Path.Combine(sourceRoot, ".git"));
-            string sourceExe = Path.Combine(sourceRoot, "build", "game", "karpur");
+            string sourceExe = Path.Combine(sourceRoot, "build", "game", "pokinative");
             Directory.CreateDirectory(Path.GetDirectoryName(sourceExe)!);
             File.WriteAllText(sourceExe, "synthetic game");
             bool refusedCheckoutCleanup = false;
             try { Install.CleanupBuildFiles(sourceRoot); }
             catch (IOException) { refusedCheckoutCleanup = true; }
             Check(refusedCheckoutCleanup, "build cleanup refuses Git checkouts");
-            Check(Install.StartInfo(root, true).Environment["KARPUR_DECK_CONTROLS"] == "1",
+            Check(Install.StartInfo(root, true).Environment["POKINATIVE_DECK_CONTROLS"] == "1",
                 "Steam Deck launch enables the controller preset");
             Install.MarkPrepared(root);
             Check(File.Exists(Install.PreparedMarker(root)), "prepared marker written for RecompLauncher");
@@ -257,7 +257,7 @@ static class SelfCheck
             string? previousSteamDeck = Environment.GetEnvironmentVariable("SteamDeck");
             try
             {
-                string source = Path.Combine(root, "KarPur-Deck.AppImage");
+                string source = Path.Combine(root, "PokiNative-Deck.AppImage");
                 Environment.SetEnvironmentVariable("APPIMAGE", source);
                 Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Path.Combine(root, "settings"));
                 Environment.SetEnvironmentVariable("XDG_DATA_HOME", Path.Combine(root, "data"));
@@ -275,7 +275,7 @@ static class SelfCheck
                     !File.ReadAllText(stateFile).Contains("DeckGpuSync"),
                     "removed experiment values disappear from saved launcher settings");
 
-                string freshLauncher = Path.Combine(root, "fresh", "KarPur-Linux-Launcher.AppImage");
+                string freshLauncher = Path.Combine(root, "fresh", "PokiNative-Linux-Launcher.AppImage");
                 Directory.CreateDirectory(Path.GetDirectoryName(freshLauncher)!);
                 Environment.SetEnvironmentVariable("APPIMAGE", freshLauncher);
                 Check(UserState.NeedsSettingsChoice, "a launcher copy detects the existing shared settings");
@@ -291,7 +291,7 @@ static class SelfCheck
                     "a fresh profile does not overwrite the shared settings");
                 Check(!UserState.NeedsSettingsChoice, "the fresh-settings choice is remembered for this launcher copy");
 
-                string sharedLauncher = Path.Combine(root, "shared", "KarPur-Linux-Launcher.AppImage");
+                string sharedLauncher = Path.Combine(root, "shared", "PokiNative-Linux-Launcher.AppImage");
                 Directory.CreateDirectory(Path.GetDirectoryName(sharedLauncher)!);
                 Environment.SetEnvironmentVariable("APPIMAGE", sharedLauncher);
                 Check(UserState.NeedsSettingsChoice, "a second launcher copy gets its own settings choice");
@@ -310,20 +310,20 @@ static class SelfCheck
                 string directEntryPath = Path.Combine(root, "data", "applications", "PokiNative.desktop");
                 string directEntry = File.ReadAllText(directEntryPath);
                 Check(File.ReadAllText(installed) == "synthetic AppImage" &&
-                    File.Exists(Path.Combine(root, "data", "applications", "KarPur-Linux-Launcher.desktop")),
+                    File.Exists(Path.Combine(root, "data", "applications", "PokiNative-Linux-Launcher.desktop")),
                     "installed launcher and desktop entry created");
                 Check(directEntry.Contains("Name=PokiNative (Direct)") &&
                     directEntry.Contains("Exec=" + Install.DesktopExecArgument(installed) + " --play --target " +
                         Install.DesktopExecArgument(pinned)),
                     "direct game shortcut launches the built game without opening the launcher window");
                 File.WriteAllText(installed, "obsolete 0.3.8.10 launcher");
-                File.WriteAllText(Path.Combine(pinned, ".karpur-linux-launcher-version"), "0.3.8.10");
+                File.WriteAllText(Path.Combine(pinned, ".pokinative-linux-launcher-version"), "0.3.8.10");
                 Install.PinLauncher(pinned, [1, 2, 3]);
                 Check(File.ReadAllText(installed) == "synthetic AppImage" &&
-                    File.ReadAllText(Path.Combine(pinned, ".karpur-linux-launcher-version")) == Program.BuildRevision,
+                    File.ReadAllText(Path.Combine(pinned, ".pokinative-linux-launcher-version")) == Program.BuildRevision,
                     "current release replaces the obsolete 0.3.8.10 Deck launcher");
                 File.WriteAllText(installed, "newer launcher");
-                File.WriteAllText(Path.Combine(pinned, ".karpur-linux-launcher-version"), "99.0.0");
+                File.WriteAllText(Path.Combine(pinned, ".pokinative-linux-launcher-version"), "99.0.0");
                 Install.PinLauncher(pinned, [1, 2, 3]);
                 Check(File.ReadAllText(installed) == "newer launcher", "older launcher does not replace an update");
             }
@@ -358,7 +358,7 @@ static class SelfCheck
             Check(rejected && !File.Exists(Path.Combine(root, "escape.txt")), "archive traversal rejected");
             Directory.CreateDirectory(Path.GetDirectoryName(Install.Game(install))!);
             File.WriteAllText(Install.Game(install), "synthetic");
-            string iniPath = Path.Combine(install, "build", "game", "karpur.ini");
+            string iniPath = Path.Combine(install, "build", "game", "pokinative.ini");
             File.WriteAllText(iniPath, "# keep this\n[display]\nvolume = 75\n");
             File.WriteAllText(Path.Combine(install, "build", "svhost_supported.txt"), "1\n");
             Install.SaveSettings(install, "60", "1280x800", true, "fsr", "fifo", "fps",
@@ -372,7 +372,7 @@ static class SelfCheck
                 ini.Get("run_ahead") == null && ini.Get("replay_async") == null &&
                 ini.Get("output_res") == "800x450" && ini.Get("svhost_test") == "1" && ini.Get("volume") == "75" &&
                 File.ReadAllText(iniPath).Contains("# keep this") &&
-                File.ReadAllText(iniPath).Contains("; karpur_config_version = 1"),
+                File.ReadAllText(iniPath).Contains("; pokinative_config_version = 1"),
                 "settings preserve values and comments, while aggressive stutter and other defaults stay out of the file");
             string settingsLog = Path.Combine(install, "launcher-linux.log");
             string firstSettingsLog = File.ReadAllText(settingsLog);

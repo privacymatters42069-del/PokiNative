@@ -78,22 +78,22 @@ Erwartete Ausgabe: unter anderem `Target: x86_64-w64-windows-gnu`.
 
 ## 3. Projekt holen
 
-Alles liegt unter `C:\KarPur`. Pfade ohne Leerzeichen ersparen später Ärger.
+Alles liegt unter `C:\PokiNative`. Pfade ohne Leerzeichen ersparen später Ärger.
 
 ```
-mkdir C:\KarPur
-```
-
-```
-cd C:\KarPur
+mkdir C:\PokiNative
 ```
 
 ```
-git clone https://github.com/Grunttanamo/KarPur.git repo
+cd C:\PokiNative
 ```
 
 ```
-cd C:\KarPur\repo
+git clone https://github.com/Grunttanamo/PokiNative.git repo
+```
+
+```
+cd C:\PokiNative\repo
 ```
 
 Python-Umgebung einrichten:
@@ -112,7 +112,7 @@ Ab jetzt startest du die Werkzeuge immer mit `.venv\Scripts\python`.
 
 ## 4. Deine Spieldateien eintragen
 
-Lege die Dumps und `prod.keys` **außerhalb** des Repos ab, zum Beispiel in `C:\KarPur\dumps\`.
+Lege die Dumps und `prod.keys` **außerhalb** des Repos ab, zum Beispiel in `C:\PokiNative\dumps\`.
 
 ```
 copy config.example.toml config.local.toml
@@ -184,18 +184,18 @@ Den Spielcode nach C übersetzen und kompilieren. **Das dauert 10–40 Minuten**
 
 Erwartete Ausgabe: ein Bericht, darin `Compiled: 404 of 404 files (0 errors)` oder ähnlich, mit 0 Fehlern.
 
-`karpur.exe` bauen (etwa 5 Minuten):
+`pokinative.exe` bauen (etwa 5 Minuten):
 
 ```
 .venv\Scripts\python tools\build_game.py
 ```
 
-Erwartete Ausgabe am Ende: `build\game\karpur.exe: file ... MiB`.
+Erwartete Ausgabe am Ende: `build\game\pokinative.exe: file ... MiB`.
 
 Selbsttest (ein paar Sekunden, braucht keine Spieldaten):
 
 ```
-build\game\karpur.exe --selftest
+build\game\pokinative.exe --selftest
 ```
 
 Erwartete Ausgabe am Ende: `selftest: passed (0 failures)`
@@ -262,7 +262,7 @@ Mit dieser Liste bleibt **F1** zu. Das ganze alte Menü, etwa für die Fehlersuc
 Hol die Neuerungen und baue neu. Das geht meist viel schneller als beim ersten Mal:
 
 ```
-cd C:\KarPur\repo
+cd C:\PokiNative\repo
 ```
 
 ```
@@ -285,18 +285,18 @@ git pull
 .venv\Scripts\python tools\build_game.py
 ```
 
-Beende das Spiel vorher, solange es läuft, lässt sich `karpur.exe` nicht überschreiben.
+Beende das Spiel vorher, solange es läuft, lässt sich `pokinative.exe` nicht überschreiben.
 
 ## Wenn etwas nicht klappt
 
 - **Spielstand:** Er liegt in `build\profile\save\`. Sichere den Ordner, bevor du größere Dinge ausprobierst.
-- **Log des letzten Laufs:** `build\game\logs\karpur.log`. Die letzten 80 Zeilen zeigst du so an:
+- **Log des letzten Laufs:** `build\game\logs\pokinative.log`. Die letzten 80 Zeilen zeigst du so an:
 
   ```
-  Get-Content build\game\logs\karpur.log -Tail 80
+  Get-Content build\game\logs\pokinative.log -Tail 80
   ```
 
-- **Bericht schreiben:** Kopiere die genaue Fehlermeldung oder diese Log-Zeilen in ein [Issue auf GitHub](https://github.com/Grunttanamo/KarPur/issues). Die Berichte und das Log enthalten Namen, Zahlen und Adressen, aber auch Pfade von deinem PC, schau also kurz drüber. Dumps, Keys und Dateien aus `game\` gehören nie dazu.
+- **Bericht schreiben:** Kopiere die genaue Fehlermeldung oder diese Log-Zeilen in ein [Issue auf GitHub](https://github.com/Grunttanamo/PokiNative/issues). Die Berichte und das Log enthalten Namen, Zahlen und Adressen, aber auch Pfade von deinem PC, schau also kurz drüber. Dumps, Keys und Dateien aus `game\` gehören nie dazu.
 
 Das Projekt ist noch in Arbeit. Abstürze und Grafikfehler können vorkommen; was offen ist, steht in [progress.md](progress.md).
 

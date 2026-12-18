@@ -474,7 +474,7 @@ typedef struct ViewNode { struct ViewNode *next; ViewKey k; VkImageView view; } 
 static nvn_hmap view_of;                 // ViewKey -> VkImageView
 static nvn_hmap views_by_image;          // VkImage -> its first ViewNode
 
-// KarPur: the UNORM and sRGB formats of the same bytes; a sampled view takes the view format the game set when it is the
+// PokiNative: the UNORM and sRGB formats of the same bytes; a sampled view takes the view format the game set when it is the
 // other one of such a pair (TOTK_VIEW_SRGB=0 keeps the image's). Violet renders the Pokedex and wardrobe models into an
 // sRGB target and samples it through an RGBA8 UNORM view (no decode); read as sRGB they came out darker and too
 // saturated (docs/progress.md 2026-11-03).
@@ -1025,7 +1025,7 @@ static uint64_t ubo_ptr(const VkExec *ex, int st, const GfxShaderRes *r) {
 }
 
 static int twin_dispatch;   // defined with its comment below
-// ---- KarPur TOTK_CAM_PROBE=1 (diagnostic, default off): where the scene camera's view-projection lives. A temporal
+// ---- PokiNative TOTK_CAM_PROBE=1 (diagnostic, default off): where the scene camera's view-projection lives. A temporal
 // anti-aliasing (DLAA, FSR 2) needs this frame's and the last frame's camera to make motion vectors from the depth. ZA
 // Recomp (Pokémon Legends: Z-A, MIT; runtime/nvn/vulkan/exec.c mv_note_draw) takes it from the G-buffer draws (4+ colour
 // targets): vertex uniform block c5 (NVN uniform slot 2), offset 0, rows. Violet likely shares that engine. Per draw with
@@ -1249,14 +1249,14 @@ void vk_cam_probe_frame(const tex_t *shown, uint64_t frame) {
 }
 
 static int skip_describe;   // TOTK_SKIP_FS: storage blocks of the named shader still to log
-// KarPur TOTK_SKIP_MODE=raster (with TOTK_SKIP_FS): F9 keeps the named shader's draws but discards their rasterization,
+// PokiNative TOTK_SKIP_MODE=raster (with TOTK_SKIP_FS): F9 keeps the named shader's draws but discards their rasterization,
 // so their vertex work still runs and their fragment work does not (where a draw's cost lies: Violet's ground grass,
 // docs/progress.md 2026-11-07). The next draw sets the dynamic state again.
 static int skip_raster;     // the draw being prepared is to be rasterization-discarded
 static int fs_desc;         // TOTK_SKIP_FS (declared above bind_range): the draw being prepared is one of the named fragment shader's first 8: its
                             // textures, state and size go to the log (numbers only)
 
-// ---- KarPur: TOTK_COMPUTE_VRAM (on by default since 2026-11-08; 0 turns it off). A dispatch's storage blocks in imported guest memory are reached over
+// ---- PokiNative: TOTK_COMPUTE_VRAM (on by default since 2026-11-08; 0 turns it off). A dispatch's storage blocks in imported guest memory are reached over
 // PCIe on every access: the weather particle shader spent 11 ms per frame so, and 0.02 ms in VRAM (docs/progress.md
 // 2026-11-04). Giving the whole pool its mirror back brought the frame drops of hot chunks instead, so here only the
 // block moves: the command buffer copies it from guest memory into a device-local ring right before the dispatch and
@@ -1279,7 +1279,7 @@ static uint64_t cv_total, cv_overlaps;
 static int cv_on(void) {
     static int on = -1;
     if (on < 0) {
-        on = rt_knob("COMPUTE_VRAM", "1");   // KarPur: on by default since 2026-11-08 (test BT)
+        on = rt_knob("COMPUTE_VRAM", "1");   // PokiNative: on by default since 2026-11-08 (test BT)
         if (on) {
             VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = CV_RING,
                                      .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT |
@@ -1789,7 +1789,7 @@ static void tex_info_full(VkExec *ex, const GfxShaderRes *r, uint64_t h, int sto
             samp = point ? vk_sampler_point_by_id_locked(sid) : vk_sampler_by_id_locked(sid);
         }
     }
-    if (!view && h) {   // KarPur diagnostic: the shader names a texture, but a stand-in (black) is bound instead
+    if (!view && h) {   // PokiNative diagnostic: the shader names a texture, but a stand-in (black) is bound instead
         view_t v2;
         int hv2;
         const VkTexImage *im = vk_texture_by_id_locked((int)(h & 0xfffff), &v2, &hv2);
@@ -2473,7 +2473,7 @@ static void bind_pipeline(VkExec *ex, VkPipelineBindPoint bp, VkPipeline p) {
 
 // Violet draws its UI into the same image after the tone-map composite. Keep
 // those draws in the middle 16:9 area; scene and offscreen UI passes stay wide.
-// This hash was identified in a live Violet 4.0.0 KarPur frame: its draw into
+// This hash was identified in a live Violet 4.0.0 PokiNative frame: its draw into
 // the wide output image is followed by the UI's 560-byte vertex-uniform draws.
 #define SV_COMPOSITE_FS 0x931a23c4001ccd95ull
 static uint64_t sv_shader_hash(const GfxShader *sh) {
@@ -2524,7 +2524,7 @@ static void record_fixed(VkExec *ex) {
         }
         if (w < 1) w = 1;
         if (h < 1) h = 1;
-        if (vk_taa_on()) vk_taa_viewport(ex, &x, &y);   // KarPur TOTK_DLAA: the sub-pixel jitter of scene passes
+        if (vk_taa_on()) vk_taa_viewport(ex, &x, &y);   // PokiNative TOTK_DLAA: the sub-pixel jitter of scene passes
         VkViewport v = {x, y + h, w, -h, ex->depth_range[0], ex->depth_range[1]};   // the y flip: negative height
         vkCmdSetViewportWithCount(cb, 1, &v);
         ex->recorded++;
@@ -2554,7 +2554,7 @@ static void record_fixed(VkExec *ex) {
     ex->dirty = 0;
 }
 
-// ---- KarPur TOTK_VB_VRAM=<vertex invocations> (default 4096 since 2026-11-08; 0 off; 1 means 4096): small vertex streams in imported guest
+// ---- PokiNative TOTK_VB_VRAM=<vertex invocations> (default 4096 since 2026-11-08; 0 off; 1 means 4096): small vertex streams in imported guest
 // memory, copied to VRAM right before a draw with many vertex invocations. Violet's ground grass (fragment shader
 // e963d67a) draws a 14-triangle tuft in 100-900 instances, and every vertex reads four streams of 16-192 bytes with stride
 // 0 from imported memory over PCIe: about 10 ms a frame where the grass is dense, with the fragments only a small part
@@ -2600,7 +2600,7 @@ static int vb_on(void) {
     return vb_min_inv != 0;
 }
 
-// ---- KarPur TOTK_VS_VRAM=1 (default off; needs TOTK_VB_VRAM; in test BM it copied no buffer at all): the vertex stage's uniform and storage buffers (read
+// ---- PokiNative TOTK_VS_VRAM=1 (default off; needs TOTK_VB_VRAM; in test BM it copied no buffer at all): the vertex stage's uniform and storage buffers (read
 // only, up to 64 KiB) in imported guest memory move to the same ring for draws over the TOTK_VB_VRAM threshold. Test BK
 // (docs/progress.md 2026-11-07): the fragment stage reads nothing over PCIe any more, but vertex stages of town and
 // bush draws still did 1-1.6 million reads of imported memory a frame. bind_range binds the ring range at once and
@@ -2679,7 +2679,7 @@ static int vb_move(VkExec *ex, VkBuffer *vb, VkDeviceSize *vo, const VkDeviceSiz
     return n > 0;
 }
 
-// ---- KarPur TOTK_PCIE_RANK=1 (default off): which draws read imported guest memory most often. A binding read over
+// ---- PokiNative TOTK_PCIE_RANK=1 (default off): which draws read imported guest memory most often. A binding read over
 // PCIe costs by how often the GPU reads it, not by its bytes: the grass's four 16-192 byte streams, read by each of
 // ~150000 vertex invocations a frame, cost ~10 ms (docs/progress.md 2026-11-07). Each draw adds, per shader pair, its
 // vertex invocations (count x instances) times its vertex-stage bindings and streams that stay imported; fragment-stage
@@ -2888,7 +2888,7 @@ static int pipe_memo_on(void) {
     return PM.on;
 }
 
-// KarPur diagnostic: draws skipped, by reason, summed over 600 presented frames and logged when any were (at most 30
+// PokiNative diagnostic: draws skipped, by reason, summed over 600 presented frames and logged when any were (at most 30
 // times a run). Objects missing on screen without a warning (Violet: some vases, a flower bed) show up here.
 enum { SK_RENDER_OFF, SK_SCISSOR, SK_SHADER_WAIT, SK_SHADER_FAIL, SK_PIPE_WAIT, SK_PIPE_FAIL, SK_SHADOW_OFF, SK_N };
 static uint64_t skips[SK_N], skip_draws, skip_frame0;
@@ -2918,7 +2918,7 @@ static void skip_tick(void) {
 }
 
 // Pass, shaders, pipeline, fixed state and resources for a draw. 0: the draw is skipped.
-// KarPur diagnostic: with TOTK_SKIP_FS=<8 hex digits, an id TOTK_PASS_TIME names> F9 in the game window switches skipping
+// PokiNative diagnostic: with TOTK_SKIP_FS=<8 hex digits, an id TOTK_PASS_TIME names> F9 in the game window switches skipping
 // the draws or dispatches of that shader on and off, to see what it does and what it costs. It starts off: a shader the
 // whole picture needs would leave the window black from the start. Off by default. *last: the shader's id.
 static int shader_skipped(const GfxShader *sh, uint32_t *last) {
@@ -3016,7 +3016,7 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
             memo_key(ex, gen, &SM.k), SM.vs = vs, SM.fs = fs, SM.has_fs = has_fs, SM.valid = 1;
     }
     if (!has_vs) return warn_once(W_NO_VS, "a draw with a program that has no vertex stage is skipped"), 0;
-    // KarPur A/B switch: TOTK_DEPTH_ONLY=0 skips draws without a fragment stage (depth prepasses, shadow casters), as
+    // PokiNative A/B switch: TOTK_DEPTH_ONLY=0 skips draws without a fragment stage (depth prepasses, shadow casters), as
     // before binds by stage made them reach the replay; transform feedback draws still run.
     static int depth_only = -1;
     if (depth_only < 0) {
@@ -3037,7 +3037,7 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     if (!vs || (has_fs && !fs)) return skip_note(SK_SHADER_FAIL);
     if (fs && shader_skipped(fs, &vk_exec_last_fs)) return 0;
     vk_exec_hazard_draw(ex, vs, fs);   // barrier tracking: may restart the pass behind a full barrier
-    if (cp_on()) cp_draw(ex, vs, fs);  // KarPur TOTK_CAM_PROBE (diagnostic)
+    if (cp_on()) cp_draw(ex, vs, fs);  // PokiNative TOTK_CAM_PROBE (diagnostic)
     if (((vk_taa_on() && vk_taa_need_scene()) || vk_lighting_need_scene()) &&
         ex->depth.image && ex->color[3].image) {   // scene camera for temporal AA and optional screen-space lighting
         const p_bind_buf *u = &ex->ubo[NVN_STAGE_VS][2];   // c5: the view-projection at +0, the projection at +0x80
@@ -3053,7 +3053,7 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     uint32_t fbl = feedback_prepare(ex, fs);
     VkPipeState s = ex->pipe;
     s.vs = vs, s.fs = fs;
-    // KarPur diagnostic: the first draws whose vertex shader picks the layer (Violet's shadow cascades): the target's
+    // PokiNative diagnostic: the first draws whose vertex shader picks the layer (Violet's shadow cascades): the target's
     // layers, viewport 0, scissor, depth range, polygon offset and whether a fragment shader is bound.
     static int layer_logged;
     if (layer_logged < 6 && vk_pipeline_vs_writes_layer(vs)) {
@@ -3181,7 +3181,7 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
                s.ms.enable, s.ms.samples, s.ms.raster_samples, s.ms.a2c, s.ms.sl_en, (unsigned)s.color.blend_en,
                (unsigned)s.color.alpha_func, (unsigned)s.ds.dt, (unsigned)s.ds.dw, (unsigned)s.ds.df, (unsigned)s.poly.cull,
                s.color_fmt[0], s.color_fmt[1], s.depth_fmt, s.feedback);
-    if (vk_mem_hot_refresh_due()) {   // KarPur TOTK_HOT_REFRESH=2: hot mirror chunks copied right before this draw
+    if (vk_mem_hot_refresh_due()) {   // PokiNative TOTK_HOT_REFRESH=2: hot mirror chunks copied right before this draw
         vk_exec_barrier(ex);          // ends the pass; earlier reads of the old bytes are done
         ex->recorded += vk_mem_hot_refresh_record(ex->cb);
         vk_exec_pass_begin(ex);       // bindings and dynamic state stay: they belong to the command buffer; the full
@@ -3229,7 +3229,7 @@ static void op_draw(VkExec *ex, const p_draw *d) {
         free(ix);
         vkCmdDrawIndexed(ex->cb, n + 1, inst, 0, 0, (uint32_t)d->base_instance);
     } else {
-        int xfb = vk_xfb_draw_begin(ex);   // KarPur: transform feedback around the draw (vk_xfb.c)
+        int xfb = vk_xfb_draw_begin(ex);   // PokiNative: transform feedback around the draw (vk_xfb.c)
         vkCmdDraw(ex->cb, n, inst, first, (uint32_t)d->base_instance);
         if (xfb) vk_xfb_draw_end(ex, d->prim, n, inst);
     }
@@ -3255,13 +3255,13 @@ static int restart_for(const VkExec *ex, int prim, int itype) {
     return 0;
 }
 
-// KarPur TOTK_HOT_EXACT (on by default since 2026-11-08; 0 turns it off): index buffers and indirect arguments give the mirror their real size. Without a
+// PokiNative TOTK_HOT_EXACT (on by default since 2026-11-08; 0 turns it off): index buffers and indirect arguments give the mirror their real size. Without a
 // size vk_memory.c takes a binding to cover 1 MiB: with hot chunks each such draw counts as reading every chunk in that
 // span, so unrelated chunks turn hot, and with TOTK_HOT_REFRESH=0 static index data is read over PCIe.
 static VkDeviceSize hot_exact(VkDeviceSize n) {
     static int on = -1;
     if (on < 0) {
-        on = rt_knob("HOT_EXACT", "1");   // KarPur: on by default since 2026-11-08 (test BT)
+        on = rt_knob("HOT_EXACT", "1");   // PokiNative: on by default since 2026-11-08 (test BT)
         if (on) rt_log("vk_exec: index buffers and indirect arguments tell the mirror their size (TOTK_HOT_EXACT)");
     }
     return on ? n : 0;
@@ -3300,7 +3300,7 @@ static void op_draw_idx(VkExec *ex, const p_draw_idx *d) {
         vk_mem_count(sp.cls, VK_MUSE_IB, bytes);
         VK_MEM_BOUND(sp);
     }
-    int xfb = vk_xfb_draw_begin(ex);   // KarPur: transform feedback around the draw (vk_xfb.c)
+    int xfb = vk_xfb_draw_begin(ex);   // PokiNative: transform feedback around the draw (vk_xfb.c)
     if (fs_desc) rt_log("vk_exec:   draw: %d indices, %d instances", d->count, d->instances > 0 ? d->instances : 1);
     vkCmdDrawIndexed(ex->cb, (uint32_t)d->count, d->instances > 0 ? (uint32_t)d->instances : 1, 0, d->base_vertex,
                      (uint32_t)d->base_instance);
@@ -3366,7 +3366,7 @@ static void op_draw_idx_ind(VkExec *ex, const p_draw_idx_ind *d) {
 
 // ---- dispatch and uniform buffer updates
 
-// KarPur, with TOTK_WRITE_LOG: the last 256 dispatches (frame, groups, whether the shader and the pipeline were there,
+// PokiNative, with TOTK_WRITE_LOG: the last 256 dispatches (frame, groups, whether the shader and the pipeline were there,
 // the compute stage's storage buffers). A copy from a buffer into a logged texture names the dispatches whose storage
 // buffers overlap that buffer (vk_exec_dispatch_report): which shader should have filled it and whether it ran (the
 // trainer card photo's BC1 blocks arrive as zeros, docs/progress.md 2026-11-03).

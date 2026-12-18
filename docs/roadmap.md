@@ -7,7 +7,7 @@ Every milestone has a clear goal that can be checked. A milestone counts as done
 | ✅ **M0** | Repository foundation | Rules, licences, protection against game files and CI are in place |
 | ✅ **M1** | Tools & extraction | The toolchain runs on Windows, and a script unpacks the player's own dump (base + update) into `game/` and prints a report: game version, hashes, modules, SDK version |
 | ✅ **M2** | Lifter works | The C code generated from `main`, `sdk` and `subsdk*` compiles completely; a report lists unsupported instructions (goal: 0) |
-| ✅ **M3** | First sign of life | `karpur.exe` starts the game code, reads files from the RomFS and writes logs, still without a picture |
+| ✅ **M3** | First sign of life | `pokinative.exe` starts the game code, reads files from the RomFS and writes logs, still without a picture |
 | ✅ **M4** | First picture | The title screen is rendered through Vulkan |
 | ✅ **M5** | Playable | Walking around, battles, saving and loading work |
 | 🔄 **M6** | Polish | Higher frame rate, a better picture, settings, an installer, smooth play on other PCs |
@@ -18,7 +18,7 @@ Every milestone has a clear goal that can be checked. A milestone counts as done
 | | Part | State |
 |---|---|---|
 | ✅ | 60 FPS (90 / 120 / 144 experimental) | Done |
-| ✅ | KarPur Launcher (build, repair, update, settings, controls, feedback) | Done, 0.2.0 released |
+| ✅ | PokiNative Launcher (build, repair, update, settings, controls, feedback) | Done, 0.2.0 released |
 | ✅ | Settings and controls in the game (F1) | Done, with Esc closing the menu, a Quit game button (#25) and the performance overlay choice |
 | ✅ | More wild Pokémon (four levels) | Done |
 | ✅ | NVIDIA DLAA, DLSS, DLSS Frame Generation | Done |

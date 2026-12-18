@@ -1,4 +1,4 @@
-// Host side of guest setjmp/longjmp (runtime/rt_setjmp.h). Written for KarPur (MIT).
+// Host side of guest setjmp/longjmp (runtime/rt_setjmp.h). Written for PokiNative (MIT).
 //
 // rt_setjmp_slot runs where the lifted code calls setjmp (before the guest setjmp itself, which still fills the guest
 // jmp_buf): it records x19-x30, sp and v8-v15 as they are at the call (what AArch64 setjmp saves, x30 being the

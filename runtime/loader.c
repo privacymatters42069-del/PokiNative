@@ -287,9 +287,9 @@ static void load_module(Mod *m, const char *dir, const RtLayoutEntry *lay) {
     load_image(m, raw, len, lay);
 }
 
-// ---- KarPur: exefs plugins of mods (build/plugins.json, tools/mod_plugin.py)
+// ---- PokiNative: exefs plugins of mods (build/plugins.json, tools/mod_plugin.py)
 // A plugin (an exlaunch-style subsdkN of a mod) is in the layout after the game modules; it is loaded only when its
-// mod pack runs (TOTK_MOD_PACK, karpur.exe --mod), from mods/<mod>/exefs/<module> next to karpur.exe, checked against
+// mod pack runs (TOTK_MOD_PACK, pokinative.exe --mod), from mods/<mod>/exefs/<module> next to pokinative.exe, checked against
 // the SHA-256 tools/mod_plugin.py recorded.
 static const RtPlugin *plugin_of(const char *module) {
     for (int i = 0; i < rt_plugin_count; i++)
@@ -381,12 +381,12 @@ static void mark_used(int observers, const char *name) {
         if (!strcmp(hostfn_table_name(observers, i), name)) (observers ? obs_used : ovr_used)[i] = 1;
 }
 
-// ---- uncovered SDK imports (KarPur)
+// ---- uncovered SDK imports (PokiNative)
 // TotK Recomp replaces SDK functions where a module imports them (HOST_OVERRIDE). An import of a game module that
 // binds to the lifted sdk instead runs Nintendo's own client code, which talks to a system service over IPC; the
 // runtime serves only sm: and audren:u, so such a call ends in "sm: service ... is not implemented". This list names
 // every such import of main and subsdk*, in the SDK namespaces that reach system services, so the gaps are known
-// before the game runs into them one at a time. Written to uncovered-imports.txt next to karpur.exe.
+// before the game runs into them one at a time. Written to uncovered-imports.txt next to pokinative.exe.
 static const char *const SERVICE_NS[] = {
     "fs", "hid", "account", "oe", "applet", "am", "time", "settings", "nifm", "bcat", "friends", "ldn", "socket",
     "ssl", "web", "aoc", "pctl", "err", "prepo", "npns", "album", "ec", "nsd", "ngc", "bluetooth", "irsensor", "nfp",

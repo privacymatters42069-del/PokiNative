@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 // Full-width edition artwork, cached once per size and palette to keep tab switches clean.
 class Hero : Panel

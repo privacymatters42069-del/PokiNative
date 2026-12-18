@@ -78,22 +78,22 @@ Expected output: among others, `Target: x86_64-w64-windows-gnu`.
 
 ## 3. Get the project
 
-Everything goes under `C:\KarPur`. Paths without spaces save trouble later.
+Everything goes under `C:\PokiNative`. Paths without spaces save trouble later.
 
 ```
-mkdir C:\KarPur
-```
-
-```
-cd C:\KarPur
+mkdir C:\PokiNative
 ```
 
 ```
-git clone https://github.com/Grunttanamo/KarPur.git repo
+cd C:\PokiNative
 ```
 
 ```
-cd C:\KarPur\repo
+git clone https://github.com/Grunttanamo/PokiNative.git repo
+```
+
+```
+cd C:\PokiNative\repo
 ```
 
 Set up the Python environment:
@@ -112,7 +112,7 @@ From now on, always start the tools with `.venv\Scripts\python`.
 
 ## 4. Enter your game files
 
-Keep the dumps and `prod.keys` **outside** the repo, for example in `C:\KarPur\dumps\`.
+Keep the dumps and `prod.keys` **outside** the repo, for example in `C:\PokiNative\dumps\`.
 
 ```
 copy config.example.toml config.local.toml
@@ -184,18 +184,18 @@ Translate the game code to C and compile it. **This takes 10–40 minutes**, and
 
 Expected output: a report containing `Compiled: 404 of 404 files (0 errors)` or similar, with 0 errors.
 
-Build `karpur.exe` (up to 10 minutes):
+Build `pokinative.exe` (up to 10 minutes):
 
 ```
 .venv\Scripts\python tools\build_game.py
 ```
 
-Expected output at the end: `build\game\karpur.exe: file ... MiB`.
+Expected output at the end: `build\game\pokinative.exe: file ... MiB`.
 
 Self-test (a few seconds, needs no game data):
 
 ```
-build\game\karpur.exe --selftest
+build\game\pokinative.exe --selftest
 ```
 
 Expected output at the end: `selftest: passed (0 failures)`
@@ -215,7 +215,7 @@ Close the game with the **X** on the window.
 
 ## 9. Set up PC Settings in the main menu
 
-**For Violet 4.0.0 one command is enough.** It copies the list that comes with KarPur into place:
+**For Violet 4.0.0 one command is enough.** It copies the list that comes with PokiNative into place:
 
 ```
 copy tools\data\ui_patch_violet_4.0.0.txt game\ui_patch.txt
@@ -262,7 +262,7 @@ With this list, **F1** stays closed. To get the whole old menu for one run, for 
 Get what's new and rebuild. This is usually much faster than the first time:
 
 ```
-cd C:\KarPur\repo
+cd C:\PokiNative\repo
 ```
 
 ```
@@ -285,18 +285,18 @@ git pull
 .venv\Scripts\python tools\build_game.py
 ```
 
-Close the game first: while it runs, `karpur.exe` cannot be overwritten.
+Close the game first: while it runs, `pokinative.exe` cannot be overwritten.
 
 ## If something goes wrong
 
 - **Save data:** it is in `build\profile\save\`. Back up that folder before trying anything big.
-- **Log of the last run:** `build\game\logs\karpur.log`. Show the last 80 lines like this:
+- **Log of the last run:** `build\game\logs\pokinative.log`. Show the last 80 lines like this:
 
   ```
-  Get-Content build\game\logs\karpur.log -Tail 80
+  Get-Content build\game\logs\pokinative.log -Tail 80
   ```
 
-- **Reporting a problem:** copy the exact error message or these log lines into an [issue on GitHub](https://github.com/Grunttanamo/KarPur/issues). Reports and the log contain names, numbers and addresses, but also paths from your PC, so have a quick look first. Dumps, keys and files from `game\` never belong there.
+- **Reporting a problem:** copy the exact error message or these log lines into an [issue on GitHub](https://github.com/Grunttanamo/PokiNative/issues). Reports and the log contain names, numbers and addresses, but also paths from your PC, so have a quick look first. Dumps, keys and files from `game\` never belong there.
 
 The project is still in development. Crashes and graphics errors can happen; what is open is listed in [progress.md](progress.md).
 

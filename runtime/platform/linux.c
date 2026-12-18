@@ -920,7 +920,7 @@ uint64_t plat_mem_written(uint64_t addr, uint64_t n, uint64_t *pages, uint64_t m
 // write-fault hook first (memory.c thaws a frozen region); a fault in this executable's code then goes to the crash
 // hook (main.c); anything else gets the default action. Runs on the thread's signal stack.
 static int (*fault_hook)(uint64_t addr);
-static int (*access_hook)(uint64_t addr, uintptr_t rip, int write);   // KarPur: plat_mem_access_hook
+static int (*access_hook)(uint64_t addr, uintptr_t rip, int write);   // PokiNative: plat_mem_access_hook
 static void (*crash_fn)(const PlatCrash *c);
 
 static void fault_handler(int sig, siginfo_t *si, void *uc) {
@@ -956,7 +956,7 @@ static void fault_install(void) {
     sigaction(SIGFPE, &sa, NULL);
 }
 
-// KarPur write watch: not implemented on Linux (the Windows build is the one that runs the game).
+// PokiNative write watch: not implemented on Linux (the Windows build is the one that runs the game).
 int plat_write_watch(uint64_t page, int reads, void (*fn)(uint64_t addr, uintptr_t rip, int write)) {
     (void)page, (void)reads, (void)fn;
     return 0;

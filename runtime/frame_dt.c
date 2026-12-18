@@ -1,4 +1,4 @@
-// KarPur: Violet's frame time for the patch set fps_dt (tools/fps_patches.py).
+// PokiNative: Violet's frame time for the patch set fps_dt (tools/fps_patches.py).
 //
 // The game passes its frame time in nanoseconds (33333334 at 30 fps) as x2 to the thunk main+0x92dd20, which tail
 // calls a virtual function with it. With fps_dt on, the patched thunk loads x2 from the patch page +64 instead, and

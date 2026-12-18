@@ -1,4 +1,4 @@
-# KarPur / PokiNative — Claude AI Agent Rules
+# PokiNative — Claude AI Agent Rules
 
 Follow the **unified agent rules** in [.github/AGENT-RULES.md](.github/AGENT-RULES.md). This is the canonical source for all AI agents (Copilot, Claude, and others) on this repository.
 

@@ -1,4 +1,4 @@
-// KarPur temporal anti-aliasing (vk_taa.c): the camera's motion vectors from the scene depth. Each pixel's point is
+// PokiNative temporal anti-aliasing (vk_taa.c): the camera's motion vectors from the scene depth. Each pixel's point is
 // rebuilt from its depth and moved into the last frame's view: reproj = last frame's view-projection x the inverse of
 // this frame's (both unjittered). The result is in pixels, current to previous, as DLSS takes it; 0 where the point lies
 // behind the last frame's camera. As ZA Recomp's fsr2_mv.frag (MIT).

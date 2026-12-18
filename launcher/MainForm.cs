@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 // The launcher window: a sidebar (name, version, Setup / Settings / Update, Play) and one page at a time. The paths and
 // the colour choice are remembered in this launcher's profile (paths only, never file contents).
@@ -114,7 +114,7 @@ partial class MainForm : Form
     string settingsFile = "";
     bool freshSettingsProfile;
     static string LegacySettingsDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KarPur");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PokiNative");
 
     // Values the game's PC settings use (runtime/cfg.c), with the names shown here.
     static readonly (string Value, string Name)[] Sizes =
@@ -832,9 +832,9 @@ partial class MainForm : Form
         antiAliasing.Enabled = built && Value(upscaler) != "fsr3";
     }
 
-    // The graphics cards karpur.exe finds (vk_device.c pick_device logs "vk: gpu N: name (type T, ...)" on every
+    // The graphics cards pokinative.exe finds (vk_device.c pick_device logs "vk: gpu N: name (type T, ...)" on every
     // start): run once per built exe (cached) through --probe-vkdevice, which only enumerates devices, no game files
-    // needed. wantName is the card saved in karpur.ini (TOTK_GPU_NAME), selected once the list is in.
+    // needed. wantName is the card saved in pokinative.ini (TOTK_GPU_NAME), selected once the list is in.
     (string Value, string Name)[]? gpuCacheItems;
     string? gpuCacheExe;
 
@@ -913,7 +913,7 @@ partial class MainForm : Form
             using var p = Process.Start(psi);
             if (p == null) return null;
             // Both pipes are drained together: a probe that fills stderr while stdout is still being read would hang
-            // forever and keep karpur.exe locked against the next build.
+            // forever and keep pokinative.exe locked against the next build.
             var outputTask = p.StandardOutput.ReadToEndAsync();
             var errorTask = p.StandardError.ReadToEndAsync();
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -1492,7 +1492,7 @@ partial class MainForm : Form
             try { File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "launcher-start.log"),
                 $"{DateTime.Now:O} exe={start.FileName} failed={e.Message}{Environment.NewLine}"); } catch { }
             MessageBox.Show(this,
-                $"PokiNative could not start.\n\n{e.Message}\n\nCheck build/game/logs/karpur.log for game-side details.",
+                $"PokiNative could not start.\n\n{e.Message}\n\nCheck build/game/logs/pokinative.log for game-side details.",
                 "Could not start PokiNative",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
@@ -1520,7 +1520,7 @@ partial class MainForm : Form
         teamWatch.EnableRaisingEvents = true;
     }
 
-    // ---- Settings (karpur.ini next to karpur.exe)
+    // ---- Settings (pokinative.ini next to pokinative.exe)
 
     bool DeleteUnversionedGameSettings()
     {
@@ -1537,7 +1537,7 @@ partial class MainForm : Form
         }
         catch (Exception e)
         {
-            MessageBox.Show(this, "Could not remove the old karpur.ini file. The launcher will close so it cannot use the old settings.\n\n" +
+            MessageBox.Show(this, "Could not remove the old pokinative.ini file. The launcher will close so it cannot use the old settings.\n\n" +
                 e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
@@ -1688,7 +1688,7 @@ partial class MainForm : Form
         string dir = Path.GetDirectoryName(Builder.Exe(targetBox.Text))!;
         var missing = StreamlineFiles.Where(f => !File.Exists(Path.Combine(dir, f))).ToList();
         var notes = new List<string>();
-        if (missing.Count > 0) notes.Add("Missing next to karpur.exe: " + string.Join(", ", missing)
+        if (missing.Count > 0) notes.Add("Missing next to pokinative.exe: " + string.Join(", ", missing)
                                          + ". Download them directly from NVIDIA with the button (about 320 MiB the first time).");
         if (!File.Exists(DlssPath())) notes.Add("DLSS frame generation also needs nvngx_dlss.dll (Anti-aliasing above).");
         if (!HagsOn()) notes.Add("Turn on Windows' hardware-accelerated GPU scheduling (Settings > System > Display > Graphics) "
@@ -1882,7 +1882,7 @@ partial class MainForm : Form
 
     void LoadSettings()
     {
-        string launcherPath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "KarPur-Launcher.exe");
+        string launcherPath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "PokiNative-Launcher.exe");
         var profile = LauncherSettingsProfile.Create(launcherPath, LegacySettingsDirectory);
         if (profile.NeedsChoice && !Program.DesignCheck)
         {

@@ -21,7 +21,7 @@
 // THE SOFTWARE.
 
 #include <FidelityFX/host/ffx_message.h>
-#include <FidelityFX/host/ffx_util.h>   // KarPur: FFX_UNUSED, used below without its header in the vendored file
+#include <FidelityFX/host/ffx_util.h>   // PokiNative: FFX_UNUSED, used below without its header in the vendored file
 #include <wchar.h>
 
 #ifdef _WIN32

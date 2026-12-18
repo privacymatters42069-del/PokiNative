@@ -1,6 +1,6 @@
-// KarPur DLSS Frame Generation through NVIDIA Streamline: see vk_slfg.h.
+// PokiNative DLSS Frame Generation through NVIDIA Streamline: see vk_slfg.h.
 //
-// Streamline's "manual hooking" integration (third_party/streamline/ProgrammingGuideManualHooking.md upstream): KarPur
+// Streamline's "manual hooking" integration (third_party/streamline/ProgrammingGuideManualHooking.md upstream): PokiNative
 // keeps calling vulkan-1.dll and uses Streamline's proxies, from its interposer's vkGetInstanceProcAddr /
 // vkGetDeviceProcAddr, only for the functions sl_hooks.h lists for Vulkan, plus vkCreateInstance and vkCreateDevice,
 // whose proxies add the extensions, features and queues the loaded features ask for. The interposer is loaded at run
@@ -31,7 +31,7 @@ extern "C" {
 namespace {
 struct {
     int tried, active, device_ok;
-    int iat;   // the interposer mode: karpur.exe's vulkan-1.dll imports go to sl.interposer.dll
+    int iat;   // the interposer mode: pokinative.exe's vulkan-1.dll imports go to sl.interposer.dll
     HMODULE mod;
     PFN_vkGetInstanceProcAddr gipa;   // the interposer's
     PFN_vkGetDeviceProcAddr gdpa;
@@ -94,7 +94,7 @@ extern "C" int slfg_active(void) { return S.active; }
 extern "C" int slfg_generating(void) { return S.active && F_mult_start >= 2; }
 extern "C" int slfg_manual(void) { return S.active && !S.iat; }
 
-// karpur.exe's imports from vulkan-1.dll pointed at sl.interposer.dll's functions of the same name (it exports the
+// pokinative.exe's imports from vulkan-1.dll pointed at sl.interposer.dll's functions of the same name (it exports the
 // whole API; what it does not intercept it forwards to vulkan-1.dll). This is Streamline's standard integration, an
 // application linking sl.interposer instead of vulkan-1, without relinking: Streamline then sees vkCreateInstance,
 // vkCreateDevice, the command buffers and the swapchain itself. Returns the number of imports redirected.
@@ -143,7 +143,7 @@ extern "C" void slfg_start(void) {
     for (const wchar_t *n : need) {
         swprintf(path, MAX_PATH + 32, L"%ls%ls", dir, n);
         if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) {
-            rt_log("framegen: %ls is not next to karpur.exe: frame generation off", n);
+            rt_log("framegen: %ls is not next to pokinative.exe: frame generation off", n);
             return;
         }
     }
@@ -211,7 +211,7 @@ extern "C" void slfg_start(void) {
     p.numFeaturesToLoad = nf && *nf ? (uint32_t)atoi(nf) : 3;
     p.applicationId = 231313132;   // the id NVIDIA's samples use for builds without an NVIDIA-issued one (as vk_dlaa.c)
     p.engine = sl::EngineType::eCustom;
-    p.engineVersion = "KarPur";
+    p.engineVersion = "PokiNative";
     p.renderAPI = sl::RenderAPI::eVulkan;
     sl::Result r = S.init(p, sl::kSDKVersion);
     if (r != sl::Result::eOk) {

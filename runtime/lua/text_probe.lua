@@ -1,6 +1,6 @@
--- KarPur: how the game puts its own values (numbers, names) into texts, as a report of names and argument types, for
+-- PokiNative: how the game puts its own values (numbers, names) into texts, as a report of names and argument types, for
 -- the PC settings page (docs/progress.md 2026-11-04). Run with TOTK_LUA_MOD=1
--- TOTK_LUA_MOD_FILE=C:\KarPur\repo\runtime\lua\text_probe.lua, then show texts with names in them (talk to people,
+-- TOTK_LUA_MOD_FILE=C:\PokiNative\repo\runtime\lua\text_probe.lua, then show texts with names in them (talk to people,
 -- start a picnic, open the boxes).
 -- Runs 1 and 2: none of the functions of the text helper c8C3BF576 takes a value, and the text object (userdata from
 -- c8C3BF576.fC8CEF9EF) has only four methods, none used for the volume numbers. In the script, the functions that
@@ -8,8 +8,8 @@
 -- below right before fetching the text; one of them should register a value for a placeholder. Every function of
 -- these tables is wrapped and its first eight calls are logged with their arguments (strings cut to 24 characters,
 -- other values by type) and results.
-if rawget(_G, "KARPUR_TEXT_PROBE") then return "text_probe: already set in this Lua state" end
-rawset(_G, "KARPUR_TEXT_PROBE", true)
+if rawget(_G, "POKINATIVE_TEXT_PROBE") then return "text_probe: already set in this Lua state" end
+rawset(_G, "POKINATIVE_TEXT_PROBE", true)
 
 local TABLES = { "c4AA228B4", "cB3DDDC2A", "c20B491A2", "cE22CD062", "c34EB7997", "c535A0125" }
 
@@ -39,7 +39,7 @@ for _, tname in ipairs(TABLES) do
             local a, parts, r = table.pack(...), {}, {}
             for i = 1, a.n do parts[#parts + 1] = show(a[i]) end
             for i = 1, res.n do r[#r + 1] = show(res[i]) end
-            print(string.format("KARPUR text %s (%d)(%s) -> %s", label, n, table.concat(parts, ", "),
+            print(string.format("POKINATIVE text %s (%d)(%s) -> %s", label, n, table.concat(parts, ", "),
                                 table.concat(r, ", ")))
           end, ...)
           return table.unpack(res, 1, res.n)

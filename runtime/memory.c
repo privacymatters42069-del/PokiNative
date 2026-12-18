@@ -57,14 +57,14 @@ typedef struct { uint64_t dst, src, size; } StackMap;
 static StackMap stack_maps[MAX_STACK_MAPS];
 static unsigned nstack_maps;
 static uint8_t *module_perm[MOD_COUNT];   // per data page of each module: perm | ATTR_PERMISSION_LOCKED
-// KarPur: regions QueryMemory reports before anything else (exefs plugins, plugin.c): the image of rtld, which the
+// PokiNative: regions QueryMemory reports before anything else (exefs plugins, plugin.c): the image of rtld, which the
 // host never runs but an exlaunch plugin expects to find before main, and process-memory maps (svc 0x74).
 #define MAX_EXTRA 64
 typedef struct { uint64_t base, size; uint32_t state, perm; } Extra;
 static Extra extras[MAX_EXTRA];
 static unsigned nextras;
 static int module_window_gaps;   // 1: gaps between modules read Inaccessible, not Code (mem_extra_add)
-// KarPur: with exefs plugins in the build, a large guest-owned block that reads Free once a plugin loaded. exlaunch
+// PokiNative: with exefs plugins in the build, a large guest-owned block that reads Free once a plugin loaded. exlaunch
 // maps its aliases at random addresses of the ASLR region and gives up after a few that are not free; most of that
 // region is the host's here, so without this block its start-up failed now and then.
 static RtRange plug;
@@ -95,7 +95,7 @@ static int watched(uint64_t addr, uint64_t size) {
            (addr >= g->alias.base && size <= ALIAS_SIZE && addr - g->alias.base <= ALIAS_SIZE - size);
 }
 
-// ---- KarPur readback watch (readback_watch.c, TOTK_READBACK_WATCH / TOTK_READBACK_GUARD): pages the GPU writes back
+// ---- PokiNative readback watch (readback_watch.c, TOTK_READBACK_WATCH / TOTK_READBACK_GUARD): pages the GPU writes back
 // into are made inaccessible until the CPU first touches them. Under frz_lock like the freezes: a page is armed when
 // it is read-write, or read-only in a frozen region (the GPU writes into frozen pages too); a release gives it back
 // read-only while its region is still frozen, else read-write, so a freeze never loses a page. A region holding an
@@ -466,7 +466,7 @@ static int alias_all_mapped(uint64_t a, uint64_t n) {   // under lock
     return 1;
 }
 
-// KarPur: 1 when [a, a+n) lies in the writable part (.data/.bss) of a loaded module. Violet keeps some thread stacks
+// PokiNative: 1 when [a, a+n) lies in the writable part (.data/.bss) of a loaded module. Violet keeps some thread stacks
 // there (the vibration thread's, in main's .bss), and Horizon lets MapMemory move such a stack like a heap one.
 static int in_module_data(uint64_t a, uint64_t n) {
     for (int i = 0; i < ldr_count(); i++) {
@@ -751,7 +751,7 @@ uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
         r.base = lo;
         r.size = hi - lo;
     }
-    // KarPur: extra regions (an exefs plugin's aliases, rtld's image) are their own blocks: clip the one around them.
+    // PokiNative: extra regions (an exefs plugin's aliases, rtld's image) are their own blocks: clip the one around them.
     for (unsigned i = 0; i < nextras; i++) {
         uint64_t lo = r.base, hi = r.base + r.size, b = extras[i].base, e = b + extras[i].size;
         if (e <= a && e > lo) lo = e;
@@ -837,7 +837,7 @@ void *mem_kernel_alloc(uint64_t size, uint64_t align) {
     return p;
 }
 
-// ---- KarPur: spare memory the runtime writes for the game to read, within 2 GiB after a given address, so a 32-bit
+// ---- PokiNative: spare memory the runtime writes for the game to read, within 2 GiB after a given address, so a 32-bit
 // offset from a file the game unpacked reaches it (data_patch.c msgtext: message lines the runtime writes). Violet
 // keeps its heap at 0 and takes all its memory with MapPhysicalMemory, at addresses spread over the 64 GiB alias
 // region, so the file sits there: the first 64 KiB run of unmapped alias pages above it is taken. The game reads the
@@ -905,7 +905,7 @@ void mem_kernel_free(void *p, uint64_t size) {
     plat_mutex_unlock(&klock);
 }
 
-// ---- KarPur: regions of exefs plugins (plugin.c)
+// ---- PokiNative: regions of exefs plugins (plugin.c)
 // Reports [base, base+size) as state/perm in QueryMemory; turns on the module-window gap rule above. 0 when full.
 int mem_extra_add(uint64_t base, uint64_t size, uint32_t state, uint32_t perm) {
     plat_mutex_lock(&lock);

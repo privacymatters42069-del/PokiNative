@@ -1,6 +1,6 @@
-// KarPur: the player's current team for the launcher's Home page (TOTK_TEAM, default on; TOTK_TEAM_PROBE=1 reports).
+// PokiNative: the player's current team for the launcher's Home page (TOTK_TEAM, default on; TOTK_TEAM_PROBE=1 reports).
 //
-// Scarlet/Violet's save file is encrypted with a static pad from the game, which cannot ship with KarPur. The game's
+// Scarlet/Violet's save file is encrypted with a static pad from the game, which cannot ship with PokiNative. The game's
 // memory holds the Pokémon themselves, though, in the console's long-known Pokémon data format (PK9): 0x148 stored bytes
 // plus 0x10 bytes of battle stats in the party, encrypted with a linear congruential generator seeded by the Pokémon's
 // own encryption constant (EC, its first u32) and its four 0x50-byte blocks shuffled by ((EC >> 13) & 31) % 24. The format

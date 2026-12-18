@@ -101,7 +101,7 @@ static void ov_states_full_key(Cpu *c) { npad_states(c, STYLE_FULL_KEY); }
 static void ov_states_handheld(Cpu *c) { npad_states(c, STYLE_HANDHELD); }
 static void ov_states_joycon(Cpu *c) { npad_states(c, 0); }
 
-// void SetNpadJoyHoldType(NpadJoyHoldType type); KarPur keeps it for GetNpadJoyHoldType
+// void SetNpadJoyHoldType(NpadJoyHoldType type); PokiNative keeps it for GetNpadJoyHoldType
 static int32_t hold_type;
 static void ov_hold_type(Cpu *c) {
     int64_t t = (int32_t)arg_x(c, 0);
@@ -516,7 +516,7 @@ HOST_OVERRIDE("_ZN2nn3hid6detail22GetSixAxisSensorStatesEPiPNS0_18SixAxisSensorS
 HOST_OVERRIDE("_ZN2nn3hid6detail21GetSixAxisSensorStateEPNS0_18SixAxisSensorStateERKNS0_19SixAxisSensorHandleE",
               ov_six_state);
 
-// ==== KarPur: SDK 13 names (Scarlet/Violet) of the calls above, and the npad calls TotK never makes
+// ==== PokiNative: SDK 13 names (Scarlet/Violet) of the calls above, and the npad calls TotK never makes
 // SDK 13 keeps the six-axis and vibration functions in nn::hid itself where SDK 20 has nn::hid::detail, with a count
 // return instead of an out parameter; GetNpadState (one state) sits beside GetNpadStates.
 

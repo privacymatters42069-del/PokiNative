@@ -1,20 +1,20 @@
-"""Compile the generated C and link it with the runtime into build/game/karpur.exe.
+"""Compile the generated C and link it with the runtime into build/game/pokinative.exe.
 
-Adapted from TotK Recomp tools/build_game.py @ f469c5a (MIT, Copyright (c) 2026 Valiantsin Dzerakh). KarPur changes:
+Adapted from TotK Recomp tools/build_game.py @ f469c5a (MIT, Copyright (c) 2026 Valiantsin Dzerakh). PokiNative changes:
 one game build instead of TotK's version table, default paths of this repository (generated/ from tools/lift.py,
 game/extracted/update/exefs and game/romfs from tools/extract.py and tools/extract_romfs.py), the ExeFS hashes and
-the title ID taken from the maintainer's own extracted files instead of a shipped table, karpur.exe.
+the title ID taken from the maintainer's own extracted files instead of a shipped table, pokinative.exe.
 
 Writes build/game/build.ninja and runs MSYS2 UCRT64 Ninja on it. Ninja keeps the build incremental: a chunk is
 recompiled only when it, a header it includes or its flags change.
 
-    .venv\\Scripts\\python tools\\build_game.py              # generated/ -> build/game/karpur.exe
+    .venv\\Scripts\\python tools\\build_game.py              # generated/ -> build/game/pokinative.exe
     .venv\\Scripts\\python tools\\build_game.py --jobs 8
 
 Every runtime/*.c is compiled. build/game/modules.c carries the layout, the linked function tables, the SHA-256 of
-each ExeFS file, the title ID and the default game paths (--exefs, --romfs, --profile), which karpur.exe uses unless
+each ExeFS file, the title ID and the default game paths (--exefs, --romfs, --profile), which pokinative.exe uses unless
 its own command line names others. tools/romfs_index.py writes build/game/romfs-index.bin and romfs_config.h from
-the RomFS directory's index.json (runtime/romfs.c reads the index next to karpur.exe).
+the RomFS directory's index.json (runtime/romfs.c reads the index next to pokinative.exe).
 
 The fork, llvm-mingw and split-runtime-library options of TotK Recomp are kept as they were.
 
@@ -52,10 +52,10 @@ GAME_DISPLAY_VERSION = '4.0.0'
 # In a git worktree (tools/worktree.py) build/ and generated/ are junctions into the main checkout, and resolve() follows
 # them. MAIN_ROOT is where they land, so resolved paths still print and compare relative to a root.
 MAIN_ROOT = (ROOT / 'build').resolve().parent
-# MSYS2's UCRT64 tree; KARPUR_UCRT names another one (tools/setup_build.py unpacks the packages into the install
+# MSYS2's UCRT64 tree; POKINATIVE_UCRT names another one (tools/setup_build.py unpacks the packages into the install
 # folder instead of installing MSYS2)
-UCRT = Path(os.environ.get('KARPUR_UCRT') or r'C:\msys64\ucrt64') / 'bin'
-EXE = 'karpur.exe' if WIN else 'karpur'
+UCRT = Path(os.environ.get('POKINATIVE_UCRT') or r'C:\msys64\ucrt64') / 'bin'
+EXE = 'pokinative.exe' if WIN else 'pokinative'
 
 
 def on_path(name):
@@ -83,19 +83,19 @@ if WIN:
     RT_FLAGS.append('-D_WIN32_WINNT=0x0A00')
     # -Xlinker passes the map path as one argument; -Wl, would split it at any comma in the build dir path
     LINK_FLAGS = [WINDOWS_TARGET, '-fuse-ld=lld', '-Wl,--stack,16777216', '-Xlinker',
-                  '"--Map=$builddir/karpur.map"']   # the map feeds tools/prof_report.py
+                  '"--Map=$builddir/pokinative.map"']   # the map feeds tools/prof_report.py
     LINK_LIBS = ['-lpsapi', '-lbcrypt', '-lvulkan-1', '-luser32', '-lgdi32', '-ldwmapi', '-limm32', '-lwinmm', '-lSDL3', '-lopus', '-l:libvpx.a', '-l:libzstd.a', '-l:libstdc++.a', '-l:libwinpthread.a']   # Vulkan back end; libvpx static (movies); libzstd static (resolution.c)
     VMA_INCLUDE = UCRT.parent / 'include' / 'vma'   # vk_mem_alloc.h; MSYS2 package vulkan-memory-allocator
 else:
     # -no-pie: the lifted modules' function tables (hundreds of thousands of pointers) need no load-time relocation.
-    # $ORIGIN: a libSDL3.so.0 next to karpur comes before the system's (the release's portable folder).
+    # $ORIGIN: a libSDL3.so.0 next to pokinative comes before the system's (the release's portable folder).
     LINK_FLAGS = ['-fuse-ld=lld', '-no-pie', '-Wl,-z,noexecstack', "'-Wl,-rpath,$$ORIGIN'",
-                  '"-Wl,-Map=$builddir/karpur.map"']
+                  '"-Wl,-Map=$builddir/pokinative.map"']
     LINK_LIBS = ['-lvulkan', '-lSDL3', '-lopus', '-lvpx', '-lzstd', '-l:libstdc++.a', '-lm', '-lpthread', '-ldl']
     RT_FLAGS.append('-DFFX_GCC')   # AMD FSR 2: FFX_API has no Windows __declspec on Linux
     VMA_INCLUDE = Path('/usr/include')   # vk_mem_alloc.h; Arch (AUR) vulkan-memory-allocator, Debian libvulkan-memory-allocator-dev
-    if os.environ.get('KARPUR_LINUX_PREFIX'):
-        prefix = Path(os.environ['KARPUR_LINUX_PREFIX']).resolve().as_posix()
+    if os.environ.get('POKINATIVE_LINUX_PREFIX'):
+        prefix = Path(os.environ['POKINATIVE_LINUX_PREFIX']).resolve().as_posix()
         RT_FLAGS += ['-I', '"' + prefix + '/include"']
         LINK_FLAGS += ['-L', '"' + prefix + '/lib"']
 # Without a system vk_mem_alloc.h, the header the Windows release pins (tools/make_release.py, VMA 3.4.0) is fetched once
@@ -132,9 +132,9 @@ DEFAULT_DEPS = ROOT / 'toolchain' / 'deps-mingw'
 # the patches.h of the player's game version (its patch page is the page after that version's main; ov_zstd.c's host
 # functions sit on it).
 INSTALL_SIDE = {'romfs.c', 'patches.c', 'ov_zstd.c'}
-LIB_NAME = 'libkarpurrt.a'
+LIB_NAME = 'libpokinativert.a'
 AR = UCRT / 'llvm-ar.exe' if WIN else on_path('llvm-ar')
-WINDRES = UCRT / 'windres.exe'   # runtime/karpur.rc: the manifest of karpur.exe
+WINDRES = UCRT / 'windres.exe'   # runtime/pokinative.rc: the manifest of pokinative.exe
 TOOLCHAIN_BIN = None   # llvm-mingw bin directory, set by main() for --toolchain
 DEPS = None            # the deps directory of an llvm-mingw build
 # tools/data/expected-<display version>.json for each build version name.
@@ -213,7 +213,7 @@ def write_if_changed(path, text):
 
 
 def copy_romfs_patches(version, out):
-    """karpur.exe loads romfs-patches beside romfs-index.bin (runtime/romfs.c overlay_init). tools/make_romfs_patches.py
+    """pokinative.exe loads romfs-patches beside romfs-index.bin (runtime/romfs.c overlay_init). tools/make_romfs_patches.py
     writes them into build/<version> only, so a build in another directory ran without the 60 fps overlay (the quick
     menus' captured background turned black). Copies them when their manifest differs; romfs-patches-xbox (the same with
     the A/B and X/Y prompts swapped, pad_layout = xbox_prompts) the same way when it was made."""
@@ -231,7 +231,7 @@ def copy_romfs_patches(version, out):
 
 def copy_fallback_fonts(exe_dir):
     """runtime/fonts (free fonts under the SIL Open Font License, with their license texts) into fallback-fonts next to
-    karpur.exe: runtime/font_fallback.c loads one when a shared font of the console is missing, as for a base game as NSP
+    pokinative.exe: runtime/font_fallback.c loads one when a shared font of the console is missing, as for a base game as NSP
     or NUP set up without firmware. Copies a file only when its size or date differs, and removes files no longer there."""
     src, dst = RUNTIME / 'fonts', exe_dir / 'fallback-fonts'
     if not src.is_dir():
@@ -256,12 +256,12 @@ RUNTIME = ROOT / 'runtime'   # --runtime: a copy of runtime/ lets a task build w
 
 
 def other_os(name):
-    """A runtime file for another OS: Win32 ones (*_win.*, platform/win32.c, karpur.rc) off Windows, the SDL window's
+    """A runtime file for another OS: Win32 ones (*_win.*, platform/win32.c, pokinative.rc) off Windows, the SDL window's
     (*_sdl.*) and platform/linux.c on Windows."""
     stem = name.rsplit('.', 1)[0]
     if WIN:
         return stem.endswith('_sdl') or name == 'linux.c'
-    return stem.endswith('_win') or name in ('win32.c', 'karpur.rc')
+    return stem.endswith('_win') or name in ('win32.c', 'pokinative.rc')
 
 
 def runtime_sources(skip=()):
@@ -372,13 +372,13 @@ def npdm_program_id(exefs):
 
 def port_version():
     """Use the building launcher version, or fall back to source-tree version metadata."""
-    launcher_version = os.environ.get('KARPUR_LAUNCHER_VERSION', '').strip()
+    launcher_version = os.environ.get('POKINATIVE_LAUNCHER_VERSION', '').strip()
     if launcher_version:
         return launcher_version
     path = ROOT / 'VERSION'
     if path.is_file():
         return path.read_text(encoding='utf-8').strip()
-    project = ROOT / 'launcher' / 'KarPurLauncher.csproj'
+    project = ROOT / 'launcher' / 'PokiNativeLauncher.csproj'
     if project.is_file():
         version = ET.parse(project).findtext('.//Version')
         if version and version.strip():
@@ -388,7 +388,7 @@ def port_version():
 
 def port_build_type():
     """Return the visible build type supplied by the launcher that built the game."""
-    return 'Test' if os.environ.get('KARPUR_BUILD_LABEL', '').strip().upper() == 'TEST' else 'Development'
+    return 'Test' if os.environ.get('POKINATIVE_BUILD_LABEL', '').strip().upper() == 'TEST' else 'Development'
 
 
 def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=False, runtime_lib=None, make_lib=False):
@@ -464,8 +464,8 @@ def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=False, runtime_lib=
         sources += [out / 'modules.c']
     for src in sources:
         o = runtime_object(out, src)
-        if src.suffix == '.rc':   # windres writes no depfile: the file karpur.rc embeds is listed by hand
-            lines.append(f'build {ninja_path(o)}: rc {ninja_path(src)} | {ninja_path(RUNTIME / "karpur.manifest")}')
+        if src.suffix == '.rc':   # windres writes no depfile: the file pokinative.rc embeds is listed by hand
+            lines.append(f'build {ninja_path(o)}: rc {ninja_path(src)} | {ninja_path(RUNTIME / "pokinative.manifest")}')
         else:
             lines.append(f'build {ninja_path(o)}: cc_rt {ninja_path(src)}')
         rt.append(o)
@@ -489,7 +489,7 @@ def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=False, runtime_lib=
     rule = 'link'
     if runtime_lib:
         # Whole archive: the runtime's weak defaults (nvn_procs.c, nvn_api_core.c, vk_sync.c) would otherwise satisfy
-        # references before the linker pulls the members with the strong definitions, which would stay out of karpur.exe.
+        # references before the linker pulls the members with the strong definitions, which would stay out of pokinative.exe.
         rule = 'link_lib'
         lines += ['', 'rule link_lib',
                   f'  command = $cc $ldflags @$out.rsp -Wl,--whole-archive {cmd_path(runtime_lib)} -Wl,--no-whole-archive $libs -o $out',
@@ -803,10 +803,10 @@ def main():
     ap.add_argument('--skip-runtime', default='',
                     help='comma-separated runtime/*.c names to leave out (the link needs another definition of what they '
                          'define)')
-    ap.add_argument('--exefs', type=Path, help="karpur.exe's default ExeFS directory (default game/extracted/update/exefs)")
-    ap.add_argument('--romfs', type=Path, help="karpur.exe's default RomFS directory with romfs.bin and index.json "
+    ap.add_argument('--exefs', type=Path, help="pokinative.exe's default ExeFS directory (default game/extracted/update/exefs)")
+    ap.add_argument('--romfs', type=Path, help="pokinative.exe's default RomFS directory with romfs.bin and index.json "
                                                '(default game/romfs)')
-    ap.add_argument('--profile', type=Path, help="karpur.exe's default profile directory: saves and settings "
+    ap.add_argument('--profile', type=Path, help="pokinative.exe's default profile directory: saves and settings "
                                                  '(default build/profile)')
     ap.add_argument('--toolchain', type=Path, help='llvm-mingw directory (with bin/clang.exe) to build with instead of '
                                                    'MSYS2 UCRT64 clang; on Linux an LLVM directory (bin/clang, '
@@ -818,7 +818,7 @@ def main():
     ap.add_argument('--deps', type=Path, help=f'with --toolchain: include/, lib/ and bin/ of Vulkan, SDL3, Opus, libvpx '
                                               f'and VMA (default {DEFAULT_DEPS.relative_to(ROOT).as_posix()})')
     ap.add_argument('--make-runtime-lib', action='store_true',
-                    help=f'build only <out>/{LIB_NAME} from runtime/ (no generated C, no karpur.exe)')
+                    help=f'build only <out>/{LIB_NAME} from runtime/ (no generated C, no pokinative.exe)')
     ap.add_argument('--runtime-lib', type=Path, help=f'link against this {LIB_NAME} instead of compiling runtime/ '
                                                     f'({", ".join(sorted(INSTALL_SIDE))} and modules.c still compile)')
     args = ap.parse_args()
@@ -851,7 +851,7 @@ def main():
         # the libSDL3.so.0 beside it
         for lib in ('opus', 'vpx', 'zstd'):
             LINK_LIBS[LINK_LIBS.index(f'-l{lib}')] = f'-l:lib{lib}.a'
-    if not WIN and os.environ.get('KARPUR_PORTABLE_ZIG') == '1':
+    if not WIN and os.environ.get('POKINATIVE_PORTABLE_ZIG') == '1':
         GEN_FLAGS.append('-g0')
         RT_FLAGS[:] = [flag for flag in RT_FLAGS if flag != '-g'] + ['-g0']
         LINK_LIBS[LINK_LIBS.index('-l:libstdc++.a')] = '-lc++ -lc++abi'
@@ -881,7 +881,7 @@ def main():
             print('cpu: building for the ARM64 baseline', flush=True)
         else:
             for flags in (GEN_FLAGS, RT_FLAGS):
-                flags[:] = [f'-mcpu={level.replace("-", "_")}' if os.environ.get('KARPUR_PORTABLE_ZIG') == '1' and f.startswith('-march=')
+                flags[:] = [f'-mcpu={level.replace("-", "_")}' if os.environ.get('POKINATIVE_PORTABLE_ZIG') == '1' and f.startswith('-march=')
                             else f'-march={level}' if f.startswith('-march=') else f for f in flags]
         if level is not None and level != 'x86-64-v3':
             print(f'cpu: building for {level} (this CPU lacks AVX2, FMA or BMI2)', flush=True)
@@ -977,7 +977,7 @@ def main():
     if args.make_runtime_lib:
         print(f'{below_root(exe)}: {mib(exe.stat().st_size)}')
         return
-    for dll in dlls:   # dynamic SDL3 (zlib) and its libiconv (LGPL, unmodified DLL), found next to karpur.exe
+    for dll in dlls:   # dynamic SDL3 (zlib) and its libiconv (LGPL, unmodified DLL), found next to pokinative.exe
         shutil.copy2(dll, exe.parent / dll.name)
     copy_fallback_fonts(exe.parent)
     sections, image = pe_sections(exe) if WIN else elf_sections(exe)

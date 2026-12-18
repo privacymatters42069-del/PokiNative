@@ -1,16 +1,16 @@
 using System.Diagnostics;
 using System.Reflection;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 static class Program
 {
-    // The launcher's version (KarPurLauncher.csproj <Version>), shown top left and compared with GitHub releases.
+    // The launcher's version (PokiNativeLauncher.csproj <Version>), shown top left and compared with GitHub releases.
     public static readonly Version Current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 1, 0);
     public static string Version => Current.Revision > 0 ? Current.ToString(4) : Current.ToString(3);
     static readonly Assembly LauncherAssembly = Assembly.GetExecutingAssembly();
-    static readonly string? BuildLabel = Metadata("KarPurBuildLabel");
-    static readonly string? SourceRevision = Metadata("KarPurSourceRevision");
+    static readonly string? BuildLabel = Metadata("PokiNativeBuildLabel");
+    static readonly string? SourceRevision = Metadata("PokiNativeSourceRevision");
 
     static string? Metadata(string key) => LauncherAssembly.GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(attribute => attribute.Key == key)?.Value;

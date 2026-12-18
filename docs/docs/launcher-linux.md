@@ -20,7 +20,7 @@ Then start it:
 ./PokiNative-0.4.6.1-linux-x86_64.AppImage
 ```
 
-Developers testing a locally built folder package should extract the entire archive and start `linux-x64/KarPur-Launcher-Linux`. Keep `linux-x64/payload.zip` beside the executable. A launcher copied on its own from `bin/Release` cannot install the game. The folder archive is not a separate public release download.
+Developers testing a locally built folder package should extract the entire archive and start `linux-x64/PokiNative-Launcher-Linux`. Keep `linux-x64/payload.zip` beside the executable. A launcher copied on its own from `bin/Release` cannot install the game. The folder archive is not a separate public release download.
 
 If your system cannot mount AppImages with FUSE, use the extraction fallback:
 
@@ -34,9 +34,9 @@ In **Setup**, choose an installation folder and select your own base game, updat
 
 The AppImage includes Python 3.14 and its required packages, SDL3, hactool, the shader translator, a portable Zig/Clang compiler, Ninja, and the Vulkan, Opus, VPX, and Zstd development libraries needed to build the game. Installing the game on Steam Deck does not require `apt` or `pacman` commands. The first build still needs time and free disk space. Graphics output uses your system's Vulkan driver.
 
-The installation folder needs at least 30 GB of free space. The game, generated code, and saves stay in that writable folder. Launcher preferences are saved at `$XDG_CONFIG_HOME/karpur-linux/launcher.json`, or `~/.config/karpur-linux/launcher.json` when `XDG_CONFIG_HOME` is unset. Only paths are saved for the selected game files.
+The installation folder needs at least 30 GB of free space. The game, generated code, and saves stay in that writable folder. Launcher preferences are saved at `$XDG_CONFIG_HOME/pokinative-linux/launcher.json`, or `~/.config/pokinative-linux/launcher.json` when `XDG_CONFIG_HOME` is unset. Only paths are saved for the selected game files.
 
-After a successful build, **Play** starts `build/game/karpur`. The launcher also places a runnable `KarPur-Linux-Launcher.AppImage` in the installation folder and creates application-menu and desktop shortcuts. To use an existing Linux installation, select its project folder in **Setup**. It must have the same `build/game` and `build/profile` structure.
+After a successful build, **Play** starts `build/game/pokinative`. The launcher also places a runnable `PokiNative-Linux-Launcher.AppImage` in the installation folder and creates application-menu and desktop shortcuts. To use an existing Linux installation, select its project folder in **Setup**. It must have the same `build/game` and `build/profile` structure.
 
 ## RecompLauncher
 
@@ -60,7 +60,7 @@ The `0.4.6.1` tag starts the GitHub Actions build. After checks pass, Actions cr
 
 ## Settings and saves
 
-Settings are written to `build/game/karpur.ini` while preserving existing comments and other values. Window size selects the display size; Render scale selects the game's image size on a supported Violet 4.0.0 build. Choices include 800×450 through 3840×2160 and experimental wide, tall and portrait shapes. The former Steam Deck experiments for `MEMORY=import` and compute shader translation have been removed. Old values in `launcher.json` no longer affect game launches.
+Settings are written to `build/game/pokinative.ini` while preserving existing comments and other values. Window size selects the display size; Render scale selects the game's image size on a supported Violet 4.0.0 build. Choices include 800×450 through 3840×2160 and experimental wide, tall and portrait shapes. The former Steam Deck experiments for `MEMORY=import` and compute shader translation have been removed. Old values in `launcher.json` no longer affect game launches.
 
 For a **new game**, leave Render scale at **1920×1080 through character creation**. The character preview and ID photo can be misplaced or absent at other internal resolutions. After character creation, change Render scale and restart the game. The window may still be set to a different size during setup.
 

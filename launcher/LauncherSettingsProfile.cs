@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 internal sealed class LauncherSettingsProfile
 {
@@ -75,7 +75,7 @@ internal sealed class LauncherSettingsProfile
     string WritableLocalFile()
     {
         string directory = Path.GetDirectoryName(sidecarFile)!;
-        string probe = Path.Combine(directory, ".karpur-settings-" + Guid.NewGuid().ToString("N"));
+        string probe = Path.Combine(directory, ".pokinative-settings-" + Guid.NewGuid().ToString("N"));
         try
         {
             Directory.CreateDirectory(directory);

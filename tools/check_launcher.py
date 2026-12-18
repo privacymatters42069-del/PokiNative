@@ -7,7 +7,7 @@ has the story of each):
   settings   every key the runtime reads with cfg_value / cfg_int / cfg_double / cfg_bool has a row in the settings
              table of runtime/cfg.c. Without one those four kill the game the moment the environment variable is
              unset - which is every launcher start, and never a command-line test.
-  keys       every key the launcher writes to karpur.ini, and every row of the table, is in cfg.c's `known` list.
+  keys       every key the launcher writes to pokinative.ini, and every row of the table, is in cfg.c's `known` list.
   tools      every script the build runs exists, and imports with Python's isolated mode, which is how a build
              started by the launcher may run: a script that imports a neighbour without saying where it lives
              compiles for an hour and then stops.
@@ -68,7 +68,7 @@ def strict_reads():
 
 
 def launcher_keys():
-    """{key: section} for every key the launcher writes to karpur.ini."""
+    """{key: section} for every key the launcher writes to pokinative.ini."""
     out = {}
     for directory in (LAUNCHER, ROOT / 'launcher-linux'):
         for p in sorted(directory.glob('*.cs')):
@@ -177,7 +177,7 @@ def game_start_paths():
 
 def shortcut_icon_problems():
     builder = (LAUNCHER / 'Builder.cs').read_text(encoding='utf-8')
-    project = (LAUNCHER / 'KarPurLauncher.csproj').read_text(encoding='utf-8')
+    project = (LAUNCHER / 'PokiNativeLauncher.csproj').read_text(encoding='utf-8')
     problems = []
     for edition in ('violet', 'scarlet'):
         if not (LAUNCHER / 'assets' / f'icon-{edition}.png').is_file():
@@ -282,14 +282,14 @@ def build_phase_timing_problems():
 
 def updater_asset_problems():
     source = (LAUNCHER / 'Updater.cs').read_text(encoding='utf-8')
-    expected = 'const string Asset = "KarPur-Launcher-Windows-x86_x64.exe";'
+    expected = 'const string Asset = "PokiNative-Launcher-Windows-x86_x64.exe";'
     return [] if expected in source else ['Windows updater does not look for the published release asset']
 
 
 def performance_preset_problems():
     source = (LAUNCHER / 'PerformancePresets.cs').read_text(encoding='utf-8')
     windows = (LAUNCHER / 'MainForm.cs').read_text(encoding='utf-8')
-    linux_project = (ROOT / 'launcher-linux' / 'KarPurLauncher.Linux.csproj').read_text(encoding='utf-8')
+    linux_project = (ROOT / 'launcher-linux' / 'PokiNativeLauncher.Linux.csproj').read_text(encoding='utf-8')
     linux = (ROOT / 'launcher-linux' / 'MainWindow.cs').read_text(encoding='utf-8')
     problems = []
     for name in ('Balanced', 'Performance', 'Quality'):
@@ -516,7 +516,7 @@ def main():
     check('Build phase timings', build_phase_timing_problems(),
           'launcher.log records durations for setup phases and build steps')
     check('Windows updater asset', updater_asset_problems(),
-          'release checks find KarPur-Launcher-Windows-x86_x64.exe')
+          'release checks find PokiNative-Launcher-Windows-x86_x64.exe')
     check('Performance presets', performance_preset_problems(),
           'Balanced, Performance and Quality are consistent across both launchers')
     check('F1 menu presets', f1_menu_preset_problems(),
@@ -607,7 +607,7 @@ def main():
           'local documentation copies and generated .NET output stay out of launcher payloads')
 
     # Build properties that are wrong for a WinForms program the player types into.
-    proj = (LAUNCHER / 'KarPurLauncher.csproj').read_text(encoding='utf-8')
+    proj = (LAUNCHER / 'PokiNativeLauncher.csproj').read_text(encoding='utf-8')
     wrong = []
     if re.search(r'<InvariantGlobalization>\s*true\s*</InvariantGlobalization>', proj):
         wrong.append('InvariantGlobalization is true: switching keyboard layout over a text box throws')

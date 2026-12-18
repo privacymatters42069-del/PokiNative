@@ -1,14 +1,14 @@
 # Feedback from the launcher's Feedback tab (launcher/Feedback.cs). The launcher opens this form with every field filled
 # in through the URL (?template=feedback.yml&launcher=...), so the field ids below must match the launcher's.
 name: Feedback
-description: How KarPur runs on your PC (the launcher fills this in for you)
+description: How PokiNative runs on your PC (the launcher fills this in for you)
 title: "[Feedback] "
 labels: ["feedback"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for testing KarPur! Please check the fields and press **Submit new issue**.
+        Thanks for testing PokiNative! Please check the fields and press **Submit new issue**.
         This report is public: do not paste your keys, dumps or anything personal.
   - type: input
     id: launcher

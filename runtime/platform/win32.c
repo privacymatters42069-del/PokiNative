@@ -587,9 +587,9 @@ uint64_t plat_mem_written(uint64_t addr, uint64_t n, uint64_t *pages, uint64_t m
 }
 
 static int (*fault_hook)(uint64_t addr);
-static int (*access_hook)(uint64_t addr, uintptr_t rip, int write);   // KarPur: plat_mem_access_hook
+static int (*access_hook)(uint64_t addr, uintptr_t rip, int write);   // PokiNative: plat_mem_access_hook
 
-// A read or write access violation goes to the access hook (KarPur), a write one (ExceptionInformation[0] == 1) then
+// A read or write access violation goes to the access hook (PokiNative), a write one (ExceptionInformation[0] == 1) then
 // to the write hook; registered first, before the crash handler.
 static LONG CALLBACK fault_veh(EXCEPTION_POINTERS *ep) {
     const EXCEPTION_RECORD *er = ep->ExceptionRecord;
@@ -609,7 +609,7 @@ void plat_mem_fault_hook(int (*fn)(uint64_t addr)) {
     AddVectoredExceptionHandler(1, fault_veh);
 }
 
-// ---- KarPur write watch (plat_write_watch): the page is read-only; a write to it faults, ww_fn learns who wrote, and
+// ---- PokiNative write watch (plat_write_watch): the page is read-only; a write to it faults, ww_fn learns who wrote, and
 // the writing instruction runs once more with the page writable and the trap flag set, whose single-step exception
 // protects the page again. Writes another thread makes in that short window are missed (it is a diagnostic).
 static volatile uint64_t ww_page;
@@ -656,7 +656,7 @@ int plat_write_watch(uint64_t page, int reads, void (*fn)(uint64_t addr, uintptr
 static void (*crash_fn)(const PlatCrash *c);
 void (*plat_fault_extra)(char *buf, size_t n);
 
-// KarPur: a fault in another module (a graphics driver) is left to that module's handlers, but the first few are
+// PokiNative: a fault in another module (a graphics driver) is left to that module's handlers, but the first few are
 // written to stderr with the module, the offset, the thread's name and the return addresses in this executable on
 // the stack, so a crash inside the driver says which call of ours led there. A first-chance exception a driver
 // handles itself shows up here too, hence "may be handled". Addresses and names only.
@@ -691,8 +691,8 @@ static void foreign_fault_note(EXCEPTION_POINTERS *ep, const char *what, uintptr
     USHORT n = RtlCaptureStackBackTrace(0, 62, f, NULL);
     for (USHORT i = 0, k = 0; i < n && k < 12; i++)
         if ((uintptr_t)f[i] - (uintptr_t)self->lpBaseOfDll < self->SizeOfImage)
-            fprintf(stderr, "[host]   called from karpur+%#llx\n", (unsigned long long)((uintptr_t)f[i] - (uintptr_t)self->lpBaseOfDll)), k++;
-    // KarPur: a call through a null pointer (rip 0) leaves no frame to walk: the first 24 stack words that point into
+            fprintf(stderr, "[host]   called from pokinative+%#llx\n", (unsigned long long)((uintptr_t)f[i] - (uintptr_t)self->lpBaseOfDll)), k++;
+    // PokiNative: a call through a null pointer (rip 0) leaves no frame to walk: the first 24 stack words that point into
     // a loaded module (return addresses, most likely), with the module's name and offset (Streamline, 2026-11-08)
     if (rip < 0x10000 || getenv("TOTK_FAULT_STACK")) {   // (TOTK_FAULT_STACK=1: for every foreign fault)
         const uintptr_t *sp = (const uintptr_t *)(uintptr_t)ep->ContextRecord->Rsp;

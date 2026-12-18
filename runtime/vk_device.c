@@ -69,13 +69,13 @@ static int create_instance(void) {
         rt_log("vk: TOTK_VK_VALIDATION set but %s is not installed; continuing without", layers[0]);
         validate = 0;
     }
-    slfg_start();   // KarPur TOTK_FRAMEGEN: Streamline creates the instance and device (vk_slfg.cpp)
+    slfg_start();   // PokiNative TOTK_FRAMEGEN: Streamline creates the instance and device (vk_slfg.cpp)
     // with Streamline the debug-utils extension is on (its plugins name their resources and mark their work with it)
     if (validate || slfg_active()) ext[n_ext++] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
-    slfg_instance_exts(ext, &n_ext, 24);   // KarPur TOTK_FRAMEGEN: what Streamline's features need
-    vk_dlaa_instance_exts(ext, &n_ext, 24);   // KarPur TOTK_DLAA: what NGX needs
-    VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "KarPur",
-                             .pEngineName = "KarPur", .apiVersion = VK_API_VERSION_1_3};
+    slfg_instance_exts(ext, &n_ext, 24);   // PokiNative TOTK_FRAMEGEN: what Streamline's features need
+    vk_dlaa_instance_exts(ext, &n_ext, 24);   // PokiNative TOTK_DLAA: what NGX needs
+    VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "PokiNative",
+                             .pEngineName = "PokiNative", .apiVersion = VK_API_VERSION_1_3};
     VkInstanceCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app,
                                .enabledExtensionCount = n_ext, .ppEnabledExtensionNames = ext,
                                .enabledLayerCount = validate ? 1 : 0, .ppEnabledLayerNames = layers};
@@ -216,7 +216,7 @@ typedef struct {
     VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gpl;
     VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT fbl;
     VkPhysicalDeviceDynamicRenderingLocalReadFeaturesKHR lr;
-    VkPhysicalDeviceOpticalFlowFeaturesNV of;   // KarPur TOTK_FRAMEGEN: DLSS-G's native optical flow
+    VkPhysicalDeviceOpticalFlowFeaturesNV of;   // PokiNative TOTK_FRAMEGEN: DLSS-G's native optical flow
 } FeatureChain;
 
 static void rebar_report(int has_placed);
@@ -274,12 +274,12 @@ static int create_device(void) {
         gpl_link = tail;
         CHAIN(gpl, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT);
     }
-    int has_placed = has_ext(ep, ne, "VK_EXT_map_memory_placed");   // KarPur: reported after creation (rebar_report)
+    int has_placed = has_ext(ep, ne, "VK_EXT_map_memory_placed");   // PokiNative: reported after creation (rebar_report)
     free(ep);
 
     // The driver fills the chain with what it supports; the same chain then enables all of it (robustBufferAccess
     // stays on: guest shaders index constant buffers freely and out-of-range reads must stay harmless).
-    // KarPur TOTK_FRAMEGEN: DLSS-G's optical flow runs natively on a queue of its own (in Streamline's interop mode,
+    // PokiNative TOTK_FRAMEGEN: DLSS-G's optical flow runs natively on a queue of its own (in Streamline's interop mode,
     // without it, the driver faulted while DLSS-G cloned the swapchain's images, 2026-11-08)
     int want_of = slfg_manual() && has_ext(ep, ne, VK_NV_OPTICAL_FLOW_EXTENSION_NAME);
     if (want_of) CHAIN(of, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_OPTICAL_FLOW_FEATURES_NV);
@@ -321,7 +321,7 @@ static int create_device(void) {
     }
 
     float prio[16] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
-    // KarPur TOTK_FRAMEGEN: Streamline's queues after KarPur's: extra graphics queues in the graphics family, compute
+    // PokiNative TOTK_FRAMEGEN: Streamline's queues after PokiNative's: extra graphics queues in the graphics family, compute
     // queues in a compute-only family when there is one (else the graphics family)
     uint32_t sl_gfx = 0, sl_comp = 0, comp_family = g_vk.gfx_family, comp_index = 0;
     slfg_extra_queues(&sl_gfx, &sl_comp);
@@ -367,8 +367,8 @@ static int create_device(void) {
         qi[nqi++] = (VkDeviceQueueCreateInfo){.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
                                               .queueFamilyIndex = of_family, .queueCount = 1, .pQueuePriorities = prio};
     free(qfp);
-    vk_dlaa_device_exts(ep, ne, ext, &n_ext, 48);   // KarPur TOTK_DLAA: what NGX needs
-    slfg_device_exts(ep, ne, ext, &n_ext, 48);      // KarPur TOTK_FRAMEGEN: what Streamline's features need
+    vk_dlaa_device_exts(ep, ne, ext, &n_ext, 48);   // PokiNative TOTK_DLAA: what NGX needs
+    slfg_device_exts(ep, ne, ext, &n_ext, 48);      // PokiNative TOTK_FRAMEGEN: what Streamline's features need
     VkDeviceCreateInfo di = {.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &c->f2, .queueCreateInfoCount = nqi,
                              .pQueueCreateInfos = qi, .enabledExtensionCount = n_ext, .ppEnabledExtensionNames = ext};
     VkResult r = vkCreateDevice(g_vk.phys, &di, NULL, &g_vk.device);
@@ -390,8 +390,8 @@ static int create_device(void) {
                                           (g_vk.has_memory_budget ? VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT : 0),
                                  .pDeviceMemoryCallbacks = vk_headroom_callbacks()};
     if ((r = vmaCreateAllocator(&ai, &g_vk.vma)) != VK_SUCCESS) { rt_log("vk: vmaCreateAllocator failed (%d)", (int)r); return 0; }
-    vk_dlaa_init(g_vk.instance, g_vk.phys, g_vk.device);   // KarPur TOTK_DLAA (logged)
-    slfg_device_ready(g_vk.instance, g_vk.phys, g_vk.device, g_vk.gfx_family, 1, comp_family, comp_index, of_family);   // KarPur TOTK_FRAMEGEN
+    vk_dlaa_init(g_vk.instance, g_vk.phys, g_vk.device);   // PokiNative TOTK_DLAA (logged)
+    slfg_device_ready(g_vk.instance, g_vk.phys, g_vk.device, g_vk.gfx_family, 1, comp_family, comp_index, of_family);   // PokiNative TOTK_FRAMEGEN
 
     VkSemaphoreTypeCreateInfo st = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
                                     .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE, .initialValue = 0};
@@ -405,7 +405,7 @@ static int create_device(void) {
     return 1;
 }
 
-// KarPur: what the device offers for keeping guest pools in VRAM that the CPU writes directly (Resizable BAR):
+// PokiNative: what the device offers for keeping guest pools in VRAM that the CPU writes directly (Resizable BAR):
 // device-local memory types that are also host-visible and their heap size (about 256 MiB without Resizable BAR, the
 // whole VRAM with it), and VK_EXT_map_memory_placed, which maps such memory at an address the caller chooses (the
 // guest pools sit at fixed addresses). Report only; nothing uses it yet (docs/progress.md 2026-11-03). The structures

@@ -234,7 +234,7 @@ def main():
              'romfs_size': image.stat().st_size, 'romfs_sha256': digest,
              'files': [{'path': p, 'offset': o, 'size': s} for p, o, s in files]}, indent=1) + '\n', encoding='utf-8')
 
-    lines = ['=' * 26 + ' KarPur RomFS report ' + '=' * 25,
+    lines = ['=' * 26 + ' PokiNative RomFS report ' + '=' * 25,
              f'RomFS image: {image.stat().st_size / 2**30:.2f} GiB, {len(files)} files, sha256 {digest[:16]}',
              'Top-level folders (files, GiB):']
     tops = Counter()

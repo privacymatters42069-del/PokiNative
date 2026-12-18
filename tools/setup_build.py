@@ -7,7 +7,7 @@ goes on where it stopped; changed inputs start it over.
 
 Output for the launcher, one line each: "STEP <n> <total> <key>" when a step begins, "PERCENT <0-100>" within a step,
 "PLAN <step,step,...>" first (only the steps this run needs: a
-second run redoes what is missing or changed, which is the launcher's Repair and update), "LOG <text>" for everything the tools print (also in build/setup.log), "DONE <path of karpur.exe>" at the end, or
+second run redoes what is missing or changed, which is the launcher's Repair and update), "LOG <text>" for everything the tools print (also in build/setup.log), "DONE <path of pokinative.exe>" at the end, or
 "ERROR <step> <text>" and exit code 1. When an input the player chose is wrong (a firmware without the font titles),
 "INPUT <input> <reason>" (input: firmware) comes right before the ERROR line, so a launcher can name that input and show
 the reason alone. No key values are ever printed.
@@ -39,7 +39,7 @@ import nup  # noqa: E402
 STATE = ROOT / 'build' / 'setup_state.json'
 LOG = ROOT / 'build' / 'setup.log'
 WIN = os.name == 'nt'
-EXE = ROOT / 'build' / 'game' / ('karpur.exe' if WIN else 'karpur')
+EXE = ROOT / 'build' / 'game' / ('pokinative.exe' if WIN else 'pokinative')
 HACTOOL = ROOT / 'toolchain' / 'hactool' / ('hactool.exe' if WIN else 'hactool')
 XLATE = ROOT / 'build' / 'xlate' / ('totk_xlate.exe' if WIN else 'totk_xlate')
 LINUX_PREFIX = ROOT / 'toolchain' / 'linux'
@@ -190,11 +190,11 @@ def menu():
 
 
 def icon(py, env):
-    """The game's own icon for karpur.exe (tools/game_icon.py); without it the exe just has none."""
+    """The game's own icon for pokinative.exe (tools/game_icon.py); without it the exe just has none."""
     try:
         run('icon', [py, 'tools/game_icon.py'], env)
     except StepError as e:
-        out(f'LOG warning: no icon for karpur.exe ({e})')
+        out(f'LOG warning: no icon for pokinative.exe ({e})')
 
 
 def lift_progress(line):
@@ -220,7 +220,7 @@ def shader_progress(line):
 def shaders(env):
     """Every shader of the game, prepared ahead (docs/progress.md, shader pre-build): the shader census unpacks the
     game's data with its own decoder and writes the seed (all programs of its BNSH containers, the player's own data,
-    next to karpur.exe); karpur.exe --prepare-shaders translates them and builds them into the driver's cache, restarting
+    next to pokinative.exe); pokinative.exe --prepare-shaders translates them and builds them into the driver's cache, restarting
     itself if the driver crashes on one. The game still runs without it (shaders then build at their first draw), so a
     failure here is logged and the build goes on."""
     try:
@@ -247,7 +247,7 @@ STEP_INPUTS = {
     'icon': ['tools/game_icon.py'],
     'lift': ['recomp/**/*.py', 'tools/lift.py'],
     'build': ['runtime/**/*', 'tools/build_game.py', 'tools/romfs_index.py'],
-    # Only what decides the seed, the translations and the prepared list: a rebuild of karpur.exe for any other
+    # Only what decides the seed, the translations and the prepared list: a rebuild of pokinative.exe for any other
     # runtime change alone must not redo the census, the translations and the driver warm (issue #137: hours on
     # every update). The game files are covered by the fingerprint reset in main(); vk_pipeline.c by its library
     # state, vk_caps.c by the host answers mixed into the translator identity (gfx_shader.c) and the shipped
@@ -283,8 +283,8 @@ GAMES = {'01008F6008C5E000': 'violet', '0100A3D008C5C000': 'scarlet'}
 
 def inputs_hash(step):
     h = hashlib.sha256()
-    if step == 'build' and os.environ.get('KARPUR_LAUNCHER_VERSION'):
-        for key in ('KARPUR_LAUNCHER_VERSION', 'KARPUR_BUILD_LABEL'):
+    if step == 'build' and os.environ.get('POKINATIVE_LAUNCHER_VERSION'):
+        for key in ('POKINATIVE_LAUNCHER_VERSION', 'POKINATIVE_BUILD_LABEL'):
             h.update(key.encode() + b'\0' + os.environ.get(key, '').encode() + b'\0')
     for pattern in STEP_INPUTS.get(step, []):
         for f in sorted(ROOT.glob(pattern)):
@@ -387,7 +387,7 @@ def linux_toolchain():
 def build_native(py, env):
     command = [py, 'tools/build_game.py']
     if not WIN and ZIG.is_file():
-        env['KARPUR_PORTABLE_ZIG'] = '1'
+        env['POKINATIVE_PORTABLE_ZIG'] = '1'
         env['ZIG_GLOBAL_CACHE_DIR'] = str(ROOT / 'build' / 'zig-cache')
         command += ['--toolchain', PORTABLE, '--ninja', PORTABLE / 'bin' / 'ninja', '--deps', PORTABLE_DEPS]
     run('build', command, env, ninja_progress)
@@ -400,7 +400,7 @@ def build_native(py, env):
 def lift_native(py, env):
     command = [py, 'tools/lift.py', '--patches', 'build/sv_host_targets.txt']
     if ZIG.is_file() and not WIN:
-        env['KARPUR_PORTABLE_ZIG'] = '1'
+        env['POKINATIVE_PORTABLE_ZIG'] = '1'
         env['ZIG_GLOBAL_CACHE_DIR'] = str(ROOT / 'build' / 'zig-cache')
         command += ['--clang', PORTABLE / 'bin' / 'clang', '--ninja', PORTABLE / 'bin' / 'ninja']
     run('lift', command, env, lift_progress)
@@ -427,13 +427,13 @@ def main():
     ucrt = MSYS / 'ucrt64'
     env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8')
     if WIN:
-        env['KARPUR_UCRT'] = str(ucrt)
+        env['POKINATIVE_UCRT'] = str(ucrt)
     else:
-        env.pop('KARPUR_UCRT', None)
+        env.pop('POKINATIVE_UCRT', None)
         if ZIG.is_file():
-            env.pop('KARPUR_LINUX_PREFIX', None)
+            env.pop('POKINATIVE_LINUX_PREFIX', None)
         else:
-            env['KARPUR_LINUX_PREFIX'] = str(LINUX_PREFIX)
+            env['POKINATIVE_LINUX_PREFIX'] = str(LINUX_PREFIX)
     py = sys.executable
     actions = {
         'check': lambda: check(a),

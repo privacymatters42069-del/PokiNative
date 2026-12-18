@@ -1115,7 +1115,7 @@ static uint32_t open_file(uint64_t *out, const char *path, int mode) {
     rt_fatal("fs: host file handle table full (%d)", NFILES);
 }
 
-// KarPur: file reads land in guest memory through the kernel (ReadFile), and the write watch the VRAM mirrors and
+// PokiNative: file reads land in guest memory through the kernel (ReadFile), and the write watch the VRAM mirrors and
 // texture checks rely on may not see kernel writes. Violet streams an area's meshes and textures this way while the
 // player walks: new areas flickered, lost objects and showed wrong tree textures until a reload (2026-11-02). With
 // TOTK_READ_MARK=1 every read buffer is marked written for the back end (nvn_guest_written), as a host write.
@@ -1166,7 +1166,7 @@ static uint32_t write_file(uint64_t h, int64_t offset, const void *buffer, uint6
     if (!plat_file_id(f, &id)) rt_fatal("fs: host save size");
     if ((uint64_t)offset + size > id.size && !(mode & FS_OPEN_APPEND)) return FS_R_APPEND_REQUIRED;
     if (file->save) save_touched();
-    mem_rbw_release((uintptr_t)buffer, size);   // KarPur: the kernel's read of an inaccessible page would fail
+    mem_rbw_release((uintptr_t)buffer, size);   // PokiNative: the kernel's read of an inaccessible page would fail
     for (uint64_t done = 0; done < size;) {
         uint32_t chunk = size - done > 0x40000000 ? 0x40000000 : (uint32_t)(size - done);
         int64_t put = plat_file_pwrite(f, (const uint8_t *)buffer + done, chunk, (uint64_t)offset + done);
@@ -1342,7 +1342,7 @@ static void close_directory(uint64_t h) {
 // and ApplicationId are 8-byte structs passed in one register; Uid, ReadOption and WriteOption by reference.
 #define I32(i) ((int32_t)arg_x(c, i))
 #define I64(i) ((int64_t)arg_x(c, i))
-// KarPur: a failed open or entry query is logged (at most 200 lines a run) with path, result and caller, so a file the
+// PokiNative: a failed open or entry query is logged (at most 200 lines a run) with path, result and caller, so a file the
 // game expects and does not get shows up without TOTK_TRACE=fs. Games probe for optional files too, so not every
 // line is a fault.
 static void fs_failed(Cpu *c, const char *what, const char *path, uint32_t r) {
@@ -1487,10 +1487,10 @@ static void ov_read_cache_list(Cpu *c) { ret_x(c, read_cache_list(arg_p(c, 0), a
 static void ov_close_cache_list(Cpu *c) { close_cache_list(arg_x(c, 0)); }
 // The fs priority only orders I/O inside the system fs process; host I/O is unordered.
 static void ov_set_priority(Cpu *c) { (void)c; }
-// KarPur: nn::fs::SetAllocator(alloc, free) hands the SDK's file-system client its heap. Every nn::fs call the game
+// PokiNative: nn::fs::SetAllocator(alloc, free) hands the SDK's file-system client its heap. Every nn::fs call the game
 // makes is served by this file, so that client never runs; and the SDK's own SetAllocator would first ask fsp-srv
 // whether access logging is on (Scarlet/Violet's nninitStartup), a service the runtime does not serve.
-// KarPur, Scarlet/Violet's other nn::fs calls:
+// PokiNative, Scarlet/Violet's other nn::fs calls:
 // Result EnsureSaveData(const account::Uid &): MountSaveData creates the save directory on first use
 static void ov_ensure_save(Cpu *c) { (void)c; ret_x(c, 0); }
 // bool IsSaveDataExisting(const account::Uid &): the overload for the running application

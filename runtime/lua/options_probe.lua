@@ -1,6 +1,6 @@
--- KarPur: what the game's options page holds and calls when it opens, as a report of names and numbers, to reuse
+-- PokiNative: what the game's options page holds and calls when it opens, as a report of names and numbers, to reuse
 -- the page for the PC settings (docs/progress.md 2026-11-04). Run with TOTK_LUA_MOD=1
--- TOTK_LUA_MOD_FILE=C:\KarPur\repo\runtime\lua\options_probe.lua, then open X menu > Options once.
+-- TOTK_LUA_MOD_FILE=C:\PokiNative\repo\runtime\lua\options_probe.lua, then open X menu > Options once.
 -- find_options.lua named the classes: C9813692A25E9E386 (the page; its constructor builds the entries with numId,
 -- startNum, defaultId, menuName, infoName, selectMax, detailSelect, buttonType), C0FD26BFB981E066D (uses selectMax:
 -- a row?), C326BD36502E320DE (opens view_option_00), C53C7322A79AC43BA and C3EE83BE9E031B7C8 (dialogs).
@@ -8,8 +8,8 @@
 -- and (run 3) the calls into the native tables (globals c + 8 hex digits) inside the methods that change a value or
 -- close the page, each followed by the page's numbers and every entry's numId: change a value, close the page and
 -- confirm saving, to see where the values live and how they get saved.
-if rawget(_G, "KARPUR_OPTIONS_PROBE") then return "options_probe: already set in this Lua state" end
-rawset(_G, "KARPUR_OPTIONS_PROBE", true)
+if rawget(_G, "POKINATIVE_OPTIONS_PROBE") then return "options_probe: already set in this Lua state" end
+rawset(_G, "POKINATIVE_OPTIONS_PROBE", true)
 
 local CLASSES = { "C9813692A25E9E386", "C0FD26BFB981E066D", "C326BD36502E320DE", "C53C7322A79AC43BA",
                   "C3EE83BE9E031B7C8" }
@@ -38,7 +38,7 @@ local lines = 0
 local function dump(v, indent, depth)
   if lines > 300 then return end
   lines = lines + 1
-  print("KARPUR page " .. indent .. show(v))
+  print("POKINATIVE page " .. indent .. show(v))
   if type(v) ~= "table" or depth >= 3 then return end
   local keys = {}
   for k, e in pairs(v) do if type(e) ~= "function" then keys[#keys + 1] = k end end
@@ -49,7 +49,7 @@ local function dump(v, indent, depth)
   for _, k in ipairs(keys) do
     lines = lines + 1
     if lines > 300 then return end
-    print("KARPUR page " .. indent .. "  [" .. tostring(k) .. "]:")
+    print("POKINATIVE page " .. indent .. "  [" .. tostring(k) .. "]:")
     dump(rawget(v, k), indent .. "    ", depth + 1)
   end
 end
@@ -67,7 +67,7 @@ for name, tbl in pairs(_G) do
             local a, r, parts = table.pack(...), {}, {}
             for i = 1, a.n do parts[#parts + 1] = show(a[i]) end
             for i = 1, res.n do r[#r + 1] = show(res[i]) end
-            print(string.format("KARPUR trace %s.%s(%s) -> %s", name, fname, table.concat(parts, ", "),
+            print(string.format("POKINATIVE trace %s.%s(%s) -> %s", name, fname, table.concat(parts, ", "),
                                 table.concat(r, ", ")))
           end, ...)
           return table.unpack(res, 1, res.n)
@@ -97,7 +97,7 @@ local function values(label, self)
     local e = rawget(list, i)
     ids[#ids + 1] = tostring(type(e) == "table" and rawget(e, "numId"))
   end
-  print(string.format("KARPUR values after %s: page %s; numId %s", label, table.concat(own, " "),
+  print(string.format("POKINATIVE values after %s: page %s; numId %s", label, table.concat(own, " "),
                       table.concat(ids, " ")))
 end
 
@@ -111,7 +111,7 @@ local function wrap(owner, key, label, after)
     if n <= 3 then
       local a, parts = table.pack(...), {}
       for i = 1, a.n do parts[#parts + 1] = show(a[i]) end
-      print(string.format("KARPUR call %s (%d)(%s)", label, n, table.concat(parts, ", ")))
+      print(string.format("POKINATIVE call %s (%d)(%s)", label, n, table.concat(parts, ", ")))
     end
     -- run 3: native calls only inside the methods that change a value and that close the page (runs 1 and 2 showed
     -- the opening), to find where the page keeps its values and how it saves them
@@ -138,7 +138,7 @@ for _, cname in ipairs(CLASSES) do
         local e = rawget(list, i)
         local sel, labels = rawget(e, "detailSelect"), {}
         for j = 0, (type(sel) == "table" and rawget(sel, "length") or 0) - 1 do labels[#labels + 1] = show(rawget(sel, j)) end
-        print(string.format("KARPUR entry %d: %s info %s numId %s startNum %s defaultId %s selectMax %s buttonType %s: %s",
+        print(string.format("POKINATIVE entry %d: %s info %s numId %s startNum %s defaultId %s selectMax %s buttonType %s: %s",
                             i, show(e.menuName), show(e.infoName), show(e.numId), show(e.startNum), show(e.defaultId),
                             show(e.selectMax), show(e.buttonType), table.concat(labels, ", ")))
       end

@@ -31,7 +31,7 @@ BLOCKED_NAMES = {"main", "sdk", "rtld", "subsdk0", "subsdk1", "subsdk2", "main.n
 
 # The code generator writes this marker into every file it emits. Split so this
 # file does not carry the marker itself.
-GENERATED_MARKER = "KARPUR_" + "GENERATED_FROM_GAME_CODE"
+GENERATED_MARKER = "POKINATIVE_" + "GENERATED_FROM_GAME_CODE"
 
 # A prod.keys / title.keys line: a name containing key, kek or seed, then hex.
 KEY_LINE = re.compile(

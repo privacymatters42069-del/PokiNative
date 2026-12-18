@@ -24,7 +24,7 @@ Everything derived from the mod (the copied plugin, the capture, the patch set) 
 python tools/mod_plugin.py "path/to/Some_Mod" --name somemod
 ```
 
-On Linux, run it from the install folder with the install's Python and start `build/game/karpur`:
+On Linux, run it from the install folder with the install's Python and start `build/game/pokinative`:
 
 ```
 toolchain/python/bin/python3 tools/mod_plugin.py "path/to/Some_Mod" --name somemod

@@ -365,9 +365,9 @@ static void size_summary(double frames) {
     cur_psz = -1;
 }
 
-// KarPur: vk_exec_frame summed over its resets, so coverage.c can tell how much each F5 phase replayed.
+// PokiNative: vk_exec_frame summed over its resets, so coverage.c can tell how much each F5 phase replayed.
 static VkExecFrame exec_total;
-// KarPur: time of vk_exec_record on the replay thread: walking the records into Vulkan commands (pipelines, views and
+// PokiNative: time of vk_exec_record on the replay thread: walking the records into Vulkan commands (pipelines, views and
 // barriers made on the way included), and the mirror and uniform snapshot work around it (vk_mem_mirror_*, vk_usnap_*).
 static uint64_t replay_walk_ns, replay_sync_ns;
 
@@ -1118,7 +1118,7 @@ void vk_exec_pass_begin(VkExec *ex) {
         want[nwant] = t->image, wasp[nwant++] = i < 8 ? VK_IMAGE_ASPECT_COLOR_BIT : t->img->aspect;
     }
     pt_stamp(ex, PT_OTHER);
-    // KarPur TOTK_HOT_PASS: hot chunks this pass bound last time, copied into the mirror behind their own barriers
+    // PokiNative TOTK_HOT_PASS: hot chunks this pass bound last time, copied into the mirror behind their own barriers
     ex->recorded += vk_mem_hot_pass_begin(ex->cb, (uint64_t)(uintptr_t)ex->color[0].image ^
                                                       (uint64_t)(uintptr_t)ex->depth.image << 7 ^ (uint64_t)ex->pass_w << 20 ^ ex->pass_h);
     pass_barrier(ex, want, wasp, nwant);   // passes, clears, copies and dispatches see each other's results
@@ -1355,7 +1355,7 @@ static void set_rt(VkExec *ex, const p_set_rt *r) {
 
 // ---- command buffer parts
 // NVN starts the GPU as soon as commands are submitted; one Vulkan command buffer per submission starts it only after
-// the whole replay. Between passes, once TOTK_SPLIT_DRAWS (64, as TotK; KarPur off from 2026-11-01 to 2026-11-08) draws and dispatches were recorded since the
+// the whole replay. Between passes, once TOTK_SPLIT_DRAWS (64, as TotK; PokiNative off from 2026-11-01 to 2026-11-08) draws and dispatches were recorded since the
 // last part, the part goes to the queue (vk_sync_split) and the replay continues in a new command buffer. Only
 // command-buffer state is lost there (bindings and dynamic state: vk_exec_draw_new_cb, ex->dirty); barriers, layouts and
 // queries are not: a barrier's first scope is everything earlier in submission order, image layouts belong to the image,
@@ -1364,7 +1364,7 @@ static void set_rt(VkExec *ex, const p_set_rt *r) {
 // A part also spans at least TOTK_SPLIT_US (1000) of replay time: a split costs about 40 us of the render thread
 // (vkQueueSubmit2, a command buffer, the mirror prologue), and a fight frame of 2,000 draws made 15 parts on the 7900X;
 // a millisecond of recording is a fraction of a millisecond of GPU work, so the GPU still starts early.
-// KarPur: off from 2026-11-01 (Violet's trees flickered with parts) and on again since 2026-11-08 (test BT). Parts reach
+// PokiNative: off from 2026-11-01 (Violet's trees flickered with parts) and on again since 2026-11-08 (test BT). Parts reach
 // the GPU at once, without the window of the deferred submit, so CPU writes the game makes while the GPU reads an early
 // part miss the mirror; the chunks they hit turn hot (read from imported memory) after one late or racing write
 // (TOTK_HOT_LATE_SUBS, TOTK_RACE_SUBS, both 1 since then), and the flicker no longer showed. In towns the parts cut the
@@ -1426,7 +1426,7 @@ static void walk(VkExec *ex, const op_hdr *h, int depth) {
             const p_viewports *v = a;
             for (int i = 0; i < v->n && v->first + i < 16; i++)
                 if (v->first + i >= 0) memcpy(ex->vp[v->first + i], v->v[i], sizeof ex->vp[0]);
-            // KarPur diagnostic: several differing viewports in one call (the replay draws with viewport 0 only)
+            // PokiNative diagnostic: several differing viewports in one call (the replay draws with viewport 0 only)
             for (int i = 1; i < v->n && i < 16; i++)
                 if (memcmp(v->v[i], v->v[0], 4 * sizeof(float))) {
                     static int once;

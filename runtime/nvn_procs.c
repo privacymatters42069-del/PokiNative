@@ -27,7 +27,7 @@
 #undef nvnp_nvnDeviceGetProcAddress
 void nvnp_nvnDeviceGetProcAddress(Cpu *c);
 
-// KarPur: nvn_has_<name> is 0 here and 1 where NVN_API (nvn_api.h) defines the proc, so a lookup can tell a weak
+// PokiNative: nvn_has_<name> is 0 here and 1 where NVN_API (nvn_api.h) defines the proc, so a lookup can tell a weak
 // stand-in from an implementation. nvnDeviceGetProcAddress is defined below without NVN_API.
 #define NVN_PROC(n) __attribute__((weak)) const char nvn_has_##n = 0;
 #include "nvn_procs.inc"
@@ -54,7 +54,7 @@ void nvn_procs_register(void) {
     qsort(procs, (size_t)nprocs, sizeof *procs, by_name);
 }
 
-// KarPur: the game took the address of a proc without an implementation. Each such proc is logged once, with a running
+// PokiNative: the game took the address of a proc without an implementation. Each such proc is logged once, with a running
 // count, so one run lists every missing proc the game resolves instead of stopping at the first one it calls.
 static void proc_missing(const Proc *p) {
     static PlatMutex lock = PLAT_MUTEX_INIT;

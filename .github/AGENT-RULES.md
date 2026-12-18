@@ -1,4 +1,4 @@
-# Unified Agent Rules for KarPur / PokiNative
+# Unified Agent Rules for PokiNative
 
 **All AI agents (Copilot, Claude, and others) must follow these rules first.** These are the canonical rules for this repository. This document merges Copilot SDK rules, Claude rules, and project-specific conventions into one authoritative source.
 
@@ -19,7 +19,7 @@
 
 ## Project Overview
 
-**KarPur / PokiNative** statically recompiles the Nintendo Switch ARM64 code of *Pokémon Scarlet & Violet* into a native Windows x86-64 executable, with an experimental Linux build and Vulkan renderer.
+**PokiNative** statically recompiles the Nintendo Switch ARM64 code of *Pokémon Scarlet & Violet* into a native Windows x86-64 executable, with an experimental Linux build and Vulkan renderer.
 
 ### Key Technologies
 - C and generated C, C++, Python, C#/.NET, Vulkan, and GitHub Actions

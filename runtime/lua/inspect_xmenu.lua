@@ -1,5 +1,5 @@
--- KarPur: what each method of the main menu's classes works with, as a report of names.
--- Run with TOTK_LUA_MOD=1 TOTK_LUA_MOD_FILE=C:\KarPur\repo\runtime\lua\inspect_xmenu.lua
+-- PokiNative: what each method of the main menu's classes works with, as a report of names.
+-- Run with TOTK_LUA_MOD=1 TOTK_LUA_MOD_FILE=C:\PokiNative\repo\runtime\lua\inspect_xmenu.lua
 -- find_menu.lua (2026-11-03) found the main menu class C2F32EE4ECA8A9B15 (its constructor body `super` builds the
 -- button lists) and C4D2B1CB8AD9685C7 (a method uses N_dlc_00). For the constructor and every prototype method of
 -- these classes this lists the name-like strings in the function's bytecode (string.dump): pane and label names,

@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace KarPurLinux;
+namespace PokiNativeLinux;
 
 sealed record LinuxRelease(Version Version, string AssetName, string DownloadUrl, string? ChecksumUrl, string PageUrl);
 
@@ -12,16 +12,16 @@ static class Updates
     static HttpClient Client(TimeSpan timeout)
     {
         var http = new HttpClient { Timeout = timeout };
-        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("KarPur-Linux", Program.Version));
+        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("PokiNative-Linux", Program.Version));
         return http;
     }
 
     internal static bool IsSupportedAppImageAsset(string name) =>
         name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase) &&
         (name.StartsWith("PokiNative-", StringComparison.OrdinalIgnoreCase) ||
-         name.StartsWith("KarPur-Linux-Launcher", StringComparison.OrdinalIgnoreCase) ||
-         name.StartsWith("KarPur-Launcher-Linux", StringComparison.OrdinalIgnoreCase) ||
-         name.StartsWith("KarPur-SteamDeck-Installer", StringComparison.OrdinalIgnoreCase));
+         name.StartsWith("PokiNative-Linux-Launcher", StringComparison.OrdinalIgnoreCase) ||
+         name.StartsWith("PokiNative-Launcher-Linux", StringComparison.OrdinalIgnoreCase) ||
+         name.StartsWith("PokiNative-SteamDeck-Installer", StringComparison.OrdinalIgnoreCase));
 
     public static async Task<LinuxRelease?> Latest(CancellationToken token = default)
     {
@@ -71,7 +71,7 @@ static class Updates
         root = Path.GetFullPath(root);
         if (root == "/") throw new IOException("Choose a PokiNative installation folder first.");
         Directory.CreateDirectory(root);
-        string target = Path.Combine(root, "KarPur-Linux-Launcher.AppImage");
+        string target = Path.Combine(root, "PokiNative-Linux-Launcher.AppImage");
         string temporary = target + ".download";
         using var http = Client(TimeSpan.FromMinutes(20));
         try
@@ -110,7 +110,7 @@ static class Updates
             File.SetUnixFileMode(temporary, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
                 UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
             File.Move(temporary, target, true);
-            File.WriteAllText(Path.Combine(root, ".karpur-linux-launcher-version"), release.Version.ToString());
+            File.WriteAllText(Path.Combine(root, ".pokinative-linux-launcher-version"), release.Version.ToString());
             Install.RegisterLauncher(root, icon);
             progress(100);
             return target;

@@ -136,7 +136,7 @@ static void get_info(Cpu *c, uint64_t pc) {
 
 static void svc_body(Cpu *c, uint32_t imm, uint64_t pc);
 
-// KarPur: an SVC that answers with an error Result in x0 is logged (each svc, result and place once): the SDK often aborts
+// PokiNative: an SVC that answers with an error Result in x0 is logged (each svc, result and place once): the SDK often aborts
 // on such a result with no other message. SVCs whose x0 is not a Result (GetCurrentProcessorNumber, GetSystemTick,
 // SleepThread, ExitThread, Break, ExitProcess) and the expected answers of waits (timeout, cancelled) are left out.
 static void svc_result_check(const Cpu *c, uint32_t imm, uint64_t pc) {
@@ -273,7 +273,7 @@ static void svc_body(Cpu *c, uint32_t imm, uint64_t pc) {
         if (n) {
             fflush(stdout);
             rt_log_raw((const char *)(uintptr_t)x[0], n);
-            lua_mod_command((const char *)(uintptr_t)x[0], n);   // KarPur: KARPUR_CMD lines from the runtime's Lua
+            lua_mod_command((const char *)(uintptr_t)x[0], n);   // PokiNative: POKINATIVE_CMD lines from the runtime's Lua
         }
         x[0] = R_OK;
         return;

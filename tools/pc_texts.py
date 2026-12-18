@@ -11,7 +11,7 @@ A language is identified by its files in game/data_watch.txt (tools/trpfs.py --w
 "messagedat[A-Za-z_]+common(xmenu|option)\\.tbl|state_xmenu"). Each pack holds a label table and the texts: the table is
 the file whose key equals that of the table dumped in game/dump, and a language with another table is left out, since
 its line numbers are unknown. A language without a text of its own gets the English one. JPN and JPN_KANJI share their
-files, which get one set of lines. The texts are KarPur's own.
+files, which get one set of lines. The texts are PokiNative's own.
 
   .venv\\Scripts\\python tools\\pc_texts.py
 """

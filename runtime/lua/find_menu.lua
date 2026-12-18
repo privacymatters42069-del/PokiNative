@@ -1,4 +1,4 @@
--- KarPur: find the Haxe classes and methods behind the main menu (X menu), as a report of names.
+-- PokiNative: find the Haxe classes and methods behind the main menu (X menu), as a report of names.
 -- Run with TOTK_LUA_MOD=1 TOTK_LUA_MOD_FILE=runtime/lua/find_menu.lua (path relative to build\game, or absolute).
 -- Every function of every global table and of its prototype table is dumped with string.dump and searched for the
 -- menu's pane and label names; for each class with a hit, the names of its fields and of its prototype's fields are

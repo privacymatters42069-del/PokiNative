@@ -280,7 +280,7 @@ static CmdSlot *take_slot(VkCtx *c, uint64_t fence) {
 // First brings the shadow storage up to date with the CPU's writes, which needs no command buffer.
 static VkCommandBuffer prologue(VkCtx *c, uint64_t fence) {
     vk_mem_shadow_sync();   // shadow storage: the CPU's writes go in before the part is submitted
-    vk_mem_mirror_late(fence);   // KarPur: CPU writes made during the recording go into the mirrors before the part
+    vk_mem_mirror_late(fence);   // PokiNative: CPU writes made during the recording go into the mirrors before the part
     if (!vk_mem_mirror_pending()) return VK_NULL_HANDLE;
     int i = claim_slot(c, fence);   // before reading slots: the claim may move it
     VkCommandBuffer cb = slots[i].cb;
@@ -334,7 +334,7 @@ uint64_t vk_sync_reserve(void) {
     return v;
 }
 
-// ---- KarPur: deferred submit (TOTK_SUBMIT_DEFER, default on since 2026-11-02 test G; 0 turns it off)
+// ---- PokiNative: deferred submit (TOTK_SUBMIT_DEFER, default on since 2026-11-02 test G; 0 turns it off)
 // Violet writes parts of its pools while the GPU already runs the submission that reads them; on the Switch the GPU
 // reaches those reads late enough to see the writes, with VRAM mirrors here it reads the copy made before the submit
 // and far trees flicker (gone with TOTK_SUBMIT_SYNC=1, which makes the game wait for the GPU and costs frame rate).

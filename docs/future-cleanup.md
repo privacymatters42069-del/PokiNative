@@ -4,7 +4,7 @@ This document collects observations and ideas for future improvements regarding 
 
 ---
 
-## Unnecessary Files in Build Output (Real Observations from C:\Users\Admin\Downloads\PokeNative-Play\KarPur)
+## Unnecessary Files in Build Output (Real Observations from C:\Users\Admin\Downloads\PokeNative-Play\PokiNative)
 
 **Observation:** Actual player build folder contains unnecessary files totaling significant space:
 
@@ -37,7 +37,7 @@ This document collects observations and ideas for future improvements regarding 
   - Unneeded: testing scripts, documentation scripts, utility scripts
 - `launcher/` — source code (players run compiled launcher.exe, not source)
 - `launcher-linux/` — source code (players run compiled AppImage, not source)
-- `runtime/` — source code (compiled into karpur.exe)
+- `runtime/` — source code (compiled into pokinative.exe)
 
 **Files that MUST be included (verified in actual build):**
 - `recomplauncher.json` (6.4 KB) — required for RecompLauncher integration
@@ -72,8 +72,8 @@ Create an exclusion list for the build process to:
 - [tools/make_launcher.py](../tools/make_launcher.py) — payload collection logic
 - [tools/make_appimage.py](../tools/make_appimage.py) — Linux AppImage payload
 - [tools/setup_build.py](../tools/setup_build.py) — build entry point
-- [launcher/KarPurLauncher.csproj](../launcher/KarPurLauncher.csproj) — launcher build configuration
-- [launcher-linux/KarPurLauncher.Linux.csproj](../launcher-linux/KarPurLauncher.Linux.csproj) — Linux launcher build
+- [launcher/PokiNativeLauncher.csproj](../launcher/PokiNativeLauncher.csproj) — launcher build configuration
+- [launcher-linux/PokiNativeLauncher.Linux.csproj](../launcher-linux/PokiNativeLauncher.Linux.csproj) — Linux launcher build
 
 **Impact consideration:**
 - Reduces disk space needed for player installations
@@ -86,19 +86,19 @@ Create an exclusion list for the build process to:
 ## Launcher Naming and Versioning
 
 **Observation:** The build workflow produces both versioned and unversioned launcher executables:
-- `KarPur-Launcher-Windows-x86_x64.exe` (versioned, for releases)
-- `KarPur-Launcher.exe` (unversioned, copied by Builder.cs during build)
+- `PokiNative-Launcher-Windows-x86_x64.exe` (versioned, for releases)
+- `PokiNative-Launcher.exe` (unversioned, copied by Builder.cs during build)
 
 The unversioned copy is created by `launcher/Builder.cs` in the `Install()` function:
 ```csharp
 string self = Environment.ProcessPath ?? "";
-string copy = Path.Combine(target, "KarPur-Launcher.exe");
+string copy = Path.Combine(target, "PokiNative-Launcher.exe");
 if (self != "" && !string.Equals(...)) File.Copy(self, copy, overwrite: true);
 ```
 
 **Current behavior:**
 - Workflow produces both files in release artifacts
-- Builder.cs always copies the launcher to `KarPur-Launcher.exe` regardless of the source filename
+- Builder.cs always copies the launcher to `PokiNative-Launcher.exe` regardless of the source filename
 - Maintains compatibility with RecompLauncher and existing installations
 
 **Potential improvement:**
@@ -112,7 +112,7 @@ if (self != "" && !string.Equals(...)) File.Copy(self, copy, overwrite: true);
 - [.github/workflows/build-launchers.yml](../.github/workflows/build-launchers.yml) - release artifact generation
 - [launcher-linux/Updates.cs](../launcher-linux/Updates.cs) - asset naming patterns
 
-**Decision point:** Requires clarification on whether RecompLauncher or legacy installations depend on the unversioned `KarPur-Launcher.exe` name. If so, versioning strategy would need revision.
+**Decision point:** Requires clarification on whether RecompLauncher or legacy installations depend on the unversioned `PokiNative-Launcher.exe` name. If so, versioning strategy would need revision.
 
 ---
 

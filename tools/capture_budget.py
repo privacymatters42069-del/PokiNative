@@ -1,6 +1,6 @@
-"""Turn a karpur capture log into the CPU-time budget: where the time went, as a report.
+"""Turn a pokinative capture log into the CPU-time budget: where the time went, as a report.
 
-Parses one karpur.log (or several) and prints, per log:
+Parses one pokinative.log (or several) and prints, per log:
 
   perf windows   every `perf: frame N` line condensed: interval fps, max frame, render busy, replay,
                  submit prepare/backend, the blocked shares, and the `bound:` verdict.
@@ -16,7 +16,7 @@ Addresses print as the log named them. Naming what an address means is tools/cal
 function that contains it) and tools/symbolize.py (dynamic symbols). The tool reads logs only, never game
 files, so its output is safe to share like every other report.
 
-  .venv\\Scripts\\python tools\\capture_budget.py logs90/karpur.log
+  .venv\\Scripts\\python tools\\capture_budget.py logs90/pokinative.log
 """
 
 import argparse
@@ -200,7 +200,7 @@ def report(r):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="CPU-time budget from one or more karpur capture logs")
+    ap = argparse.ArgumentParser(description="CPU-time budget from one or more pokinative capture logs")
     ap.add_argument("logs", nargs="+")
     a = ap.parse_args()
     for path in a.logs:

@@ -4,18 +4,18 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>KarPur-Launcher-Linux</AssemblyName>
+    <AssemblyName>PokiNative-Launcher-Linux</AssemblyName>
     <AssemblyTitle>PokiNative Launcher</AssemblyTitle>
     <Product>PokiNative Launcher</Product>
-    <RootNamespace>KarPurLinux</RootNamespace>
+    <RootNamespace>PokiNativeLinux</RootNamespace>
     <Version>0.7.5</Version>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <AssemblyMetadata Include="KarPurBuildLabel" Value="$(LauncherBuildLabel)" Condition="'$(LauncherBuildLabel)' != ''" />
-    <AssemblyMetadata Include="KarPurSourceRevision" Value="$(LauncherBuildRevision)" Condition="'$(LauncherBuildRevision)' != ''" />
+    <AssemblyMetadata Include="PokiNativeBuildLabel" Value="$(LauncherBuildLabel)" Condition="'$(LauncherBuildLabel)' != ''" />
+    <AssemblyMetadata Include="PokiNativeSourceRevision" Value="$(LauncherBuildRevision)" Condition="'$(LauncherBuildRevision)' != ''" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
     <AvaloniaResource Include="../launcher/assets/banner-*.jpg" Link="Assets/%(Filename)%(Extension)" />

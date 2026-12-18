@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text.Json;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 // Updates from the GitHub releases page: a release tagged vX.Y.Z with the published Windows launcher asset. The new
 // launcher replaces the running one (renamed to .old, deleted at the next start) and is started with --updated, which
@@ -10,14 +10,14 @@ namespace KarPurLauncher;
 static class Updater
 {
     const string Api = "https://api.github.com/repos/privacymatters42069-del/PokiNative/releases/latest";
-    const string Asset = "KarPur-Launcher-Windows-x86_x64.exe";
+    const string Asset = "PokiNative-Launcher-Windows-x86_x64.exe";
 
     public record Release(Version Version, string Tag, string Url, string Notes);
 
     static HttpClient Http()
     {
         var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("KarPur-Launcher", Program.Version));
+        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("PokiNative-Launcher", Program.Version));
         http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return http;
     }

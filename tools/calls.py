@@ -1,6 +1,6 @@
 """List the calls a guest function makes, as a report: for crash analysis without sharing game code.
 
-For each address (as karpur.log prints them, e.g. main+0x14fe804) the tool finds the function that contains it, using
+For each address (as pokinative.log prints them, e.g. main+0x14fe804) the tool finds the function that contains it, using
 the same function discovery as the lifter (recomp/gen.py discover), and lists the calls the function makes in order:
 offset in the function, target (SDK symbol name for imports and exports, else module+offset) and the size of a
 directly called game function. The line of the given address is marked with <==. Indirect calls (BLR) and tail
@@ -632,7 +632,7 @@ def string_report(mod, text, limit=40):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('addresses', nargs='*', help='module+offset as karpur.log prints them')
+    ap.add_argument('addresses', nargs='*', help='module+offset as pokinative.log prints them')
     ap.add_argument('--exefs', type=Path, default=EXEFS)
     ap.add_argument('--before', type=int, default=40)
     ap.add_argument('--after', type=int, default=15)

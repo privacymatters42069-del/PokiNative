@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 // The Feedback tab's data: what the launcher can tell about this PC, and the GitHub issue form it opens
 // (.github/ISSUE_TEMPLATE/feedback.yml, its field ids are the keys of Fields). Nothing is sent by the launcher itself:
@@ -78,7 +78,7 @@ static class Feedback
     // The last lines of the game's log that fit into room characters, with the user's folder names left out.
     public static string LogTail(string target, int room)
     {
-        string log = Path.Combine(Builder.Root(target), "build", "game", "logs", "karpur.log");
+        string log = Path.Combine(Builder.Root(target), "build", "game", "logs", "pokinative.log");
         if (!File.Exists(log) || room < 200) return "";
         string[] lines;
         using (var fs = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))

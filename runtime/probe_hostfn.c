@@ -1,4 +1,4 @@
-// karpur.exe --probe-hostfn: the per-call cost of the host-function dispatch, with and without the per-call count
+// pokinative.exe --probe-hostfn: the per-call cost of the host-function dispatch, with and without the per-call count
 // (hostfn_set_counting), over an empty slot and one shaped like nn::os::GetTlsValue (two dependent loads off tpidrro,
 // the shape the all-threads captures pay the most samples through). Both run the rt_call path the game's lifted code
 // reaches through the dispatch table, so the counting share is the difference between the two modes.

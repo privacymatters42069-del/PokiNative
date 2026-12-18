@@ -36,7 +36,7 @@ OUTPUT_FILES = [
     'game/romfs/romfs.bin', 'game/romfs/index.json', 'game/ui_patch.txt',
     'build/fps_patches.txt', 'build/sv_host_targets.txt', 'build/svhost_supported.txt',
     'generated/layout.json', 'build/game/shader-prepared.bin',
-    'build/game/karpur', 'build/game/karpur.exe',
+    'build/game/pokinative', 'build/game/pokinative.exe',
 ]
 OUTPUT_DIRS = ['game/firmware/shared-fonts', 'game/dlc']
 
@@ -76,7 +76,7 @@ class ShadersPlanTests(unittest.TestCase):
         self.assertEqual(self.planned(), set())
 
     def test_launcher_version_change_rebuilds_without_preparing_shaders(self):
-        with mock.patch.dict('os.environ', {'KARPUR_LAUNCHER_VERSION': '0.7.0.8'}):
+        with mock.patch.dict('os.environ', {'POKINATIVE_LAUNCHER_VERSION': '0.7.0.8'}):
             planned = self.planned()
             self.state['hashes']['build'] = setup_build.inputs_hash('build')
             self.assertEqual(self.planned(), set())
@@ -85,9 +85,9 @@ class ShadersPlanTests(unittest.TestCase):
         self.assertNotIn('shaders', planned)
 
     def test_build_label_change_rebuilds_without_preparing_shaders(self):
-        with mock.patch.dict('os.environ', {'KARPUR_LAUNCHER_VERSION': '0.7.0', 'KARPUR_BUILD_LABEL': ''}):
+        with mock.patch.dict('os.environ', {'POKINATIVE_LAUNCHER_VERSION': '0.7.0', 'POKINATIVE_BUILD_LABEL': ''}):
             self.state['hashes']['build'] = setup_build.inputs_hash('build')
-            with mock.patch.dict('os.environ', {'KARPUR_BUILD_LABEL': 'TEST'}):
+            with mock.patch.dict('os.environ', {'POKINATIVE_BUILD_LABEL': 'TEST'}):
                 planned = self.planned()
         self.assertIn('build', planned)
         self.assertNotIn('shaders', planned)

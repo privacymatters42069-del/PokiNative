@@ -1,11 +1,11 @@
-# Violet memory hierarchy in KarPur (2026-11-16)
+# Violet memory hierarchy in PokiNative (2026-11-16)
 
 This is an ownership and accounting map for the local Violet 4.0.0 build. It combines static data flow with the saved startup traces in `build/memory-budget-startup.log` and `build/memory-chain-probe.log`. A matching size or address containment does not by itself prove a C++ parent-child relationship.
 
 ## The two chains
 
 ```text
-KarPur guest-memory runtime (runtime/memory.c)
+PokiNative guest-memory runtime (runtime/memory.c)
   application ceiling: 3285 MiB by default, plus optional resolution allowance
   reported through GetInfo 21/22; enforced on newly committed guest pages
     |

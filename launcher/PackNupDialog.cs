@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 /// <summary>Dialog for packing NUP files from base game, update, and optional DLC files.</summary>
 class PackNupDialog : Form

@@ -1,7 +1,7 @@
 """Report what a RomFS mod for Scarlet/Violet changes, compared with the player's own game: names and numbers only.
 
 Community mods (Trinity Mod Loader layout: a folder with romfs/<path> loose files) replace data files of the packed
-archive arc/data.trpfs. To do the same in KarPur at run time (runtime/data_patch.c) we need to know which files and
+archive arc/data.trpfs. To do the same in PokiNative at run time (runtime/data_patch.c) we need to know which files and
 fields a mod changes; this tool reads the mod's files only to compare them, on the player's PC, and prints:
 
   - every file of the mod: its path, size, whether the game's archive has it (FNV-1a 64 of the path), its pack and
@@ -14,8 +14,8 @@ fields a mod changes; this tool reads the mod's files only to compare them, on t
 
 Nothing of the mod or the game is written outside game/; the report goes to game/report/mods-<folder>.txt.
 
-    .venv\\Scripts\\python tools\\mod_report.py C:\\KarPur\\mods\\improved_lod
-    .venv\\Scripts\\python tools\\mod_report.py C:\\KarPur\\mods          (every mod folder in it, compared)
+    .venv\\Scripts\\python tools\\mod_report.py C:\\PokiNative\\mods\\improved_lod
+    .venv\\Scripts\\python tools\\mod_report.py C:\\PokiNative\\mods          (every mod folder in it, compared)
 
 Identical files are only counted; files that differ get their field or word changes.
 """

@@ -2,7 +2,7 @@
 
 The build (tools/lift.py, tools/build_game.py) needs clang, lld, ninja and the libraries the runtime links (SDL3, Opus,
 libvpx, zstd, Vulkan). MSYS2 ships them as .pkg.tar.zst archives whose files sit under ucrt64/; unpacked side by side
-they form the same tree as an MSYS2 install, and KARPUR_UCRT points the build at it. Each archive is pinned by file name
+they form the same tree as an MSYS2 install, and POKINATIVE_UCRT points the build at it. Each archive is pinned by file name
 and SHA-256 in tools/data/toolchain_msys2.json, so a download that changed is refused.
 
   python tools/toolchain_msys2.py pin             # maintainer: write the pins from the local MSYS2 package cache
@@ -157,7 +157,7 @@ def missing(dest):
 
 
 def fetch(dest, log=print):
-    """Downloads and unpacks every pinned package into dest; returns dest/ucrt64 (KARPUR_UCRT)."""
+    """Downloads and unpacks every pinned package into dest; returns dest/ucrt64 (POKINATIVE_UCRT)."""
     dest = Path(dest)
     pins = json.loads(PINS.read_text(encoding='utf-8'))['packages']
     cache = dest / 'downloads'

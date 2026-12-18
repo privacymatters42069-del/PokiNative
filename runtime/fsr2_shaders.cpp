@@ -63,7 +63,7 @@ static void spv_reflect(Blob &b) {
 extern "C" Fsr2ShaderBlobVK fsr2GetPermutationBlobByIndexVK(FfxFsr2Pass pass, uint32_t options) {
     static std::vector<Blob *> cache;
     Fsr2ShaderBlobVK out = {};
-    // KarPur does not enable 16-bit Vulkan shader types. Wave64 only changes AMD's table choice.
+    // PokiNative does not enable 16-bit Vulkan shader types. Wave64 only changes AMD's table choice.
     options &= ~(uint32_t)(FSR2_SHADER_PERMUTATION_FORCE_WAVE64 | FSR2_SHADER_PERMUTATION_ALLOW_FP16);
     Blob *b = nullptr;
     for (Blob *c : cache) if (c->pass == (unsigned)pass && c->options == options) { b = c; break; }

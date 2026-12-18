@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 internal sealed class NvidiaLicenseDialog : Form
 {

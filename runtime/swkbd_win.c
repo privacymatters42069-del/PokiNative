@@ -136,7 +136,7 @@ static HWND child(HWND parent, const wchar_t *cls, const wchar_t *text, DWORD st
 
 // Shows the window and waits for the answer. Returns 1 with the text in out (n units), 0 when cancelled.
 int text_entry_run(const SwkbdRequest *req, uint16_t *out, size_t cap, size_t *n) {
-    static const wchar_t cls[] = L"KarPurTextEntry";
+    static const wchar_t cls[] = L"PokiNativeTextEntry";
     HINSTANCE inst = GetModuleHandleW(NULL);
     if (!dialog_bg) dialog_bg = CreateSolidBrush(RGB(26, 21, 43));
     if (!edit_bg) edit_bg = CreateSolidBrush(RGB(48, 40, 72));

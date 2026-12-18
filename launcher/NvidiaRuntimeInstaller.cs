@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 internal static class NvidiaRuntimeInstaller
 {
@@ -172,7 +172,7 @@ internal static class NvidiaRuntimeInstaller
     static HttpClient CreateHttpClient()
     {
         var http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("KarPur-Launcher/" + Program.Version);
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("PokiNative-Launcher/" + Program.Version);
         return http;
     }
 
@@ -300,7 +300,7 @@ internal static class NvidiaRuntimeInstaller
 
     static string CreateWorkspace()
     {
-        string path = Path.Combine(Path.GetTempPath(), "KarPur-NVIDIA-" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(Path.GetTempPath(), "PokiNative-NVIDIA-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(path);
         return path;
     }

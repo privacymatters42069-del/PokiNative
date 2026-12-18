@@ -48,7 +48,7 @@ static uint64_t now_ns(void) { return plat_now_ns(); }
 
 static void exec_packet(uint32_t op, void *p);
 
-// KarPur: the packet being executed and the ones before it, for a fault inside the driver (plat_fault_extra): the op
+// PokiNative: the packet being executed and the ones before it, for a fault inside the driver (plat_fault_extra): the op
 // number (the enum above) and the first argument words of the current one (Vulkan handles and counts).
 static volatile uint32_t cur_op, prev_op[6];
 static volatile uint64_t cur_arg[3];

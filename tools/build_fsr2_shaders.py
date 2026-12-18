@@ -1,7 +1,7 @@
-"""Build the FSR 2.2 Vulkan permutations KarPur uses, without a runtime shader compiler.
+"""Build the FSR 2.2 Vulkan permutations PokiNative uses, without a runtime shader compiler.
 
 The input is AMD's MIT-licensed GLSL in runtime/third_party/fsr2/shaders. Run with the
-same glslc used for KarPur's own shaders; the generated header ships with the source.
+same glslc used for PokiNative's own shaders; the generated header ships with the source.
 """
 
 import hashlib
@@ -31,7 +31,7 @@ DEFINES = [
 
 
 def main():
-    compiler = shutil.which('glslc') or str(Path(os.environ.get('KARPUR_UCRT', r'C:\msys64\ucrt64')) / 'bin' / 'glslc.exe')
+    compiler = shutil.which('glslc') or str(Path(os.environ.get('POKINATIVE_UCRT', r'C:\msys64\ucrt64')) / 'bin' / 'glslc.exe')
     if not Path(compiler).is_file():
         raise SystemExit('glslc not found; install the MSYS2 UCRT shaderc package to regenerate FSR 2 shaders')
     digest = hashlib.sha256()

@@ -1,4 +1,4 @@
-// setjmp/longjmp of guest code. Written for KarPur (MIT).
+// setjmp/longjmp of guest code. Written for PokiNative (MIT).
 //
 // A guest longjmp returns to its setjmp a second time, in the middle of the lifted function that called setjmp. The
 // generator (recomp/gen.py, setjmp sites) lifts each call to setjmp as `if (!RT_SETJMP(c)) <call>; <reload>`: a host

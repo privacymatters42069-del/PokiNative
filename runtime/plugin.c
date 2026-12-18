@@ -1,4 +1,4 @@
-// KarPur: what an exefs plugin's start-up writes into code.
+// PokiNative: what an exefs plugin's start-up writes into code.
 //
 // An exlaunch-style plugin (a mod's own subsdkN NSO; recomp/plugins.py, loader.c) hooks the game by writing branches
 // into main's .text through a read-write alias it maps with MapProcessMemory, and assembles its hook trampolines the
@@ -206,7 +206,7 @@ void plugin_init_done(const RtLoaded *m) {
 static void capture(const char *path) {
     FILE *f = fopen(path, "w");
     if (!f) rt_fatal("plugin: cannot write the capture %s", path);
-    fprintf(f, "# KARPUR_" "GENERATED_FROM_GAME_CODE: exefs plugin capture of runtime/plugin.c. Do not edit or commit.\n");
+    fprintf(f, "# POKINATIVE_" "GENERATED_FROM_GAME_CODE: exefs plugin capture of runtime/plugin.c. Do not edit or commit.\n");
     for (int i = 0; i < ldr_count(); i++) {
         const RtLoaded *m = ldr_module(i);
         fprintf(f, "module %s %llx %llx %llx %llx %s\n", m->name, (unsigned long long)m->base,

@@ -1,4 +1,4 @@
-"""Report where the game keeps the shader programs KarPur has met in play: names and numbers only.
+"""Report where the game keeps the shader programs PokiNative has met in play: names and numbers only.
 
 Purpose (docs/progress.md, shader pre-build): building every shader after the install needs the shader code from the
 player's own game files. This tool takes the programs the runtime recorded while playing (build/game/shader-programs.bin,
@@ -63,7 +63,7 @@ def main():
         out.append(line)
 
     progs = programs(a.programs)
-    say('=' * 24 + ' KarPur shader location report ' + '=' * 24)
+    say('=' * 24 + ' PokiNative shader location report ' + '=' * 24)
     say(f'recorded programs: {len(progs)}, code {sum(len(c) for _, c in progs) / 2**20:.1f} MiB; stages '
         + ', '.join(f'{s}: {n}' for s, n in sorted(Counter(s for s, _ in progs).items())))
 

@@ -331,7 +331,7 @@ typedef struct {
 } Sub;
 
 // Resolves tex, its view and a copy region to image coordinates. 0 (warned) when the copy cannot be replayed.
-// image_only (KarPur): a texture-to-texture copy. The host image's byte layout then does not matter (both sides are
+// image_only (PokiNative): a texture-to-texture copy. The host image's byte layout then does not matter (both sides are
 // host images, copy_t2t requires the same format for anything but colour), so formats decoded or expanded on upload
 // pass, and depth-stencil images are copied with both aspects. Violet copies DEPTH24_STENCIL8 scene depth, which the
 // water reads; skipping it left the water dark.
@@ -453,7 +453,7 @@ static void copy_buffer_image(VkExec *ex, const p_copy_b2t *p, int to_image) {
     }
     if (!to_image) vk_mem_gpu_wrote(&m, size), note_gpu_write(ex, p->src, size),
          vk_texture_write_note("readback to buffer (texture is the source)", p->tex, p->src, size, NULL);
-    // KarPur TOTK_READBACK_LOG=1: every texture-to-buffer copy (any size, up to 40) with the texture's shape and the
+    // PokiNative TOTK_READBACK_LOG=1: every texture-to-buffer copy (any size, up to 40) with the texture's shape and the
     // buffer, counted once the GPU has finished: where a game reads a render back to the CPU (the trainer card photo,
     // docs/progress.md 2026-11-03)
     static int rb_log = -1, rb_n;

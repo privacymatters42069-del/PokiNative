@@ -33,7 +33,7 @@
 // binding strides only); and, where VK_EXT_extended_dynamic_state3 offers them, depth clamp, polygon mode, blend enables,
 // equations, write masks and alpha to coverage. The key holds the rest: shaders, target formats, sample count, topology
 // class, depth clip mode, logic op and what is not dynamic on the GPU. The VkPipelineCache persists to
-// pipeline-cache.bin next to karpur.exe (TOTK_PIPELINE_CACHE overrides the path).
+// pipeline-cache.bin next to pokinative.exe (TOTK_PIPELINE_CACHE overrides the path).
 //
 // Provenance: the NVN -> Vulkan enum mappings (blend factors and equations, compare functions, stencil ops), the vertex
 // format table with its 3-component fallback and the pipeline cache file handling follow LAS Recomp
@@ -144,7 +144,7 @@ static uint64_t fnv(uint64_t h, const void *p, size_t n) {
 // than the lookup. Only the in-memory table uses it; the key file keeps fnv.
 static uint64_t key_hash(const void *k, size_t n) { return nvn_hm_hash(k, (uint32_t)n); }
 
-// The cache file lives next to karpur.exe, so every build dir (the main build and each private fork) has its own:
+// The cache file lives next to pokinative.exe, so every build dir (the main build and each private fork) has its own:
 // forks that shared build\v121's cache broke each other's runs (2026-10-22).
 static void cache_path_init(void) {
     const char *cfg_path = cfg_get("TOTK_PIPELINE_CACHE");
@@ -596,7 +596,7 @@ static void vertex_input(const VkPipeState *s, VtxInput *v) {
         } else {
             a->binding = VK_PIPE_ZERO_BINDING, a->format = zero_format(io[l].type);
             zero = 1;
-            // KarPur diagnostic: an attribute the game set up in a format without a Vulkan vertex format reads zeros
+            // PokiNative diagnostic: an attribute the game set up in a format without a Vulkan vertex format reads zeros
             // (positions at one point: the object is invisible). Each NVN format once.
             if (va.fmt) {
                 static uint8_t seen[256];
@@ -876,7 +876,7 @@ static int uses_subgroup_ops(const uint32_t *w, uint64_t words) {
     return 0;
 }
 
-// KarPur: true when the module declares the TransformFeedback capability (a vertex shader whose NVN control section
+// PokiNative: true when the module declares the TransformFeedback capability (a vertex shader whose NVN control section
 // has a transform feedback layout, gfx_shader.c "xfb"). NVIDIA's driver (621.01, RTX 5080) ends the process inside
 // the driver when such a shader goes through graphics pipeline libraries; with TOTK_GPL=0 it runs. Pipelines with such
 // a vertex shader are therefore always built whole (create_graphics): no stage libraries, no fast link.
@@ -892,7 +892,7 @@ static int uses_xfb(const GfxShader *sh) {
     return 0;
 }
 
-// KarPur: pipelines that are built whole only. 1: a vertex shader with transform feedback (uses_xfb). 2: no fragment
+// PokiNative: pipelines that are built whole only. 1: a vertex shader with transform feedback (uses_xfb). 2: no fragment
 // shader (Violet's transform feedback passes, depth-only draws; draws without a fragment stage became possible with
 // binds by stage, vk_xfb.c): these also take the single-set layout, because NVIDIA's driver (621.01) faults reading
 // address 0 in vkCmdPushDescriptorSetWithTemplateKHR for set 0 of an INDEPENDENT_SETS layout whose fragment set 1 is
@@ -915,7 +915,7 @@ static void pin_subgroup32(VkPipelineShaderStageCreateInfo *st, VkPipelineShader
     st->pNext = rq;
 }
 
-// KarPur: shadow filter width (TOTK_SHADOW_SOFT). Violet filters its sun shadow itself: 16 point reads of the 2D-array
+// PokiNative: shadow filter width (TOTK_SHADOW_SOFT). Violet filters its sun shadow itself: 16 point reads of the 2D-array
 // cascade map per material shader, each tap's x and y = Fma(radius / map size, disc offset from a uniform block, centre)
 // (1064 of the 35,916 cached modules, all with that shape; no depth-compare instruction anywhere). The radius is in
 // texels of the map, so TOTK_SHADOW_RES=4096 makes the soft edge a quarter of the width the game was made with at 1024.
@@ -1466,7 +1466,7 @@ static uint32_t vs_union_missing(const VkPipeState *s, GfxShaderIo fin[32]) {
     return missing;
 }
 
-// KarPur diagnostic: which built-in outputs select a viewport or a layer (BuiltIn 9 Layer, 10 ViewportIndex) in a vertex
+// PokiNative diagnostic: which built-in outputs select a viewport or a layer (BuiltIn 9 Layer, 10 ViewportIndex) in a vertex
 // module. The replay sets one viewport and one scissor (vk_exec_draw.c), so a shader that picks another viewport (shadow
 // cascades drawn in one pass) draws into the wrong place. Reported once per kind with the number of such shaders seen.
 static void note_vs_builtins(const uint32_t *w, uint64_t words) {
@@ -2726,7 +2726,7 @@ static Layout *compute_layout(const GfxShader *cs, Bindings *B, const char **why
 
 // ---- stage library prebuild
 // Two places build what a draw would otherwise build while the game waits:
-// - karpur.exe --prepare-shaders (lb_warm_prepared), after the translation, on every core: for each prepared variant
+// - pokinative.exe --prepare-shaders (lb_warm_prepared), after the translation, on every core: for each prepared variant
 //   (shader-prepared.bin) the pre-rasterization library of a vertex shader, the fragment-shader library of a fragment
 //   shader and the pipeline of a compute shader, each built from a private shader copy and destroyed at once. What
 //   stays is the driver's own disk cache: on AMD a library built again in a later process takes 0.1 ms instead of
@@ -3198,8 +3198,8 @@ static void lb_warm_prepared(const char *dir) {
     free(LB.e), LB.e = NULL, LB.n = 0, LB.next = 0, LB.done = 0;
 }
 
-// karpur.exe --prepare-shaders (tools/prepare_shaders.py): the device sets the translator's host answers (they are in every
-// cache key), the seed next to karpur.exe is translated on every core, then every prepared variant's stage library or
+// pokinative.exe --prepare-shaders (tools/prepare_shaders.py): the device sets the translator's host answers (they are in every
+// cache key), the seed next to pokinative.exe is translated on every core, then every prepared variant's stage library or
 // compute pipeline is built once into the driver's disk cache (lb_warm_prepared). No game runs.
 int vk_pipeline_prepare_shaders(void) {
     if (!ensure_init()) {
@@ -3221,7 +3221,7 @@ int vk_pipeline_prepare_shaders(void) {
     return rc;
 }
 
-// karpur.exe --warm-shaders: every variant of shader-prepared.bin built into the driver's disk cache again from the shader
+// pokinative.exe --warm-shaders: every variant of shader-prepared.bin built into the driver's disk cache again from the shader
 // cache, without translating the seed. The AMD cache is keyed to the exe path (a relink keeps it: 29,587 variants in
 // 1.8 s) and holds a limited amount: preparing another build dir evicted this one's libraries, and a library a draw
 // needed then took 40-220 ms in play instead of 0.2 ms. Seconds when the libraries are still there.

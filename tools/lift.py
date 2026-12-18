@@ -25,9 +25,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WIN = os.name == 'nt'
-# MSYS2's UCRT64 tree; KARPUR_UCRT names another one (tools/setup_build.py unpacks the packages into the install
+# MSYS2's UCRT64 tree; POKINATIVE_UCRT names another one (tools/setup_build.py unpacks the packages into the install
 # folder instead of installing MSYS2)
-MSYS_BIN = Path(os.environ.get('KARPUR_UCRT') or r'C:\msys64\ucrt64') / 'bin'
+MSYS_BIN = Path(os.environ.get('POKINATIVE_UCRT') or r'C:\msys64\ucrt64') / 'bin'
 MODULES = ('main', 'subsdk0', 'sdk')
 
 # Flags for generated code, as TotK Recomp and LAS Recomp build it.
@@ -46,7 +46,7 @@ def find_tool(name, given):
     if not found:
         # A launcher build has its own toolchain and never asks the player to install one: that it is incomplete
         # here means the toolchain step was stopped part way through (issue #62).
-        if os.environ.get('KARPUR_UCRT'):
+        if os.environ.get('POKINATIVE_UCRT'):
             sys.exit(f'error: {name} is missing from the toolchain. Press Build again: the launcher downloads the '
                      'packages the stopped run did not get.')
         sys.exit(f'error: {name} not found. Install it with MSYS2 (docs/setup-windows.md, step 8).')
@@ -135,7 +135,7 @@ def main():
     level = march(clang)
     if level is None:
         GEN_FLAGS[:] = [f for f in GEN_FLAGS if not f.startswith('-march=')]
-    elif os.environ.get('KARPUR_PORTABLE_ZIG') == '1' and not WIN:
+    elif os.environ.get('POKINATIVE_PORTABLE_ZIG') == '1' and not WIN:
         GEN_FLAGS[:] = [f'-mcpu={level.replace("-", "_")}' if f.startswith('-march=') else f for f in GEN_FLAGS]
     else:
         GEN_FLAGS[:] = [f'-march={level}' if f.startswith('-march=') else f for f in GEN_FLAGS]
@@ -165,7 +165,7 @@ def main():
         return
     total, ok, errors, cc_s = compile_all(clang, ninja, args.gen, args.build, modules)
 
-    lines = ['=' * 27 + ' KarPur M2 report ' + '=' * 27]
+    lines = ['=' * 27 + ' PokiNative M2 report ' + '=' * 27]
     census = Counter()
     lines.append(f'  {"module":<8} {"functions":>9} {"instructions":>12} {"C MB":>6} {"jump tbl":>8} '
                  f'{"fallback":>8} {"br disp":>7} {"traps":>6} {"unsupp":>6}')

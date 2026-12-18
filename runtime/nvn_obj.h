@@ -30,7 +30,7 @@ typedef struct {
 typedef struct { uint32_t flags; } dev_builder_t;                       FITS(dev_builder_t, NVNdeviceBuilder);
 typedef struct { uint32_t magic, flags, origin, depth_mode; void *dbg_cb, *dbg_data; } dev_t_;  FITS(dev_t_, NVNdevice);
 
-// KarPur: priority (NVNqueuePriority, in the former padding after flags) is stored for nvnQueueBuilderGetQueuePriority
+// PokiNative: priority (NVNqueuePriority, in the former padding after flags) is stored for nvnQueueBuilderGetQueuePriority
 // only; there is one host queue.
 typedef struct { NVNdevice *dev; uint32_t flags; int32_t priority; uint64_t cmd_sz, comp_sz, ctl_sz, flush; void *mem; uint64_t mem_sz; } queue_builder_t;
 FITS(queue_builder_t, NVNqueueBuilder);
@@ -73,7 +73,7 @@ typedef struct { uint32_t magic, nstage; NVNshaderData sd[6]; uint64_t serial; }
 
 typedef struct { uint32_t magic, fenced; uint64_t fence; } sync_t;                            FITS(sync_t, NVNsync);
 typedef struct { const pool_t *pool; int64_t off; } ev_builder_t;                             FITS(ev_builder_t, NVNeventBuilder);
-// KarPur: pool and off are kept for nvnEventGetMemoryPool / nvnEventGetMemoryOffset.
+// PokiNative: pool and off are kept for nvnEventGetMemoryPool / nvnEventGetMemoryOffset.
 typedef struct { uint32_t magic; volatile uint32_t *val; const pool_t *pool; int64_t off; } ev_t;   FITS(ev_t, NVNevent);
 
 typedef struct { NVNdevice *dev; void *native; int32_t ntex, interval, active; NVNtexture *tex[4]; } win_builder_t;
@@ -167,7 +167,7 @@ typedef struct { const tex_t *src, *dst; view_t sv, dv; uint8_t has_sv, has_dv; 
 typedef struct { const tex_t *tex; view_t view; uint8_t has_view, is_uint; NVNcopyRegion r; int32_t mask; union { float f[4]; uint32_t u[4]; } c; } p_clear_tex;
 typedef struct { int64_t stride; } p_copy_stride;
 typedef struct { float rgba[4]; } p_blend_color;
-// KarPur: transform feedback. OP_BIND_XFB: one buffer (BindTransformFeedbackBuffer(s)); OP_XFB: Begin/End/Pause/Resume
+// PokiNative: transform feedback. OP_BIND_XFB: one buffer (BindTransformFeedbackBuffer(s)); OP_XFB: Begin/End/Pause/Resume
 // with the NVN control address (the 32-byte NVNtransformFeedbackControl the GPU keeps the written byte counts in);
 // OP_DRAW_XFB: DrawTransformFeedback.
 typedef struct { int32_t index, pad; uint64_t addr, size; } p_bind_xfb;

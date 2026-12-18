@@ -1,4 +1,4 @@
-// Settings: the TOTK_* environment variables, with totk.ini next to karpur.exe behind them.
+// Settings: the TOTK_* environment variables, with totk.ini next to pokinative.exe behind them.
 #pragma once
 
 // getenv for a setting: the environment variable when set, else the totk.ini key (the name without "TOTK_", any
@@ -25,7 +25,7 @@ int cfg_from_env(const char *name);
 int cfg_is_set(const char *name);
 // The device profile in use, "deck" or "desktop" (TOTK_DEVICE_PROFILE, else what the machine is).
 const char *cfg_device_profile(void);
-// Writes the keys cfg_set changed since the last save into totk.ini next to karpur.exe (cfg_save_to: the file at path).
+// Writes the keys cfg_set changed since the last save into totk.ini next to pokinative.exe (cfg_save_to: the file at path).
 // Only those lines change: the last line of a changed key gets the new value, a missing key goes under its section
 // (after the commented example line of the key when the section has one; the section is added at the end of the file
 // when missing), comments and every other line stay byte for byte. 1 on success or with nothing to write.
@@ -60,6 +60,6 @@ const char *cfg_value(const char *name);
 int cfg_int(const char *name);
 double cfg_double(const char *name);
 int cfg_bool(const char *name);
-// TOTK_VOLUME ([audio] volume in karpur.ini), the player's volume in percent, as a gain 0..1 on top of the game's own. Live: a
+// TOTK_VOLUME ([audio] volume in pokinative.ini), the player's volume in percent, as a gain 0..1 on top of the game's own. Live: a
 // consumer that keeps it compares cfg_version and calls this again when it changed. Every audio output applies it.
 float cfg_player_volume(void);

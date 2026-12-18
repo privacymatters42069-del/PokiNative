@@ -96,16 +96,16 @@ int main(void) {
     CHECK(cfg_reset(&key, 1) == 1);
     CHECK(strstr(output, "settings: startup/current configuration"));
 
-    ini_text = strdup("; karpur_config_version = 0\n[display]\nvolume = 75\n");
+    ini_text = strdup("; pokinative_config_version = 0\n[display]\nvolume = 75\n");
     CHECK(cfg_load("test.ini"));
     cfg_set("TOTK_VOLUME", "80");
     CHECK(cfg_save_to("test.ini"));
-    CHECK(strstr(ini_text, "; karpur_config_version = 1"));
-    CHECK(!strstr(ini_text, "; karpur_config_version = 0"));
+    CHECK(strstr(ini_text, "; pokinative_config_version = 1"));
+    CHECK(!strstr(ini_text, "; pokinative_config_version = 0"));
     cfg_set("TOTK_VOLUME", "90");
     CHECK(cfg_save_to("test.ini"));
-    const char *marker = strstr(ini_text, "; karpur_config_version = 1");
-    CHECK(marker && !strstr(marker + strlen("; karpur_config_version = 1"), "; karpur_config_version"));
+    const char *marker = strstr(ini_text, "; pokinative_config_version = 1");
+    CHECK(marker && !strstr(marker + strlen("; pokinative_config_version = 1"), "; pokinative_config_version"));
     puts("settings log checks passed");
     free(ini_text);
     return 0;

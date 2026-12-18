@@ -865,10 +865,10 @@ out:
 
 static void make_dirs(char *path) { plat_file_mkdir_p(path); }
 
-static int dump_on_key;   // TOTK_DUMP=f9: the frame after an F9 press in the game window (KarPur); 3: TOTK_DUMP=bc
+static int dump_on_key;   // TOTK_DUMP=f9: the frame after an F9 press in the game window (PokiNative); 3: TOTK_DUMP=bc
 static uint32_t bc_w, bc_h;   // TOTK_DUMP=bc:WxH: only a BC target of that size starts the dump
 
-// TOTK_DUMP=bc[:WxH] (KarPur): the frame in which a BC texture (at least 256 wide, or WxH) is first drawn through a
+// TOTK_DUMP=bc[:WxH] (PokiNative): the frame in which a BC texture (at least 256 wide, or WxH) is first drawn through a
 // block view is dumped from that pass on: a game that compresses a one-off render (Violet's trainer card photo)
 // shows there which texture the compression reads.
 void vk_dump_block_target(uint32_t w, uint32_t h) {
@@ -900,7 +900,7 @@ void vk_dump_init(void) {
         w[1] = *q == 'x' ? (uint32_t)strtoul(q + 1, &q, 10) : 0;
     }
     const char *d = cfg_get("TOTK_DUMP_DIR");
-    snprintf(dir, sizeof dir, "%s", d && *d ? d : "game/framedump");   // KarPur: under game/ (ignored): PNGs of the game
+    snprintf(dir, sizeof dir, "%s", d && *d ? d : "game/framedump");   // PokiNative: under game/ (ignored): PNGs of the game
     make_dirs(dir);
     char path[600];
     snprintf(path, sizeof path, "%s/passes.txt", dir);

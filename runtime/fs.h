@@ -39,7 +39,7 @@ uint64_t romfs_file_count(void);                           // files in the index
 const char *romfs_entry(uint64_t i, uint64_t *offset, uint64_t *size);   // path, image offset and size of index row i
 const char *romfs_image_path(void);                        // the romfs.bin path fs_init opened
 size_t romfs_overlay_count(void);
-const char *rt_mod_pack(void);                             // TOTK_MOD_PACK's name (karpur.exe --mod NAME), NULL = none
+const char *rt_mod_pack(void);                             // TOTK_MOD_PACK's name (pokinative.exe --mod NAME), NULL = none
 const char *romfs_mod_pack_dir(void);                      // mods/<name> next to romfs-index.bin (fs_init first), or NULL
 int romfs_xbox_prompts_ready(void);                        // romfs-patches-xbox was there at start
 int romfs_xbox_prompts_active(void);                       // and was loaded (pad_layout = xbox_prompts at start)

@@ -147,7 +147,7 @@ def main():
     base_path, update_path, dlc_paths, keys_path = load_config(args.config)
     keys = load_keys(keys_path) if keys_path else None   # None only for a NUP without DLC files (load_config)
     report = Report()
-    report('=' * 26 + ' KarPur M1 report ' + '=' * 26)
+    report('=' * 26 + ' PokiNative M1 report ' + '=' * 26)
 
     if base_path.suffix.lower() == '.nup':
         if update_path:

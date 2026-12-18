@@ -83,7 +83,7 @@ struct RtThread {
     RtThread *all;             // every thread
     // virtual core
     int cur_core;              // core held while running guest code, -1 while blocked
-    int need_core;             // KarPur TOTK_CORE_LAZY: asked its core number since its last own wait: runs on one
+    int need_core;             // PokiNative TOTK_CORE_LAZY: asked its core number since its last own wait: runs on one
     uint64_t cseq;
     RtThread *cnext;
     uint8_t *tlr, *tls;
@@ -102,7 +102,7 @@ struct RtThread {
     uint64_t wake_at, grant_at;   // when a wait was signalled and a core granted, until the thread runs again
     uint64_t lw_ns, lw_n, lw_max, lg_ns, lg_n, lg_max, sl_n, sl_req, sl_act;   // those latencies; SleepThread asked/took
     uint64_t sp_n, sp_ho, sp_site;   // spin wait passes and core handoffs, the last loop head (the thread writes them)
-    uint64_t nq, nq_all;             // KarPur: GetCurrentProcessorNumber calls in this report window, in all
+    uint64_t nq, nq_all;             // PokiNative: GetCurrentProcessorNumber calls in this report window, in all
     RtThread *target;          // as a core waiter: the owner core_kick asked to give its core up for it (holding G)
     // TOTK_ASYNC_PREEMPT (holding G)
     PlatIntr *hthr;            // the host thread, for plat_intr_stop / resume; open while it may own a core
@@ -372,7 +372,7 @@ static uint32_t block_inner(RtThread *t, int kind, int64_t ns) {
 // once; guest code without either keeps the core until it reaches one. TOTK_FREE_CORES=1 turns the gate off.
 static RtThread *g_core_owner[NCORE], *g_core_wait;
 static int g_cores_on = -1, g_held_max;
-// KarPur TOTK_CORE_LAZY=1 (default 0): a thread runs without a virtual core, like TOTK_FREE_CORES, until it asks its
+// PokiNative TOTK_CORE_LAZY=1 (default 0): a thread runs without a virtual core, like TOTK_FREE_CORES, until it asks its
 // core number (GetCurrentProcessorNumber, how the game finds its per-core data). From then until its own next wait or
 // sleep it holds a core under the rules above, also across preemptions, host calls and yields (a thread pinned to a
 // core on Horizon never runs beside the thread that preempted it). So code that indexes per-core data keeps that core
@@ -1448,7 +1448,7 @@ void rt_spin_gate(Cpu *c, uint64_t head) {
         const char *e = cfg_get("TOTK_SPIN_HANDOFF_US");
         g_spin_handoff_ns = (uint64_t)(e && *e ? atoll(e) : 50) * 1000;
         g_spin_on = rt_knob("SPIN", "1");   // rt_knob, not cfg_bool: no row in the settings table is needed, and an
-                                             // empty value in karpur.ini is the default rather than a fatal error
+                                             // empty value in pokinative.ini is the default rather than a fatal error
     }
     t->sp_n++;
     t->sp_site = head;
@@ -2124,7 +2124,7 @@ int kern_svc(Cpu *c, uint32_t imm) {
     switch (imm) {
     case 0x08: {   // CreateThread(-> w1 handle; x1 entry, x2 arg, x3 stack top, w4 priority, w5 core)
         int prio = (int)x[4], core = (int)x[5];
-        // KarPur: the whole Horizon range (priority 0-63, core -3..3). TotK's 28-59 and 0-2 refused a thread Violet
+        // PokiNative: the whole Horizon range (priority 0-63, core -3..3). TotK's 28-59 and 0-2 refused a thread Violet
         // creates, and the SDK aborted. Core 3 is the system core on hardware; here it runs on any game core. A
         // refusal is logged with its values.
         if (!x[1] || !x[3] || prio < 0 || prio > 63 || core < -3 || core > 3) {
@@ -2228,7 +2228,7 @@ int kern_svc(Cpu *c, uint32_t imm) {
         return 1;
     }
     case 0x0D: {   // SetThreadPriority(w0 handle, w1 priority)
-        if ((uint32_t)x[1] > 63) {   // KarPur: the Horizon range, as in CreateThread
+        if ((uint32_t)x[1] > 63) {   // PokiNative: the Horizon range, as in CreateThread
             x[0] = R_BAD_STATE;
             return 1;
         }

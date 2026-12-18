@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 using System.IO.Compression;
 using System.Text.Json;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 // The Mods tab: the player's own community mods (a folder with romfs/<path> files, the Trinity Mod Loader layout, as
 // NexusMods and others ship them), each switched on or off. Nothing of the game or of a mod is replaced or copied over
@@ -196,7 +196,7 @@ partial class MainForm
         RenderMods();
     }
 
-    // karpur.ini is the game's actual switch. It can change outside this page,
+    // pokinative.ini is the game's actual switch. It can change outside this page,
     // so reconcile the displayed list whenever the Mods page is opened.
     void FollowIni()
     {
@@ -206,10 +206,10 @@ partial class MainForm
         {
             foreach (var mod in mods) mod.Enabled = false;
             SaveMods();
-            ModMessage("karpur.ini starts the game without mods. All mods are shown off; switch one on to use it again.");
+            ModMessage("pokinative.ini starts the game without mods. All mods are shown off; switch one on to use it again.");
         }
         else if (state != null && state != "0" && mods.Count > 0 && !mods.Any(m => m.Enabled))
-            ModMessage("karpur.ini enables mod files, but none is selected here. Select the mods you want to use.");
+            ModMessage("pokinative.ini enables mod files, but none is selected here. Select the mods you want to use.");
     }
 
     void LoadModFilters()
@@ -344,7 +344,7 @@ partial class MainForm
         await ApplyMods();
     }
 
-    // tools/mod_files.py for the mods switched on, in their order: game\mod_files.txt, and "mod_files" in karpur.ini. Mods
+    // tools/mod_files.py for the mods switched on, in their order: game\mod_files.txt, and "mod_files" in pokinative.ini. Mods
     // not checked yet are checked first (on or off), for their line in the list.
     async Task ApplyMods()
     {

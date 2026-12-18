@@ -57,7 +57,7 @@ typedef struct Tex {
     uint8_t listed;               // in owned[]
     uint8_t *snap;                // a texture that fills no page: its storage bytes when the GPU write was recorded
     uint32_t wt_n;                // WriteTexels into the storage since the last upload
-    uint64_t wr_frame, wr_frame_prev;   // KarPur: the last two frames (presents) in which the GPU wrote it
+    uint64_t wr_frame, wr_frame_prev;   // PokiNative: the last two frames (presents) in which the GPU wrote it
     struct Tex *rel_prev, *rel_next;   // while released: the list of released entries, oldest first
 } Tex;
 
@@ -340,7 +340,7 @@ static Tex *create_tex(const tex_t *t, const TexKey *k, int defer_init) {
     if (type == VK_IMAGE_TYPE_2D && layers >= 6 && w == h && samples == 1 &&
         (d->target == NVN_TEXTURE_TARGET_CUBEMAP || d->target == NVN_TEXTURE_TARGET_CUBEMAP_ARRAY))
         flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
-    // KarPur: Violet samples a square 2D array of 6 layers (its 32x32 ambient light cube) through a cube view; without
+    // PokiNative: Violet samples a square 2D array of 6 layers (its 32x32 ambient light cube) through a cube view; without
     // the flag the replay bound a black stand-in (no ambient light in shade, black metal). Square arrays of 6n layers get
     // it too. On AMD only small ones (up to 128x128: the light probes): the layout issue above came from large terrain
     // material arrays, and without the flag at all every surface in shade was black there (issue #12, RX 6750 XT and
@@ -996,7 +996,7 @@ static void make_fresh(Tex *e) {
     if (ch) upload(e);   // 1 written, -1 not tracked: both upload again
 }
 
-// KarPur: a GPU-owned mirrored image (rendered or copied into by the GPU, or an alias of such an image) whose own
+// PokiNative: a GPU-owned mirrored image (rendered or copied into by the GPU, or an alias of such an image) whose own
 // storage pages the CPU rewrote after that GPU write holds stale content: the storage is the newer texture. Violet
 // streams textures into reused storage; a descriptor with the same format and size as the old one keeps the same entry,
 // and a palm's leaves showed the bark texture that had been there (and single trees flickered). The image gives up
@@ -1130,7 +1130,7 @@ static int alias_copy(Tex *e, const Tex *src) {
     return 1;
 }
 
-// KarPur TOTK_ALIAS_LOG=1: a new texture that took no content from a GPU-written one, yet whose storage overlaps one
+// PokiNative TOTK_ALIAS_LOG=1: a new texture that took no content from a GPU-written one, yet whose storage overlaps one
 // the GPU wrote, is logged (up to 60) with both shapes, formats and the offset between them, and why the alias was not
 // taken: for an image the game renders once and then reads through another descriptor (Violet's trainer card photo
 // stays black, docs/progress.md 2026-11-03). Addresses, sizes and format numbers only.
@@ -1241,7 +1241,7 @@ const VkTexImage *vk_texture_get(const tex_t *t) {
 enum { WB_SMALL_DEFAULT = 64 << 10 };
 static int small_pending;
 static uint64_t wb_limit = WB_SMALL_DEFAULT;
-// KarPur TOTK_WB_ONESHOT (default 1; 0 turns it off): a mirrored target up to ONESHOT_MAX bytes that the GPU did not
+// PokiNative TOTK_WB_ONESHOT (default 1; 0 turns it off): a mirrored target up to ONESHOT_MAX bytes that the GPU did not
 // also write the frame before (a one-off render such as Violet's trainer card portrait, which the CPU reads from the
 // pool to compress it, docs/progress.md 2026-11-03) goes back at a fence wait like a small one; targets rendered every
 // frame keep the size limit, so the field costs nothing more.
@@ -1777,7 +1777,7 @@ static void write_back(Tex *e) {
             free(buf);
         }
     e->gpu_dirty = 0;
-    storage_rewritten(e, 0, &e->gpu_gen);   // KarPur: this write-back is not a CPU rewrite (reclaim_if_rewritten)
+    storage_rewritten(e, 0, &e->gpu_gen);   // PokiNative: this write-back is not a CPU rewrite (reclaim_if_rewritten)
 }
 
 // Mirrored textures overlapping [addr, addr+size) that the GPU wrote since their last write-back.
@@ -2122,7 +2122,7 @@ VkSampler vk_sampler_by_id(int id) {
     return v;
 }
 
-int vk_sampler_params_locked(int id, samp_par *out) {   // KarPur: as vk_sampler_params, the texture lock held
+int vk_sampler_params_locked(int id, samp_par *out) {   // PokiNative: as vk_sampler_params, the texture lock held
     int ok = id >= 0 && id < nsslots && sslots[id].used;
     if (ok) *out = sslots[id].p;
     return ok;

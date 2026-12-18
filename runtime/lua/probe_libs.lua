@@ -1,5 +1,5 @@
--- KarPur: which standard libraries the game's Lua states have, and whether print reaches anything.
--- Run with TOTK_LUA_MOD=1 TOTK_LUA_MOD_FILE=C:\KarPur\repo\runtime\lua\probe_libs.lua
+-- PokiNative: which standard libraries the game's Lua states have, and whether print reaches anything.
+-- Run with TOTK_LUA_MOD=1 TOTK_LUA_MOD_FILE=C:\PokiNative\repo\runtime\lua\probe_libs.lua
 -- The main menu's navigation has to be changed while the game runs (when the menu opens), so the runtime's Lua needs
 -- a way to report from inside a hook; this lists what there is. Names and types only.
 local out = {}
@@ -18,10 +18,10 @@ for _, n in ipairs({ "print", "io", "os", "debug", "package", "coroutine", "utf8
   has(n, _G[n])
 end
 if type(print) == "function" then
-  pcall(print, "KARPUR_PRINT_TEST from the runtime's Lua")
+  pcall(print, "POKINATIVE_PRINT_TEST from the runtime's Lua")
 end
 if type(io) == "table" and type(io.write) == "function" then
-  pcall(io.write, "KARPUR_IO_WRITE_TEST from the runtime's Lua\n")
+  pcall(io.write, "POKINATIVE_IO_WRITE_TEST from the runtime's Lua\n")
 end
 local gcmode = "?"
 if type(collectgarbage) == "function" then

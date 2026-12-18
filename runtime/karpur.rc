@@ -1,3 +1,0 @@
-/* The application manifest of karpur.exe (karpur.manifest): UTF-8 code page and per-monitor DPI awareness.
-   tools/build_game.py compiles it with the runtime objects. KarPur ships no icon. */
-1 24 "karpur.manifest"

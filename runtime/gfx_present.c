@@ -284,7 +284,7 @@ static void flip_locked(void) {
                            .pWaitSemaphores = &g_render_done[g_flip_idx], .swapchainCount = 1, .pSwapchains = &g_sc,
                            .pImageIndices = &g_flip_idx};
     vk_queue_lock();
-    slfg_present_mark(0);   // KarPur TOTK_FRAMEGEN: Reflex's present markers of the frame (vk_slfg.cpp)
+    slfg_present_mark(0);   // PokiNative TOTK_FRAMEGEN: Reflex's present markers of the frame (vk_slfg.cpp)
     VkResult r = slfg_vkQueuePresentKHR(vk_ctx()->gfx_queue, &pi);
     slfg_present_mark(1);
     vk_queue_unlock();
@@ -653,11 +653,11 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
     uint64_t crumb = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
     vk_crumb(cb, VK_CRUMB_PRESENT, crumb);
     int composed = 0;
-    if (!repeat) {   // KarPur DLSS upscaling (vk_taa.c): DLSS's picture with the game's HUD over it takes the game image's place
+    if (!repeat) {   // PokiNative DLSS upscaling (vk_taa.c): DLSS's picture with the game's HUD over it takes the game image's place
         VkImage up;
         int uw, uh;
         composed = general && vk_taa_compose(cb, slot, src, fmt, w, h, &up, &uw, &uh);
-        if (!composed) slfg_frame(cb, NULL);   // KarPur TOTK_FRAMEGEN: a frame without the scene still gets its markers
+        if (!composed) slfg_frame(cb, NULL);   // PokiNative TOTK_FRAMEGEN: a frame without the scene still gets its markers
         if (composed) {
             src = up, fmt = VK_FORMAT_R8G8B8A8_UNORM;
             if (cx == 0 && cy == 0 && cw == w && ch == h) cw = uw, ch = uh;
@@ -766,7 +766,7 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
     VkSubmitInfo2 si = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2, .waitSemaphoreInfoCount = 1, .pWaitSemaphoreInfos = &wait,
                         .commandBufferInfoCount = 1, .pCommandBufferInfos = &cbi, .signalSemaphoreInfoCount = 1,
                         .pSignalSemaphoreInfos = &sig};
-    vk_sync_flush_for_present();   // KarPur: a deferred submission draws the frame this presents
+    vk_sync_flush_for_present();   // PokiNative: a deferred submission draws the frame this presents
     vk_queue_lock();
     r = vkQueueSubmit2(c->gfx_queue, 1, &si, g_fence[slot]);
     vk_queue_unlock();

@@ -49,17 +49,17 @@
     }
   ],
   "start": {
-    "program": ["KarPur-Launcher.exe", "KarPur-Linux-Launcher.AppImage", "KarPur-Launcher-Linux"],
+    "program": ["PokiNative-Launcher.exe", "PokiNative-Linux-Launcher.AppImage", "PokiNative-Launcher-Linux"],
     "args": ["--play", "--target", "{install}"]
   },
   "prepare": {
-    "program": ["KarPur-Launcher.exe", "KarPur-Linux-Launcher.AppImage", "KarPur-Launcher-Linux"],
+    "program": ["PokiNative-Launcher.exe", "PokiNative-Linux-Launcher.AppImage", "PokiNative-Launcher-Linux"],
     "args": [
       "--prepare", "--game={input:game}", "--update={input:update}",
       "--keys={input:keys}", "--dlc={input:dlc}", "--firmware={input:firmware}", "--target", "{install}"
     ],
     "label": "Build PokiNative from your own game files",
-    "done": ["{install}/.karpur-recomp-ready"]
+    "done": ["{install}/.pokinative-recomp-ready"]
   },
   "config": [
     {
@@ -67,10 +67,10 @@
       "format": "ini",
       "file": [
         {
-          "path": "{install}/KarPur/build/game/karpur.ini",
-          "if": "{install}/KarPur/build/game/karpur.exe"
+          "path": "{install}/PokiNative/build/game/pokinative.ini",
+          "if": "{install}/PokiNative/build/game/pokinative.exe"
         },
-        { "path": "{install}/build/game/karpur.ini" }
+        { "path": "{install}/build/game/pokinative.ini" }
       ],
       "new": {
         "display/fullscreen": "0",
@@ -82,18 +82,18 @@
     }
   ],
   "saves": [
-    "{install}/KarPur/build/profile/save",
-    "{install}/KarPur/build/profile/save-tx",
+    "{install}/PokiNative/build/profile/save",
+    "{install}/PokiNative/build/profile/save-tx",
     "{install}/build/profile/save",
     "{install}/build/profile/save-tx"
   ],
   "folders": {
     "logs": [
       {
-        "path": "{install}/KarPur/launcher.log",
-        "if": "{install}/KarPur/build/game/karpur.exe"
+        "path": "{install}/PokiNative/launcher.log",
+        "if": "{install}/PokiNative/build/game/pokinative.exe"
       },
-      { "path": "{install}/KarPur/build/game/logs", "if": "{install}/KarPur/build/game/karpur.exe" },
+      { "path": "{install}/PokiNative/build/game/logs", "if": "{install}/PokiNative/build/game/pokinative.exe" },
       { "path": "{install}/build/game/logs" },
       { "path": "{install}/launcher-linux.log" }
     ]

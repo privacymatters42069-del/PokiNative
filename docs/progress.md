@@ -1,8 +1,16 @@
 # Progress
 
+## Rename paths and outputs to PokiNative (2026-12-18)
+
+- Renamed the game output to `pokinative.exe` on Windows and `pokinative` on Linux, settings to `pokinative.ini`, and game logs to `pokinative.log`. Windows launcher installs now use `PokiNative/build/game`; launcher executables, project names, runtime resources, environment variables, package paths, and tracked documentation use PokiNative branding.
+- Changed: build/runtime naming, both launchers, launcher project/resource filenames, RecompLauncher paths, packaging/release references, tests, and documentation. No generated game code or game content changed.
+- Verification: Windows and Linux launcher projects built with 0 warnings and 0 errors; `tools/check_launcher.py`, `tools/check_launcher_payload.py`, focused build-metadata and launcher-version tests, and `git diff --check` passed. No tracked text or paths retain the previous spelling.
+- Limitations: the full Python suite has one unrelated import error because `tools/nso.py` lacks `R_AARCH64_RELATIVE`; `tools/check_compile.py` could not run because Clang is unavailable. The native game build and gameplay were not tested. Existing installations, saved launcher preferences, configuration/log files, and custom environment variables are not automatically migrated to their new names.
+- Next: test a fresh build and existing-install/settings/save handling on Windows and Linux, then report any migration needed before release.
+
 ## Add a Mods tab to the Linux launcher (2026-12-18)
 
-- Added Linux mod management matching the existing Windows workflow: add a mod folder or import a ZIP, enable or remove mods, inspect replacement support, open the installation's mods folder, and apply the optional maximum-size and BNTX-only filters. The launcher checks mods with `tools/mod_files.py`, updates `game/mod_files.txt` and `karpur.ini`, and applies changes at the next game start. Mod-added files and code mods remain unsupported.
+- Added Linux mod management matching the existing Windows workflow: add a mod folder or import a ZIP, enable or remove mods, inspect replacement support, open the installation's mods folder, and apply the optional maximum-size and BNTX-only filters. The launcher checks mods with `tools/mod_files.py`, updates `game/mod_files.txt` and `pokinative.ini`, and applies changes at the next game start. Mod-added files and code mods remain unsupported.
 - Changed: `launcher-linux/MainWindow.cs`, `launcher-linux/ModsPage.cs`, `launcher-linux/SelfCheck.cs`, `docs/launcher-linux.md`, and this entry. The Windows launcher already has mod management and was not changed.
 - Verification: Linux launcher Release build passed with 0 warnings and 0 errors; `tools/check_launcher.py` passed; Linux launcher self-check passed all 60 checks; the launcher smoke test rendered all 9 pages, including Mods; `git diff --check` passed.
 - Limitations: no installed game, mod archive, or Linux/Steam Deck session was available, so applying a real mod and its in-game result were not tested. Mod support remains experimental.
@@ -109,7 +117,7 @@
 
 ## Mark configuration files with a schema version (2026-12-14)
 
-- Added the `; karpur_config_version = 1` marker whenever the Windows or Linux launcher saves `karpur.ini`, and whenever the runtime rewrites it after an in-game settings change. Existing version markers are refreshed rather than duplicated. This identifies the configuration format independently of the installed game or launcher version; it does not migrate or reset settings.
+- Added the `; pokinative_config_version = 1` marker whenever the Windows or Linux launcher saves `pokinative.ini`, and whenever the runtime rewrites it after an in-game settings change. Existing version markers are refreshed rather than duplicated. This identifies the configuration format independently of the installed game or launcher version; it does not migrate or reset settings.
 - Changed: `launcher/Ini.cs`, `runtime/cfg.c`, `tests/cfg_settings_log.c`, `launcher-linux/SelfCheck.cs`, and this entry.
 - Verification: Linux launcher self-check passed all 60 checks, including marker refresh, duplicate prevention, and preserving settings; the Windows launcher built with 0 warnings/errors; `tools/check_launcher.py`, `tools/check_content.py`, and `git diff --check` passed. `tools/check_compile.py` could not run because Clang is not installed, so the focused C runtime test was not compiled here.
 - Limitations: files are marked when saved; this change does not add a marker to an untouched existing file or perform migrations.
@@ -117,11 +125,11 @@
 
 ## Trace skinned draws for FSR 3 motion vectors (2026-12-14)
 
-- Added an opt-in, shared Windows/Linux diagnostic for the first step toward character motion vectors. `XFB_TRACE = 1` in the game's `karpur.ini` enables F9 captures of the next two game frames. For scene draws, it reports shader IDs, used vertex streams, overlapping transform-feedback ranges and uniform-buffer addresses. It reports only metadata, not vertex data, and caps each frame's range records and log lines.
+- Added an opt-in, shared Windows/Linux diagnostic for the first step toward character motion vectors. `XFB_TRACE = 1` in the game's `pokinative.ini` enables F9 captures of the next two game frames. For scene draws, it reports shader IDs, used vertex streams, overlapping transform-feedback ranges and uniform-buffer addresses. It reports only metadata, not vertex data, and caps each frame's range records and log lines.
 - Changed: `runtime/cfg.c`, `runtime/vk_exec.h`, `runtime/vk_exec_draw.c`, `runtime/vk_xfb.c`, `runtime/vk_xfb_trace.h`, `tests/xfb_trace.c`, and this entry. Frame generation and motion vectors are unchanged.
 - Verification: the native diagnostic test passed for capture scheduling, repeated key presses, skipped frames, overlaps, empty ranges and address wraparound. `tools/check_compile.py` checked 135 files; after the final trace changes both modified Vulkan source files also passed focused Clang syntax checks. The two FSR 3 frame-generation wiring tests, `tools/check_content.py`, and `git diff --check` passed.
 - Limitations: no rebuilt game or GPU test was available. Range overlap does not prove a draw uses a particular character or that the ranges persist between frames; intervening writes, large shared bindings, dropped records, skipped draws and reused addresses can make the report ambiguous. Only four-colour-target depth draws and same-frame transform-feedback writes are traced. Actual character motion vectors and a ghosting fix are not implemented.
-- Next: rebuild, enable game logging and set `XFB_TRACE = 1` in `build/game/karpur.ini`. With FSR 3 frame generation enabled, press F9 once while standing and once while walking, then share only the `xfb_trace:` lines from `build/game/logs/karpur.log`. Remove the setting afterward. Use the two-frame reports to establish candidate mesh identity and decide what additional tracing or motion-vector replay is needed.
+- Next: rebuild, enable game logging and set `XFB_TRACE = 1` in `build/game/pokinative.ini`. With FSR 3 frame generation enabled, press F9 once while standing and once while walking, then share only the `xfb_trace:` lines from `build/game/logs/pokinative.log`. Remove the setting afterward. Use the two-frame reports to establish candidate mesh identity and decide what additional tracing or motion-vector replay is needed.
 
 ## Investigate moving-player ghosting in FSR 3 frame generation (2026-12-14)
 
@@ -225,7 +233,7 @@
 - Changed: `launcher-linux/SelfCheck.cs` and this entry.
 - Verification: the Linux launcher built on Windows with 0 warnings and 0 errors; `git diff --check` passed. The self-check was started, but stopped before reaching the settings checks because a game process was running.
 - Limitations: the corrected self-check has not completed locally; WSL could not start because its virtual disk was missing.
-- Next: close the game and run `dotnet run --project launcher-linux\KarPurLauncher.Linux.csproj -- --self-check` on Windows, then rerun Linux CI.
+- Next: close the game and run `dotnet run --project launcher-linux\PokiNativeLauncher.Linux.csproj -- --self-check` on Windows, then rerun Linux CI.
 
 ## Disable run-ahead by default on Windows (2026-12-12)
 
@@ -351,7 +359,7 @@
 
 - Reordered the Windows Tools card so the Pack NUP Archive button appears below its explanatory text. The Linux Tools page already places its Pack NUP action below the description and form, so it did not need a change.
 - Changed: `launcher/MainForm.cs` and this entry.
-- Verification: `dotnet build launcher\KarPurLauncher.csproj --no-restore` succeeded with 0 warnings and 0 errors; `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `git diff --check` passed.
+- Verification: `dotnet build launcher\PokiNativeLauncher.csproj --no-restore` succeeded with 0 warnings and 0 errors; `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `git diff --check` passed.
 - Limitation: the updated Windows Tools page still needs visual confirmation.
 - Next: open the rebuilt Windows launcher and confirm the description appears above the Pack NUP Archive button.
 
@@ -359,7 +367,7 @@
 
 - Compacted the Windows Setup header, file rows, card padding, and vertical gaps so the log panel gets more height while the file fields and actions remain visible.
 - Changed: `launcher/MainForm.cs` and this entry. Reviewed the Linux launcher; it shows logs on a separate page and has no corresponding inline Setup log to resize.
-- Verification: `dotnet build launcher\KarPurLauncher.csproj --no-restore` succeeded with 0 warnings and 0 errors; `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `git diff --check` passed.
+- Verification: `dotnet build launcher\PokiNativeLauncher.csproj --no-restore` succeeded with 0 warnings and 0 errors; `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `git diff --check` passed.
 - Limitation: the compacted Setup page still needs visual confirmation with "Show details" selected.
 - Next: open the rebuilt Windows launcher, select "Show details", and confirm the log is easier to read without obscuring the Setup fields.
 
@@ -367,7 +375,7 @@
 
 - Removed the extra top margin from the Windows Setup page's "Show details" checkbox so it sits higher beside the Build, Repair, and Cancel buttons.
 - Changed: `launcher/MainForm.cs` and this entry. The Linux launcher uses a separate Logs page and has no equivalent checkbox.
-- Verification: `dotnet build launcher\KarPurLauncher.csproj --no-restore` succeeded with 0 warnings and 0 errors; `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `git diff --check` passed.
+- Verification: `dotnet build launcher\PokiNativeLauncher.csproj --no-restore` succeeded with 0 warnings and 0 errors; `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `git diff --check` passed.
 - Limitation: the rebuilt Windows Setup page still needs visual confirmation.
 - Next: open the rebuilt Windows launcher and confirm "Show details" aligns with the action buttons.
 
@@ -413,15 +421,15 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 
 ## Run exefs plugin mods on Linux (2026-12-10)
 
-- `tools/mod_plugin.py` assumed Windows. On Linux it now names the program `karpur` (`build_game.EXE`). It builds with
+- `tools/mod_plugin.py` assumed Windows. On Linux it now names the program `pokinative` (`build_game.EXE`). It builds with
   the toolchain `tools/setup_build.py` used for the install: the portable Zig toolchain (`--toolchain`, `--ninja`,
-  `--deps`, `KARPUR_PORTABLE_ZIG`), else the system compiler with `KARPUR_LINUX_PREFIX`. It treats `ETXTBSY` (a
+  `--deps`, `POKINATIVE_PORTABLE_ZIG`), else the system compiler with `POKINATIVE_LINUX_PREFIX`. It treats `ETXTBSY` (a
   running executable) as locked, and accepts a link line without a map. Before, its build passed no toolchain, so on
   Linux it recompiled with another compiler or stopped where none is installed (Steam Deck), and a running game
   crashed the lock check with an unhandled `OSError`.
-- The karpur-new link (the game is running) now asks Ninja for the relative target name and writes the object list to
+- The pokinative-new link (the game is running) now asks Ninja for the relative target name and writes the object list to
   its own response file. Before, `ninja -t commands` got an absolute path (`unknown target`), and the link read
-  `karpur.rsp`, which Ninja deletes after each link. This also applies on Windows.
+  `pokinative.rsp`, which Ninja deletes after each link. This also applies on Windows.
   That response file is written as Ninja writes it (UTF-8, `\n` line ends), not in the locale's codec and line
   ends (cp1252 and CRLF on Windows), and Ninja's output is read as UTF-8.
 - Changed: `tools/mod_plugin.py`, `docs/exefs-plugins.md`, new `tests/test_mod_plugin.py`, and this entry.
@@ -430,19 +438,19 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
   - The vanilla `tools/setup_build.py` build passed `selftest`.
   - `mod_plugin.py --name compass` with Compass 2.1.1.1 ran the capture. `hooks.txt` (6 sites), `hooks.json`,
     `capture.txt` and `plugins.json` are identical to a Windows build of the same inputs, apart from line endings.
-  - The relinked `karpur` passed `selftest`.
+  - The relinked `pokinative` passed `selftest`.
   - A second run compiled and linked nothing, so it uses the install's own toolchain.
-  - With `karpur` running, the build linked `karpur-new`, byte-identical to `karpur`.
+  - With `pokinative` running, the build linked `pokinative-new`, byte-identical to `pokinative`.
   - A headless boot with `--mod compass` loaded the plugin and its patch set and checked the overlay.
   - Windows (the 0.6 build with the same inputs, Git Bash):
     - The new tests pass.
     - `mod_plugin.py --name compass --force` gave `plugins.json`, `hooks.txt`, `hooks.json` and `capture.txt`
       byte-identical to 0.6's.
-    - `karpur.exe --selftest` passed.
-    - With `karpur.exe` running, the build reported it locked and linked `karpur-new.exe` (same size; it differs
+    - `pokinative.exe --selftest` passed.
+    - With `pokinative.exe` running, the build reported it locked and linked `pokinative-new.exe` (same size; it differs
       only in the link timestamp and its own image name), and left no response file.
   - The new tests fail on the 0.6 code and pass now. They cover both Linux toolchains (the portable Zig one with
-    `--toolchain`, `--ninja` and `--deps`, and `KARPUR_LINUX_PREFIX`), and the karpur-new link on Linux and with a
+    `--toolchain`, `--ninja` and `--deps`, and `POKINATIVE_LINUX_PREFIX`), and the pokinative-new link on Linux and with a
     Windows link line (map renamed; a link with an unexpected map stops).
   - `tools/check_content.py --staged` passed.
 - Limitations:
@@ -573,7 +581,7 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 ## Allow FSR 3 frame generation on cropped/overlaid presents (2026-12-10)
 
 - The supplied Windows logs already have `FSR3_FG=1`, `FPS_LIMIT=30`, successful FSR 3 resolves, and a successful temporal composite, but no interpolation dispatches. They also show the window shrinking below the 1280x720 render size before those resolves, so the 1280x720 output is the expected no-upscale fallback, not evidence of a stale build.
-- Frame generation was silently skipped unless the present had no KarPur overlay and used the full image crop. The interpolation input is the full composed image, while the KarPur overlay and crop are applied later during presentation; neither restriction is needed. Removed both gates so these presents can use frame interpolation too. The full performance panel now shows measured swapchain FPS after an FSR-generated frame was successfully presented; it counts generated and game frames, matching the DLSS-G “FG FPS” readout.
+- Frame generation was silently skipped unless the present had no PokiNative overlay and used the full image crop. The interpolation input is the full composed image, while the PokiNative overlay and crop are applied later during presentation; neither restriction is needed. Removed both gates so these presents can use frame interpolation too. The full performance panel now shows measured swapchain FPS after an FSR-generated frame was successfully presented; it counts generated and game frames, matching the DLSS-G “FG FPS” readout.
 - Changed: `runtime/gfx_present.c`, `runtime/vk.h`, `runtime/ui/menu.cpp`, and this entry.
 - Verification: `git diff --check` passed. `python tools/check_compile.py` could not run because Clang is not available on PATH. No Windows gameplay run is available here. The performance sample counts rendered game frames, not generated display frames, so its 30 FPS alone cannot verify a 60 Hz presentation cadence.
 - Next: build and run this source with the existing `FSR3_FG=1` and 30 FPS cap; verify `[fsr3-fg] successful dispatches` and generated-image presentation counters, then measure display cadence separately from the game's FPS counter.
@@ -643,7 +651,7 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 ## Trace FSR 3 Vulkan backend initialization (2026-12-09)
 
 - The three Windows logs reach FSR 3 backend-context creation and complete backend initialization, but crash before recording the callback/context-create return. They show a Vulkan descriptor pool created with six entries; inspection found that `VK_DESCRIPTOR_TYPE_SAMPLER` was listed twice. Vulkan descriptor pools must use one entry per descriptor type, so removed the duplicate and derive the count from the five-entry array, retaining the storage-buffer entry.
-- Added bounded `[fsr3] backend:` entries to `karpur.log` around extension enumeration, descriptor-pool creation, uniform-buffer setup, capability queries, and the breadcrumb probe. A missing return marker will now identify the last backend operation reached.
+- Added bounded `[fsr3] backend:` entries to `pokinative.log` around extension enumeration, descriptor-pool creation, uniform-buffer setup, capability queries, and the breadcrumb probe. A missing return marker will now identify the last backend operation reached.
 - Added a core Vulkan 1.1 entry-point fallback for `vkGetBufferMemoryRequirements2KHR` and a guarded legacy-memory-requirements path when neither entry point is available, avoiding a null function-pointer call during breadcrumb setup.
 - The three crashing logs use equal 1920×1080 scene and output sizes, so those runs were not actually upscaling. The access violation is repeatable at the same guest address, but the logs do not establish that the invalid descriptor-pool definition caused it.
 - Changed: `runtime/third_party/fsr3/src/backends/vk/ffx_vk.cpp`, `THIRD_PARTY_NOTICES.md`, and this entry.
@@ -756,7 +764,7 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 
 - Added the missing shared `Theme.Glow` color and update it whenever the launcher switches palettes, allowing the Windows page surface gradient to compile and follow the selected game edition.
 - Changed: `launcher/Theme.cs` and this entry.
-- Verification: `dotnet build launcher/KarPurLauncher.csproj -c Release -p:EnableWindowsTargeting=true` succeeded with 0 warnings and 0 errors; `git diff --check` passed. The Windows release launcher was not packaged.
+- Verification: `dotnet build launcher/PokiNativeLauncher.csproj -c Release -p:EnableWindowsTargeting=true` succeeded with 0 warnings and 0 errors; `git diff --check` passed. The Windows release launcher was not packaged.
 - Limitation: the release packaging command still needs to be rerun on Windows to confirm the reported CI path.
 - Next: run `python tools/make_launcher.py` on Windows and confirm `dotnet publish` succeeds.
 
@@ -806,7 +814,7 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 
 - Updated the local performance viewer to plot CPU temperature only when a timestamped log identifies an HWiNFO source. AMD readings are labeled `CPU (Tctl/Tdie)` or `CPU Die (average)`; Intel readings are labeled `CPU Package`. Windows ACPI readings are no longer shown or used as CPU temperatures, and the chart labels each log with its selected HWiNFO sensor.
 - Changed: local-only `tools/perf_viewer/PerfLog.cs`, `MainForm.cs`, `MetricChart.cs`, `Program.cs`, and `docs/performance-analysis.md`, plus this progress entry. No runtime changes were needed; the runtime already records the selected HWiNFO sensor and sample value.
-- Verification: `dotnet publish tools\perf_viewer\KarPurPerformanceViewer.csproj -c Release -o build\perf-viewer` succeeded; the published EXE's `--self-check` passed AMD Tctl/Tdie, AMD CPU Die fallback, Intel CPU Package, ACPI-only exclusion, and legacy-log cases; `git diff --check` passed.
+- Verification: `dotnet publish tools\perf_viewer\PokiNativePerformanceViewer.csproj -c Release -o build\perf-viewer` succeeded; the published EXE's `--self-check` passed AMD Tctl/Tdie, AMD CPU Die fallback, Intel CPU Package, ACPI-only exclusion, and legacy-log cases; `git diff --check` passed.
 - Limitation: the currently supplied log predates the HWiNFO source marker, so its CPU temperature will correctly appear as unavailable in the updated viewer.
 - Next: create a new Full-overlay log with HWiNFO Shared Memory Support enabled, then confirm the logged sensor name and temperature series in the viewer.
 
@@ -824,7 +832,7 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 - Changed: `runtime/platform/win32.c`, `docs/setup-windows.en.md`, and this progress entry.
 - Verification: `git diff --check` passed. `python tools/check_compile.py` could not run because Clang is not installed in this environment.
 - Limitation: this reports only Windows' firmware-exposed ACPI zones, not HWiNFO's CPU package sensor. It has not been tested on the maintainer's PC.
-- Next: enable the Full performance overlay, run the game, and share the `perfmon: ACPI zone` lines from `build\game\logs\karpur.log` alongside the HWiNFO CPU temperature sensor name/value.
+- Next: enable the Full performance overlay, run the game, and share the `perfmon: ACPI zone` lines from `build\game\logs\pokinative.log` alongside the HWiNFO CPU temperature sensor name/value.
 
 ## Add a direct Linux game shortcut (2026-12-08)
 
@@ -847,7 +855,7 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 
 - Set the Linux launcher’s initial window size to 1280×800, matching the Steam Deck display, while keeping the existing minimum size and allowing users to resize it. This changes the launcher window itself, not the game's Window size or Render scale settings. The Windows launcher is unchanged because this request is specific to the Linux launcher.
 - Changed: `launcher-linux/MainWindow.cs`, `docs/launcher-linux.md`, and this progress entry.
-- Verification: `dotnet build launcher-linux\KarPurLauncher.Linux.csproj -c Release` succeeded with zero warnings or errors; `dotnet run --project launcher-linux\KarPurLauncher.Linux.csproj -c Release --no-build -- --self-check` passed all 51 checks; `git diff --check` passed.
+- Verification: `dotnet build launcher-linux\PokiNativeLauncher.Linux.csproj -c Release` succeeded with zero warnings or errors; `dotnet run --project launcher-linux\PokiNativeLauncher.Linux.csproj -c Release --no-build -- --self-check` passed all 51 checks; `git diff --check` passed.
 - Limitations: no Steam Deck device or display is available here for visual confirmation.
 - Next: verify on a Steam Deck that the launcher opens fully visible at the intended size.
 
@@ -894,11 +902,11 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 
 ## Fix Windows Play process launch (2026-12-08)
 
-- Changed the Windows launcher to start `karpur.exe` directly instead of through `ShellExecute` and to pass `--exefs`, `--romfs`, and `--profile` through `ProcessStartInfo.ArgumentList`. Installation paths are now passed as separate arguments, so spaces and shell characters cannot corrupt or reparse the launch command. Startup and exit-code failures are appended to `launcher-start.log`; visible start failures now show the launch exception and point to `build/game/logs/karpur.log`.
+- Changed the Windows launcher to start `pokinative.exe` directly instead of through `ShellExecute` and to pass `--exefs`, `--romfs`, and `--profile` through `ProcessStartInfo.ArgumentList`. Installation paths are now passed as separate arguments, so spaces and shell characters cannot corrupt or reparse the launch command. Startup and exit-code failures are appended to `launcher-start.log`; visible start failures now show the launch exception and point to `build/game/logs/pokinative.log`.
 - Changed: `launcher/Builder.cs`, `launcher/MainForm.cs`, and this progress entry. No extraction, RomFS, save, GPU or game-code behavior changed.
 - Verification: Windows launcher build succeeded with zero warnings and zero errors; project-environment `tools/check_launcher.py` passed every check; `git diff --check` passed. `tools/check_compile.py` could not run because Clang is not installed. The issue log still contains no runtime crash or final window-creation error, so this change improves launch reliability and diagnostics but does not prove a game-side root cause.
 - Limitations: the attached reporter log does not identify a final crash line or SDL window-creation failure. A rebuilt and retested Windows launcher is needed to confirm the process exit code and whether direct launch resolves the issue.
-- Next: rebuild the Windows launcher, use Play on the reporter's installation, and share only `launcher-start.log` plus the last 80 lines of `karpur.log` if it still exits.
+- Next: rebuild the Windows launcher, use Play on the reporter's installation, and share only `launcher-start.log` plus the last 80 lines of `pokinative.log` if it still exits.
 
 ## Add small window-size choices (2026-12-08)
 
@@ -922,7 +930,7 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 - Reviewed [ZA Recomp's Mystery Gift documentation](https://github.com/Hexveil404/PokeZ-ARecomp/blob/fefec268d064beac420c117c9e78929d999b3dd9/README.md#mystery-gift) and its game-specific login hook and BCAT delivery cache. Its approach cannot be copied directly to Scarlet/Violet: [runtime/ov_offline.c](../runtime/ov_offline.c) reports network and BCAT services unavailable, and the corresponding Scarlet/Violet login and gift flow has not been identified. Scarlet/Violet uses WC9 cards of 0x2C8 bytes according to [PKHeX's WC9 format](https://github.com/kwsch/PKHeX/blob/master/PKHeX.Core/MysteryGifts/WC9.cs), but matching card size alone does not establish delivery compatibility.
 - Verification: source and documentation review only; no gameplay test was performed.
 - Limitations: local gift delivery, supported game versions, save safety and in-game redemption remain unverified. Official online services and code redemption are not part of the selected approach.
-- Next: back up the save, attempt Poké Portal > Mystery Gift > Get via Internet, and record the game/update version, displayed error and `offline:` lines from that run's `build/game/logs/karpur.log`. These lines are logged only on the first call of each stub, so further targeted diagnostics may be needed. Share no game files, gift files, saves, keys or game bytes.
+- Next: back up the save, attempt Poké Portal > Mystery Gift > Get via Internet, and record the game/update version, displayed error and `offline:` lines from that run's `build/game/logs/pokinative.log`. These lines are logged only on the first call of each stub, so further targeted diagnostics may be needed. Share no game files, gift files, saves, keys or game bytes.
 
 ## Match the Windows NUP dialog to Linux (2026-12-07)
 
@@ -1040,7 +1048,7 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 
 ## Use mailbox presentation on Steam Deck (2026-12-06)
 
-- Changed the Steam Deck runtime profile's default frame-sync mode from FIFO to mailbox. Explicit environment or `karpur.ini` settings still take precedence.
+- Changed the Steam Deck runtime profile's default frame-sync mode from FIFO to mailbox. Explicit environment or `pokinative.ini` settings still take precedence.
 - Changed files: [runtime/cfg.c](../runtime/cfg.c) and this progress record.
 - Verification: `clang -fsyntax-only -std=gnu11 -Iruntime runtime/cfg.c` and `git diff --check` passed. `python tools/check_compile.py` could not run because `python` is unavailable and the installed `python3` is 3.9.6, which lacks `hashlib.file_digest`.
 - Remaining limitation: mailbox presentation has not been tested on Steam Deck hardware; Vulkan falls back to FIFO if mailbox is unavailable.
@@ -1057,7 +1065,7 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 ## Add per-launcher settings profiles (2026-12-05)
 
 - Added a first-launch choice on Windows and Linux when the old shared settings file exists: **Yes** continues using that file; **No** creates a fresh per-launcher profile. Fresh profiles are stored beside the launcher when writable, with a per-launcher user-config fallback for read-only launcher folders. Linux also gets a distinct default target folder for each fresh launcher profile, and fresh selection skips automatic adoption of an adjacent build.
-- Changed files: [launcher/LauncherSettingsProfile.cs](../launcher/LauncherSettingsProfile.cs), [launcher/MainForm.cs](../launcher/MainForm.cs), [launcher-linux/Services.cs](../launcher-linux/Services.cs), [launcher-linux/Program.cs](../launcher-linux/Program.cs), [launcher-linux/SettingsChoiceWindow.cs](../launcher-linux/SettingsChoiceWindow.cs), [launcher-linux/SelfCheck.cs](../launcher-linux/SelfCheck.cs), [launcher-linux/KarPurLauncher.Linux.csproj](../launcher-linux/KarPurLauncher.Linux.csproj), [tools/check_launcher.py](../tools/check_launcher.py), [README.md](../README.md), [docs/launcher-linux.md](./launcher-linux.md), and this progress record.
+- Changed files: [launcher/LauncherSettingsProfile.cs](../launcher/LauncherSettingsProfile.cs), [launcher/MainForm.cs](../launcher/MainForm.cs), [launcher-linux/Services.cs](../launcher-linux/Services.cs), [launcher-linux/Program.cs](../launcher-linux/Program.cs), [launcher-linux/SettingsChoiceWindow.cs](../launcher-linux/SettingsChoiceWindow.cs), [launcher-linux/SelfCheck.cs](../launcher-linux/SelfCheck.cs), [launcher-linux/PokiNativeLauncher.Linux.csproj](../launcher-linux/PokiNativeLauncher.Linux.csproj), [tools/check_launcher.py](../tools/check_launcher.py), [README.md](../README.md), [docs/launcher-linux.md](./launcher-linux.md), and this progress record.
 - Verification: Windows launcher build and Linux x64 cross-build succeeded with 0 warnings/errors; Linux self-check passed all 48 checks, including independent fresh/shared profiles and target separation; `.venv\Scripts\python.exe tools\check_launcher.py`, `.venv\Scripts\python.exe tools\check_content.py`, and `git diff --check` passed.
 - Remaining limitation: the Yes/No dialogs have not been visually tested on Windows or in a native Linux/AppImage session.
 - Next: test the first-run prompt on both platforms and confirm that separate launcher copies build only into their selected targets.
@@ -1089,22 +1097,22 @@ Older entries are preserved in [progress-archive.md](./progress-archive.md). Sea
 ## Add launcher performance presets (2026-12-05)
 
 - Added Balanced, Performance and Quality presets to both Windows and Linux launcher Settings. They populate shadows, lighting, Pokémon population, town-person count, model detail, stutter reduction and run-ahead controls; users still click Save settings to write changes. The presets preserve render scale, upscaling, FPS, anti-aliasing and frame generation. Quality uses 3072 shadows, high lighting, Enhanced population (80), 24 town people, 64 m people detail and 60 m Pokémon detail.
-- Changed files: [launcher/PerformancePresets.cs](../launcher/PerformancePresets.cs), [launcher/MainForm.cs](../launcher/MainForm.cs), [launcher-linux/KarPurLauncher.Linux.csproj](../launcher-linux/KarPurLauncher.Linux.csproj), [launcher-linux/MainWindow.cs](../launcher-linux/MainWindow.cs), [launcher-linux/SelfCheck.cs](../launcher-linux/SelfCheck.cs), [tools/check_launcher.py](../tools/check_launcher.py), [README.md](../README.md), [docs/launcher-linux.md](./launcher-linux.md), and this progress record.
+- Changed files: [launcher/PerformancePresets.cs](../launcher/PerformancePresets.cs), [launcher/MainForm.cs](../launcher/MainForm.cs), [launcher-linux/PokiNativeLauncher.Linux.csproj](../launcher-linux/PokiNativeLauncher.Linux.csproj), [launcher-linux/MainWindow.cs](../launcher-linux/MainWindow.cs), [launcher-linux/SelfCheck.cs](../launcher-linux/SelfCheck.cs), [tools/check_launcher.py](../tools/check_launcher.py), [README.md](../README.md), [docs/launcher-linux.md](./launcher-linux.md), and this progress record.
 - Verification: Windows and Linux launcher builds succeeded with 0 warnings/errors; Linux `--self-check` passed all 41 checks, including preset values; `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `git diff --check` passed.
 - Remaining limitation: preset values have not been compared for real frame-time or memory impact on varied hardware.
 - Next: test each preset in-game on representative GPU/CPU systems and measure frame-time and memory impact before making performance claims.
 
 ## Match Windows updater to the published asset name (2026-12-04)
 
-- The Windows launcher updater now searches GitHub releases for `KarPur-Launcher-Windows-x86_x64.exe`, matching the actual published asset instead of the legacy `KarPur-Launcher.exe` name. Added a launcher consistency check for the expected asset.
+- The Windows launcher updater now searches GitHub releases for `PokiNative-Launcher-Windows-x86_x64.exe`, matching the actual published asset instead of the legacy `PokiNative-Launcher.exe` name. Added a launcher consistency check for the expected asset.
 - Changed files: [launcher/Updater.cs](../launcher/Updater.cs), [tools/check_launcher.py](../tools/check_launcher.py), and this progress record.
-- Verification: `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `dotnet build launcher\KarPurLauncher.csproj --no-restore --verbosity:minimal` succeeded with 0 warnings and 0 errors; `git diff --check` passed.
+- Verification: `.venv\Scripts\python.exe tools\check_launcher.py` passed every check; `dotnet build launcher\PokiNativeLauncher.csproj --no-restore --verbosity:minimal` succeeded with 0 warnings and 0 errors; `git diff --check` passed.
 - Remaining limitation: the update flow has not been exercised end-to-end from an installed older launcher.
 - Next: test **Check for updates** from an older installed Windows launcher and confirm it detects and installs the published executable.
 
 ## Default run-ahead to 1 and tie the submission split to it (2026-12-05)
 
-- The run-ahead artifacts are solved at the config level: with the submission split off, run-ahead 1 and 2 were clean across logs101/logs102 (no artifacts, best measured performance, untraced runs stutter-free), while run-ahead 3 stayed glitchy and bought no frames (29.9 vs 29.6 ms traced average - the replay walk binds before depth helps). This change makes that validated combination the default: `RUN_AHEAD` now defaults to 1 for every device profile ([runtime/cfg.c](../runtime/cfg.c); the Steam Deck profile row names it explicitly so the start-up log shows it), and the submission split ([runtime/vk_exec.c](../runtime/vk_exec.c) `maybe_split`) defaults to off whenever run-ahead is effective and `TOTK_SPLIT_DRAWS` is not set by the environment or karpur.ini - at run-ahead 0 the 64-draw default stays, preserving the discrete-GPU town win (41-47 to 52-60 fps from parts starting the GPU early). Explicit settings win over both defaults in every direction.
+- The run-ahead artifacts are solved at the config level: with the submission split off, run-ahead 1 and 2 were clean across logs101/logs102 (no artifacts, best measured performance, untraced runs stutter-free), while run-ahead 3 stayed glitchy and bought no frames (29.9 vs 29.6 ms traced average - the replay walk binds before depth helps). This change makes that validated combination the default: `RUN_AHEAD` now defaults to 1 for every device profile ([runtime/cfg.c](../runtime/cfg.c); the Steam Deck profile row names it explicitly so the start-up log shows it), and the submission split ([runtime/vk_exec.c](../runtime/vk_exec.c) `maybe_split`) defaults to off whenever run-ahead is effective and `TOTK_SPLIT_DRAWS` is not set by the environment or pokinative.ini - at run-ahead 0 the 64-draw default stays, preserving the discrete-GPU town win (41-47 to 52-60 fps from parts starting the GPU early). Explicit settings win over both defaults in every direction.
 - Behavior of the split line: at run-ahead > 0 with no explicit `SPLIT_DRAWS` it reads `vk: replay command buffer split every 0 draws ... (off) (run-ahead: parts would race the GPU)`; with an explicit value it is honored verbatim with no suffix; at run-ahead 0 it is unchanged. The menu text ([runtime/ui_text.c](../runtime/ui_text.c), English and Russian) now explains the tie. Mechanism recap: each part's prologue sync snapshots the shadow mid-submission, so a CPU write racing the part's GPU work reaches later parts as stale bytes - the vertical-line artifacts; under run-ahead the game no longer waits on the submit -> replay -> GPU chain the parts shorten, so the parts are pure cost there (the heavy stretch measured 39.5-40 fps with parts off vs 28-33 with them on).
 - Verification: build and link clean; `--selftest` 0 failures; `--probe-settings` ok and shows `RUN_AHEAD default 0..3 restart 1` (desktop and Deck profiles), Deck profile line `cfg: RUN_AHEAD = 1 (Steam Deck profile)`; `--probe-cfg` fails only its documented read-only-file case; `--probe-hostfn`, `--probe-texup` pass; the tie strings are in the binary (the line itself needs a real submission, so the Deck confirmation run checks it); `tools/check_launcher.py` passes with its performance-defaults expectation moved to the new default (it pinned `RUN_AHEAD` at 0 because the launcher presets write run-ahead values explicitly - those presets keep working and keep winning over the default).
 - Limitations: the clean band is measured on the Deck (unified memory, Linux) only; discrete/Windows uses the mirror path and issue #102's glitches there predate this change - that is exactly what the testing branch should collect evidence on. `cfg_probe`'s RUN_AHEAD meta check was updated with the default.

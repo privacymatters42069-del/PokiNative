@@ -362,7 +362,7 @@ FfxErrorCode ffxGetInterfaceVK(
     backendInterface->fpBreadcrumbsWrite = BreadcrumbsWriteVK;
     backendInterface->fpBreadcrumbsPrintDeviceInfo = BreadcrumbsPrintDeviceInfoVK;
     backendInterface->fpRegisterConstantBufferAllocator = RegisterConstantBufferAllocatorVK;
-    // KarPur's portable present path does not include AMD's Windows-only frame-interpolation swapchain wrapper.
+    // PokiNative's portable present path does not include AMD's Windows-only frame-interpolation swapchain wrapper.
     backendInterface->fpSwapChainConfigureFrameGeneration = nullptr;
 
     // Memory assignments

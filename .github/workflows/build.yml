@@ -79,8 +79,8 @@ jobs:
 
           version = os.environ["VERSION"]
           projects = (
-              Path("launcher/KarPurLauncher.csproj"),
-              Path("launcher-linux/KarPurLauncher.Linux.csproj"),
+              Path("launcher/PokiNativeLauncher.csproj"),
+              Path("launcher-linux/PokiNativeLauncher.Linux.csproj"),
           )
 
           for path in projects:
@@ -182,8 +182,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -- \
-            launcher/KarPurLauncher.csproj \
-            launcher-linux/KarPurLauncher.Linux.csproj \
+            launcher/PokiNativeLauncher.csproj \
+            launcher-linux/PokiNativeLauncher.Linux.csproj \
             README.md \
             "docs/releases/$VERSION.md"
 

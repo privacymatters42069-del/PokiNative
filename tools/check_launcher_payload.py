@@ -18,7 +18,7 @@ HARNESS = r'''
 using System.Reflection;
 using System.Text;
 
-var builder = Assembly.Load("KarPur-Launcher").GetType("KarPurLauncher.Builder", throwOnError: true)!;
+var builder = Assembly.Load("PokiNative-Launcher").GetType("PokiNativeLauncher.Builder", throwOnError: true)!;
 var unpack = builder.GetMethod("UnpackPayload", BindingFlags.NonPublic | BindingFlags.Static)!;
 string root = Path.Combine(AppContext.BaseDirectory, "installed path with spaces");
 Directory.CreateDirectory(Path.Combine(root, "runtime"));
@@ -69,16 +69,16 @@ Check(File.ReadAllText(source) == "new source\n" && File.GetLastWriteTimeUtc(sou
 
 // The Windows cleanup action removes only rebuild-time directories and files.
 string cleanupTarget = Path.Combine(AppContext.BaseDirectory, "cleanup installation");
-string cleanupRoot = Path.Combine(cleanupTarget, "KarPur");
+string cleanupRoot = Path.Combine(cleanupTarget, "PokiNative");
 void CleanupPut(string relative, string text) {
     string path = Path.Combine(cleanupRoot, relative.Replace('/', Path.DirectorySeparatorChar));
     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
     File.WriteAllText(path, text);
 }
-CleanupPut("build/game/karpur.exe", "synthetic game");
+CleanupPut("build/game/pokinative.exe", "synthetic game");
 CleanupPut("build/game/romfs-index.bin", "synthetic index");
 CleanupPut("build/game/shader-prepared.bin", "synthetic shader cache");
-CleanupPut("build/game/karpur.ini", "synthetic settings");
+CleanupPut("build/game/pokinative.ini", "synthetic settings");
 CleanupPut("build/xlate/totk_xlate.exe", "synthetic shader translator");
 CleanupPut("build/setup_state.json", "synthetic setup state");
 CleanupPut("build/profile/save/user/main", "synthetic save");
@@ -100,10 +100,10 @@ Check(!Directory.Exists(Path.Combine(cleanupRoot, "generated")) &&
       "Windows cleanup removes generated code, intermediates, tools and Python");
 Check(File.Exists(Path.Combine(cleanupRoot, "build", "xlate", "totk_xlate.exe")),
       "Windows cleanup preserves the shader translator");
-Check(File.Exists(Path.Combine(cleanupRoot, "build", "game", "karpur.exe")) &&
+Check(File.Exists(Path.Combine(cleanupRoot, "build", "game", "pokinative.exe")) &&
       File.Exists(Path.Combine(cleanupRoot, "build", "game", "romfs-index.bin")) &&
       File.Exists(Path.Combine(cleanupRoot, "build", "game", "shader-prepared.bin")) &&
-      File.Exists(Path.Combine(cleanupRoot, "build", "game", "karpur.ini")) &&
+      File.Exists(Path.Combine(cleanupRoot, "build", "game", "pokinative.ini")) &&
       File.Exists(Path.Combine(cleanupRoot, "build", "setup_state.json")) &&
       File.Exists(Path.Combine(cleanupRoot, "build", "profile", "save", "user", "main")),
       "Windows cleanup preserves executable, shader cache, settings, setup state and saves");
@@ -122,7 +122,7 @@ def main():
                                ('../escaped.txt', 'must not be extracted\n')]:
                 entry = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
                 archive.writestr(entry, text)
-        project = escape(str(ROOT / 'launcher' / 'KarPurLauncher.csproj'), {'"': '&quot;'})
+        project = escape(str(ROOT / 'launcher' / 'PokiNativeLauncher.csproj'), {'"': '&quot;'})
         (work / 'Check.csproj').write_text(f'''<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>

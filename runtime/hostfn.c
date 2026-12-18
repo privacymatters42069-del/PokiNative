@@ -127,7 +127,7 @@ GuestFn hostfn_override(const char *name) {
     return table_find(0, name);
 }
 
-GuestFn watch_observer(const char *name);   // KarPur: watch.c, KARPUR_WATCH
+GuestFn watch_observer(const char *name);   // PokiNative: watch.c, POKINATIVE_WATCH
 GuestFn hostfn_observer(const char *name) {
     GuestFn f = table_find(1, name);
     return f ? f : watch_observer(name);
@@ -322,7 +322,7 @@ uint64_t hostfn_ns_take(void) { return __atomic_exchange_n(&timed_ns, 0, __ATOMI
 
 const char *hostfn_slot_name(int i) { return i >= 0 && i < nslots ? slots[i].name : NULL; }
 
-// KarPur: the running call counts, read without stopping the guest; coverage.c takes one at every phase change and
+// PokiNative: the running call counts, read without stopping the guest; coverage.c takes one at every phase change and
 // reports the differences, so the per-phase counts cost nothing on the call path.
 void hostfn_snapshot(uint64_t *out, int n) {
     for (int i = 0; i < n && i < nslots; i++) out[i] = __atomic_load_n(&slots[i].calls, __ATOMIC_RELAXED);

@@ -457,7 +457,7 @@ int probe_cfg(void) {
     return fails ? 1 : 0;
 }
 
-// --probe-settings: every known setting as this machine resolves it - the environment, karpur.ini, the device
+// --probe-settings: every known setting as this machine resolves it - the environment, pokinative.ini, the device
 // profile, else the table's default - one line per key, for the launchers and for a bug report ("three sources of
 // truth": the launchers show the value the game will really use, not their own fallback). Needs no game files.
 // Line: TOTK_<KEY> <env|ini|profile|default> <values|-> <live|restart> <value>

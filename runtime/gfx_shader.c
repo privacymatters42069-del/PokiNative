@@ -1,7 +1,7 @@
 // Shader service client: turns an NVN program (control section, code, c1 constants and the
 // translator's answers) into SPIR-V plus reflection through `totk_xlate.exe --serve` children, started lazily with
 // pipes and kept for the life of the process (a pool: TOTK_XLATE_PROCS at run time, more for the boot prewarm).
-// Results are cached in memory and on disk (shader-cache/<key>.spv and <key>.res.json next to karpur.exe), so a shader
+// Results are cached in memory and on disk (shader-cache/<key>.spv and <key>.res.json next to pokinative.exe), so a shader
 // is translated once per machine and translator.
 //
 // Keys. The code hash is sha256 over stage (u32), the 0x880-byte control section, code_size (u64), the code, the c1
@@ -276,8 +276,8 @@ static void xlate_identity(void) {
            xlate_id[3], xlate_id[4], xlate_id[5], xlate_id[6], xlate_id[7], how);
 }
 
-// The repository root is the nearest parent of karpur.exe that holds build/xlate/totk_xlate.exe. The shader cache lives
-// next to karpur.exe, so every build dir has its own (as the pipeline cache, vk_pipeline.c cache_path_init).
+// The repository root is the nearest parent of pokinative.exe that holds build/xlate/totk_xlate.exe. The shader cache lives
+// next to pokinative.exe, so every build dir has its own (as the pipeline cache, vk_pipeline.c cache_path_init).
 static void use_preload_start(void);
 
 static void init_paths(void *param) {
@@ -297,7 +297,7 @@ static void init_paths(void *param) {
         }
     }
     const char *xlate_cfg = cfg_get("TOTK_XLATE"), *cache_cfg = cfg_get("TOTK_SHADER_CACHE");
-    char beside[PATH_CAP + 32];   // a packaged folder (tools/package_build.py) keeps the translator next to karpur.exe
+    char beside[PATH_CAP + 32];   // a packaged folder (tools/package_build.py) keeps the translator next to pokinative.exe
     if (exe_dir[0]) snprintf(beside, sizeof beside, "%s/totk_xlate" PLAT_EXE_SUFFIX, exe_dir);
     if (xlate_cfg && *xlate_cfg && strlen(xlate_cfg) < sizeof xlate_exe) strcpy(xlate_exe, xlate_cfg);
     else if (exe_dir[0] && file_exists(beside)) strcpy(xlate_exe, beside);
@@ -1101,7 +1101,7 @@ static size_t build_request(char *o0, const char *hex, const char *stage, const 
        ae8f4f4). Without it a shader that stores to memory is depth-tested late, and the G-buffer draws' EQUAL test
        after the depth prepass fails along contour lines. Already part of the code hash (the whole control section). */
     if (!strcmp(stage, "ps") && (control[0x718] & 1)) o += sprintf(o, ",\"early_fragment_tests\":true");
-    /* KarPur: transform feedback of a vertex shader (nvn_xfb.h): per buffer its stride and the Maxwell attribute word of
+    /* PokiNative: transform feedback of a vertex shader (nvn_xfb.h): per buffer its stride and the Maxwell attribute word of
        each component it captures; the translator then decorates those outputs for VK_EXT_transform_feedback. Part of
        the code hash already (the whole control section). */
     NvnXfb xfb;
@@ -1904,7 +1904,7 @@ void gfx_shader_record_flush(int force) {
 }
 
 // ---- preparation from record files: the answers met in play (TOTK_TEST_PREPARE_SHADERS=1) or the seed that
-// tools/prepare_shaders.py writes from the MacNativeGames shader list (karpur.exe --prepare-shaders). Both use the record
+// tools/prepare_shaders.py writes from the MacNativeGames shader list (pokinative.exe --prepare-shaders). Both use the record
 // layouts above; a seed record has a zero input id (the use mask, hence the id, is the translator's to find) and its
 // pad byte holds the list priority (0 title, 1 warm-up, 2 rest).
 typedef struct { const uint8_t *rec; } PrgIdx;

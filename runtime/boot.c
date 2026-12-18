@@ -6,7 +6,7 @@
 // --boot logs two checkpoints on the way and ends at the first nvnBootstrapLoader call:
 //   SetFocusHandlingMode   in nnMain; every module's constructor flag must read 2 by then
 //   nvnBootstrapLoader     the graphics bring-up; logs the run statistics, exits 0. The two may come in either order.
-// KarPur: TotK Recomp checked both return addresses and the init_array sizes against measured TotK values. For another
+// PokiNative: TotK Recomp checked both return addresses and the init_array sizes against measured TotK values. For another
 // game those numbers are unknown, so this version logs where each checkpoint was reached instead of comparing.
 // With --seconds S the run continues past that call; rt_frame_presented ends it once the world clock passed S.
 #include <stdio.h>
@@ -65,7 +65,7 @@ static void cb_loader_ready(Cpu *c) {
 
 // DT_INIT registers the module with musl (__nnmusl_init_dso) and runs its init_array; the constructor flag reads 2
 // afterwards (MacNativeGames loader.c:458-462).
-// KarPur: an exefs plugin of a mod (loader.c) is a subsdk too: its DT_INIT runs after subsdk0's and before sdk's. It
+// PokiNative: an exefs plugin of a mod (loader.c) is a subsdk too: its DT_INIT runs after subsdk0's and before sdk's. It
 // has no musl constructor flag (exlaunch's own start-up), so only its return is logged; plugin_init_done (plugin.c)
 // then takes the code it wrote while it ran.
 static void cb_module_inits(Cpu *c) {

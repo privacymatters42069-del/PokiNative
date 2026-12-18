@@ -1,9 +1,9 @@
--- KarPur: what the main menu class keeps in its static field SA9A94FAF23CF031B, which its grid method
+-- PokiNative: what the main menu class keeps in its static field SA9A94FAF23CF031B, which its grid method
 -- FDFD30DB128D3525F reads next to GridPanel_00 (inspect_xmenu.lua). Run once at start with TOTK_LUA_MOD=1
--- TOTK_LUA_MOD_FILE=C:\KarPur\repo\runtime\lua\grid_probe.lua. The tables are walked three levels deep: numbers,
+-- TOTK_LUA_MOD_FILE=C:\PokiNative\repo\runtime\lua\grid_probe.lua. The tables are walked three levels deep: numbers,
 -- booleans, the game's identifier strings, the class names of objects, the lengths of Haxe arrays.
-if rawget(_G, "KARPUR_GRID_PROBE") then return "grid_probe: already run in this Lua state" end
-rawset(_G, "KARPUR_GRID_PROBE", true)
+if rawget(_G, "POKINATIVE_GRID_PROBE") then return "grid_probe: already run in this Lua state" end
+rawset(_G, "POKINATIVE_GRID_PROBE", true)
 local cls = rawget(_G, "C2F32EE4ECA8A9B15")
 if type(cls) ~= "table" then return "grid_probe: no menu class in this state" end
 

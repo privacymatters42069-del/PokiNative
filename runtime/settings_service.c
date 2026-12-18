@@ -1,4 +1,4 @@
-// The "set" service (nn::settings::ISettingsServer): language and region queries. Written for KarPur (MIT); command
+// The "set" service (nn::settings::ISettingsServer): language and region queries. Written for PokiNative (MIT); command
 // numbers and argument layouts follow the public switchbrew description of the interface.
 //
 // Violet calls nn::settings::operator==(LanguageCode, Language), whose SDK body asks this service for

@@ -1,4 +1,4 @@
-// KarPur DLSS upscaling (vk_taa.c): the presented picture at the DLSS output size. DLSS resolved the scene before the
+// PokiNative DLSS upscaling (vk_taa.c): the presented picture at the DLSS output size. DLSS resolved the scene before the
 // HUD was drawn, at the output size (hi); the game's frame went on at its own size with that picture scaled down (base)
 // and the HUD drawn over it (hud: the game's image as the HUD left it, read as raw bytes like base), and its last draw
 // copied that into the presented image (shown). Where hud still equals base (no HUD near), the pixel comes from hi;

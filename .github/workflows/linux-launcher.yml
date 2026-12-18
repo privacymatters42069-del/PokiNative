@@ -19,6 +19,6 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Build Linux launcher
-        run: dotnet publish launcher-linux/KarPurLauncher.Linux.csproj -c Release -r linux-x64 --self-contained true -o /tmp/karpur-linux-launcher
+        run: dotnet publish launcher-linux/PokiNativeLauncher.Linux.csproj -c Release -r linux-x64 --self-contained true -o /tmp/pokinative-linux-launcher
       - name: Run synthetic launcher checks
-        run: /tmp/karpur-linux-launcher/KarPur-Launcher-Linux --self-check
+        run: /tmp/pokinative-linux-launcher/PokiNative-Launcher-Linux --self-check

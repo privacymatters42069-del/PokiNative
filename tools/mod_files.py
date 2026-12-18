@@ -18,7 +18,7 @@ files are not changed. --out writes the list elsewhere; the last line of the out
 it replaces, the files it adds (not in the game: not supported yet), the game's unpacked files it changes (not
 supported) and whether it carries code (exefs: never usable in a recompiled game). The launcher reads that line.
 
-  .venv\\Scripts\\python tools\\mod_files.py "C:\\KarPur\\mods\\Improved Dynamic LODs"
+  .venv\\Scripts\\python tools\\mod_files.py "C:\\PokiNative\\mods\\Improved Dynamic LODs"
 """
 import argparse
 import json

@@ -2,7 +2,7 @@
 
 A fault report prints two kinds of address:
 
-  karpur+0x...                       an offset in karpur.exe, named from the linker map build/game/karpur.map,
+  pokinative+0x...                       an offset in pokinative.exe, named from the linker map build/game/pokinative.map,
                                      which tools/build_game.py writes (runtime/platform/win32.c prints these).
   main+0x... / subsdk0+0x... / sdk+0x...  and the bare guest addresses of `pc`, `lr` and the registers. The game's
                                      own code (main) is stripped, but nnSdk and the subsdk keep their dynamic
@@ -12,7 +12,7 @@ A fault report prints two kinds of address:
 
 Name the addresses, or paste a whole report:
 
-  .venv\\Scripts\\python tools\\symbolize.py karpur+0xc7a4607 sdk+0x3726f0
+  .venv\\Scripts\\python tools\\symbolize.py pokinative+0xc7a4607 sdk+0x3726f0
   .venv\\Scripts\\python tools\\symbolize.py < crash.txt
 
 Output: symbol names and offsets only, never game bytes. The guest side reads the NSOs of the maintainer's own
@@ -27,7 +27,7 @@ from bisect import bisect_right
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MAP = ROOT / 'build' / 'game' / 'karpur.map'
+MAP = ROOT / 'build' / 'game' / 'pokinative.map'
 BASE = 0x140000000   # PE32+ default image base (lld); used only when the map lists absolute addresses
 
 # lld's own map format: "<address> [<load address>] <size> <align> <name>", indented by level (output section, input
@@ -40,7 +40,7 @@ HEX = re.compile(r'^[0-9a-fA-F]+$')
 MODULES = ('main', 'subsdk0', 'sdk')
 EXEFS = [ROOT / 'game' / 'extracted' / 'update' / 'exefs', ROOT / 'game' / 'extracted' / 'base' / 'exefs']
 LAYOUT = ROOT / 'generated' / 'layout.json'
-HOST_ADDR = re.compile(r'\bkarpur\+0x([0-9a-fA-F]+)')
+HOST_ADDR = re.compile(r'\bpokinative\+0x([0-9a-fA-F]+)')
 GUEST_ADDR = re.compile(r'\b(main|subsdk0|sdk)\+0x([0-9a-fA-F]+)')
 GUEST_RAW = re.compile(r'\b0*(7[0-9a-fA-F]{9,10})\b')   # pc, lr and the registers are printed bare
 
@@ -98,11 +98,11 @@ def host_side(text, map_path, base):
     if not offs:
         return
     if not map_path.is_file():
-        print(f'karpur+...: no {map_path} (run tools\\build_game.py to write the map)')
+        print(f'pokinative+...: no {map_path} (run tools\\build_game.py to write the map)')
         return
     syms = load(map_path)
     if not syms:
-        print(f'karpur+...: no symbols read from {map_path}')
+        print(f'pokinative+...: no symbols read from {map_path}')
         return
     addrs = [s[0] for s in syms]
     # lld's MinGW map lists image-relative addresses (all below the default image base): offsets are used as they are.
@@ -113,9 +113,9 @@ def host_side(text, map_path, base):
         va = base + off
         i = bisect_right(addrs, va) - 1
         if i < 0:
-            print(f'karpur+{off:#x}: before the first symbol')
+            print(f'pokinative+{off:#x}: before the first symbol')
         else:
-            print(f'karpur+{off:<12x} {syms[i][1]}+{va - syms[i][0]:#x}')
+            print(f'pokinative+{off:<12x} {syms[i][1]}+{va - syms[i][0]:#x}')
 
 
 def guest_side(text, exefs):
@@ -152,7 +152,7 @@ def guest_side(text, exefs):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('addresses', nargs='*', help='karpur+0x..., sdk+0x..., as a report prints them (default: stdin)')
+    ap.add_argument('addresses', nargs='*', help='pokinative+0x..., sdk+0x..., as a report prints them (default: stdin)')
     ap.add_argument('--map', type=Path, default=MAP)
     ap.add_argument('--base', type=lambda s: int(s, 16), default=None, help='image base (hex); default: detected')
     ap.add_argument('--exefs', type=Path, action='append', help='an exefs folder holding main/subsdk0/sdk')
@@ -160,7 +160,7 @@ def main():
 
     text = ' '.join(a.addresses) if a.addresses else sys.stdin.read()
     if not (HOST_ADDR.search(text) or GUEST_ADDR.search(text) or GUEST_RAW.search(text)):
-        sys.exit('error: no karpur+0x..., main/subsdk0/sdk+0x... or bare guest address found')
+        sys.exit('error: no pokinative+0x..., main/subsdk0/sdk+0x... or bare guest address found')
     host_side(text, a.map, a.base)
     guest_side(text, a.exefs or EXEFS)
 

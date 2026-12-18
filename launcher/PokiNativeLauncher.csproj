@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The KarPur launcher: asks for the player's own dumps and keys, builds the game in a folder of their choice with
+  <!-- The PokiNative launcher: asks for the player's own dumps and keys, builds the game in a folder of their choice with
        tools/setup_build.py and starts it. Built by tools/make_launcher.py, which also writes payload.zip (the
        repository's files plus the prebuilt shader translator and hactool; nothing from the game). -->
   <PropertyGroup>
@@ -8,10 +8,10 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>KarPur-Launcher</AssemblyName>
+    <AssemblyName>PokiNative-Launcher</AssemblyName>
     <AssemblyTitle>PokiNative Launcher</AssemblyTitle>
     <Product>PokiNative Launcher</Product>
-    <RootNamespace>KarPurLauncher</RootNamespace>
+    <RootNamespace>PokiNativeLauncher</RootNamespace>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -29,8 +29,8 @@
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <AssemblyMetadata Include="KarPurBuildLabel" Value="$(LauncherBuildLabel)" Condition="'$(LauncherBuildLabel)' != ''" />
-    <AssemblyMetadata Include="KarPurSourceRevision" Value="$(LauncherBuildRevision)" Condition="'$(LauncherBuildRevision)' != ''" />
+    <AssemblyMetadata Include="PokiNativeBuildLabel" Value="$(LauncherBuildLabel)" Condition="'$(LauncherBuildLabel)' != ''" />
+    <AssemblyMetadata Include="PokiNativeSourceRevision" Value="$(LauncherBuildRevision)" Condition="'$(LauncherBuildRevision)' != ''" />
     <EmbeddedResource Include="pins.json" LogicalName="pins.json" />
     <!-- Edition artwork supplied by the maintainer for the launcher. -->
     <EmbeddedResource Include="assets/banner-violet.jpg" LogicalName="banner-violet.jpg" />

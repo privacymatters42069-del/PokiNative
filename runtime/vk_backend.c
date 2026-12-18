@@ -70,7 +70,7 @@ static void present_main(void *arg) {
         if (flight_on) vk_thumbs_frame(j.frame);
         if (last_game_at && (j.at <= last_game_at || j.at - last_game_at > 100000000ull))
             vk_fsr3_fg_invalidate();
-        vk_taa_present_arm(j.taa_up, &j.fsr3_fg);   // KarPur temporal upscaling and FSR3 generation inputs
+        vk_taa_present_arm(j.taa_up, &j.fsr3_fg);   // PokiNative temporal upscaling and FSR3 generation inputs
         vk_present_blit(j.image, VK_IMAGE_LAYOUT_GENERAL, j.format, j.w, j.h, j.has_crop ? j.crop : NULL);
         VkImage original;
         VkFormat original_format;
@@ -140,7 +140,7 @@ static void present_image(const tex_t *t, const int crop[4], uint64_t at_ns, uin
     vk_cam_probe_frame(t, frame);
     vk_lighting_frame();
     VkFsr3FgFrame fsr3_fg = {0};
-    int taa_up = vk_taa_frame(&fsr3_fg);   // KarPur TOTK_DLAA: next frame's jitter, this frame's camera kept
+    int taa_up = vk_taa_frame(&fsr3_fg);   // PokiNative TOTK_DLAA: next frame's jitter, this frame's camera kept
     vk_mem_census(frame);
     if (vk_dump_armed) vk_dump_present(frame);
     __atomic_store_n(&gfx_counters.validation_errors, (uint64_t)vk_validation_errors_total(), __ATOMIC_RELAXED);
@@ -543,7 +543,7 @@ static void vk_be_guest_read(uint64_t addr, uint64_t size) {
 // After a fence wait: the value is done, so its replay is too; a later submission the replay records meanwhile marks
 // its targets with a later fence, which write_back_small leaves alone. No drain.
 static void vk_be_cpu_synced(uint64_t fence) {
-    rbw_cpu_synced(fence);   // KarPur TOTK_READBACK_WATCH: the game waited for this fence
+    rbw_cpu_synced(fence);   // PokiNative TOTK_READBACK_WATCH: the game waited for this fence
     if (!vk_texture_small_dirty()) return;
     vk_sync_start();
     vk_present_drain();

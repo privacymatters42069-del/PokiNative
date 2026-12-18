@@ -104,7 +104,7 @@ void frame_step_init(void) {
            step_word ? "real-time step (5-frame average of display intervals, at most 1/15 s)" : "whole-vsync steps");
 }
 
-// KarPur: Violet's patch set fps_dt (frame_dt.c) also gives the game the time that really passed, so the pacer then
+// PokiNative: Violet's patch set fps_dt (frame_dt.c) also gives the game the time that really passed, so the pacer then
 // holds frames to the limit as with the real-time step.
 int frame_step_realtime(void) { return step_word != NULL || dt_step(); }
 

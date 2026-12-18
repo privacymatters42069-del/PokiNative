@@ -41,7 +41,7 @@ def main():
     imports = modules['main'].imports
     totk = load_totk()
 
-    print('=' * 24 + ' KarPur TotK comparison ' + '=' * 24)
+    print('=' * 24 + ' PokiNative TotK comparison ' + '=' * 24)
     by_file = defaultdict(lambda: [0, 0])
     missing = defaultdict(list)
     for name, where in totk.items():

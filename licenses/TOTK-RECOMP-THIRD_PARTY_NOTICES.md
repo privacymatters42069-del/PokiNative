@@ -1,4 +1,4 @@
-<!-- Copied unchanged from TotK Recomp (https://github.com/valentderah/totk-pc-recomp) @ f469c5a7745502357fc1664c04e02522fe92c42a. It lists the upstream sources of the runtime/ and tools/ files KarPur took from TotK Recomp; file paths refer to that repository. -->
+<!-- Copied unchanged from TotK Recomp (https://github.com/valentderah/totk-pc-recomp) @ f469c5a7745502357fc1664c04e02522fe92c42a. It lists the upstream sources of the runtime/ and tools/ files PokiNative took from TotK Recomp; file paths refer to that repository. -->
 
 # Third-party notices
 

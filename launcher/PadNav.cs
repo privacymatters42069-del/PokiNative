@@ -1,7 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 // The launcher with a controller (issue #30): in the sidebar the left stick or the D-pad moves between the tabs and
 // Play, A opens the tab (or presses Play), Start presses Play from anywhere; in a page the stick moves from control to

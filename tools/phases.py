@@ -407,7 +407,7 @@ def host_report(presents, rows, labels, phases_wanted, show):
 
 def write_functions(path, funcs, v, classes, imports, strings):
     with open(path, 'w', encoding='ascii', errors='replace') as f:
-        f.write('# main offset, phase mask, size in instructions, class, SDK calls, strings; KarPur tools/phases.py\n')
+        f.write('# main offset, phase mask, size in instructions, class, SDK calls, strings; PokiNative tools/phases.py\n')
         for off in sorted(funcs):
             a = v.base + off
             k = int(np.searchsorted(v.starts, a, side='right'))
@@ -454,7 +454,7 @@ def main():
                  f'TOTK_COVERAGE=1 and press F4')
     if has_host:
         print('=' * 72)
-        print('KarPur host call report (NVN procs and SDK functions the runtime answers, per phase)')
+        print('PokiNative host call report (NVN procs and SDK functions the runtime answers, per phase)')
         presents, rows = read_hostcalls(a.coverage)
         host_report(presents, rows, labels, a.phase, a.show)
     if a.host_only or not has_funcs:
@@ -468,7 +468,7 @@ def main():
     v.starts = np.union1d(v.starts, np.array([v.base + o for o in funcs], dtype=np.int64))
     classes, imports, strings = analyse(v, funcs)
     print('=' * 72)
-    print(f'KarPur phase report: {len(funcs)} functions of main ran, {sum(1 for f in funcs if v.base + f in classes)} '
+    print(f'PokiNative phase report: {len(funcs)} functions of main ran, {sum(1 for f in funcs if v.base + f in classes)} '
           f'with a class from a vtable, {len({c for l in classes.values() for c in l})} classes in all vtables')
     print()
     phase_of = {v.base + o: first_phase(m) for o, m in funcs.items()}

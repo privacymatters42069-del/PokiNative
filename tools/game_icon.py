@@ -1,4 +1,4 @@
-"""The game's own icon from the player's base game XCI, as build/game/icon.ico for karpur.exe (tools/build_game.py).
+"""The game's own icon from the player's base game XCI, as build/game/icon.ico for pokinative.exe (tools/build_game.py).
 
 The Control NCA of the base game holds the title's icons (icon_<language>.dat, 256x256 JPEG). hactool (prebuilt,
 toolchain/hactool) unpacks that NCA's RomFS into a temporary folder; Windows' own image classes (System.Drawing through
@@ -60,7 +60,7 @@ def main():
     config = tomllib.loads(a.config.read_text(encoding='utf-8'))
     base, prod = Path(config['game']['base']), config.get('keys', {}).get('prod')
     if not prod:   # a NUP set up without prod.keys: no Control NCA can be read, the exe just gets no icon
-        sys.exit('game_icon: no prod.keys given (a .nup alone needs none), so karpur.exe gets no icon')
+        sys.exit('game_icon: no prod.keys given (a .nup alone needs none), so pokinative.exe gets no icon')
     keys_path = Path(prod)
     keys = load_keys(keys_path)
     _, tickets, ncas = open_container(base, keys)

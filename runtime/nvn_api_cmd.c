@@ -175,7 +175,7 @@ static PlatMutex copy_lock = PLAT_MUTEX_INIT;    // guards the two maps, the cou
 static nvn_hmap copy_pages = {.klen = 8};   // page -> copy_bucket
 static nvn_hmap copy_live = {.klen = 8};    // handle -> copy_prefix of a live copy
 static uint64_t ncopies, copy_bytes, copies_made, nsubmits;
-static uint64_t endrec_n, endrec_bytes;   // KarPur: EndRecording copies so far (count, bytes)
+static uint64_t endrec_n, endrec_bytes;   // PokiNative: EndRecording copies so far (count, bytes)
 // Asynchronous replay: copies released by the game, and per-submission clones, that a queued submission still reads.
 // Freed once gfx_replayed_submits() reaches their used_at. Empty with synchronous replay.
 static copy_prefix **zombies;
@@ -422,7 +422,7 @@ NVN_API(nvnCommandBufferIsRecording) { ret_x(c, cmd_of(c)->recording != 0); }
 // so a handle may be gone by the time the caller is submitted. Deferred binds stay deferred. A copy is OP_BEGIN, its
 // records and OP_END (flatten_recording checked them), so the records go over as one block; usage grows by the same
 // bytes as record by record.
-// KarPur: time and bytes of these copies over all recording threads, for coverage.c (vk_exec.c coverage_gpu_counters).
+// PokiNative: time and bytes of these copies over all recording threads, for coverage.c (vk_exec.c coverage_gpu_counters).
 static uint64_t inline_ns, inline_bytes, inline_n;
 
 void nvn_inline_stats(uint64_t *ns, uint64_t *bytes, uint64_t *n) {
@@ -602,7 +602,7 @@ NVN_API(nvnCommandBufferSetRenderEnableConditional) {
     r->mode = m;
     r->addr = arg_x(c, 2);
 }
-// ---------- Transform feedback (KarPur): recorded as ops, replayed by vk_xfb.c. Each entry point logs its first calls
+// ---------- Transform feedback (PokiNative): recorded as ops, replayed by vk_xfb.c. Each entry point logs its first calls
 // (buffer addresses and sizes, control addresses: no game data).
 static int xfb_first(int32_t *n, int max) { return __atomic_add_fetch(n, 1, __ATOMIC_RELAXED) <= max; }
 static void xfb_bind(const Cpu *c, int index, uint64_t addr, uint64_t size) {

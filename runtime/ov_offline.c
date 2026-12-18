@@ -1,4 +1,4 @@
-// KarPur: SDK calls of Scarlet/Violet that reach online, wireless and system-applet services TotK never uses.
+// PokiNative: SDK calls of Scarlet/Violet that reach online, wireless and system-applet services TotK never uses.
 //
 // The game runs offline: no Internet (nifm, socket, ssl, nsd, bcat, web, ec), no Bluetooth LE (Pokemon GO Plus +
 // pairing), no local wireless (ldn), no screenshots into the album, no profanity-filter service. Each call answers the
@@ -233,7 +233,7 @@ BT_ZERO(bt_desc_char, "_ZNK2nn9bluetooth14GattDescriptor17GetCharacteristicEPNS0
 BT_ZERO(bt_char_descs, "_ZNK2nn9bluetooth18GattCharacteristic14GetDescriptorsEPNS0_14GattDescriptorEi",
         "bluetooth::GattCharacteristic::GetDescriptors");
 
-// ---- AudioOut (audout:u): each buffer is copied into an SDL audio stream on the default playback device (KarPur;
+// ---- AudioOut (audout:u): each buffer is copied into an SDL audio stream on the default playback device (PokiNative;
 // SDL mixes it with the audio renderer's stream) and released once its length has passed on the host clock, which
 // paces the game as the hardware would. AudioOutBuffer accessors (SetAudioOutBufferInfo, GetAudioOutBufferDataSize,
 // ...) stay the SDK's own; data pointer and size are read through them, so this file needs no knowledge of the
@@ -251,8 +251,8 @@ typedef struct {
     int n;
     uint64_t end_ns;                    // when the last appended buffer finishes
     uint64_t played;                    // frames released so far
-    SDL_AudioStream *stream;            // KarPur: 16-bit stereo to the default device, NULL when silent
-    unsigned gain_version;              // KarPur: the cfg_version the stream's gain was last set from
+    SDL_AudioStream *stream;            // PokiNative: 16-bit stereo to the default device, NULL when silent
+    unsigned gain_version;              // PokiNative: the cfg_version the stream's gain was last set from
 } AudioOutSlot;
 static AudioOutSlot ao[AO_MAX_OUTS];
 static PlatMutex ao_lock = PLAT_MUTEX_INIT;
@@ -270,7 +270,7 @@ static AudioOutSlot *ao_slot(uint64_t out, int create) {
     rt_fatal("audout: more than %d audio outputs open", AO_MAX_OUTS);
 }
 
-// KarPur: an SDL stream for one AudioOut, NULL (silent) with TOTK_AUDIO=none or without a device.
+// PokiNative: an SDL stream for one AudioOut, NULL (silent) with TOTK_AUDIO=none or without a device.
 static SDL_AudioStream *ao_stream_open(void) {
     const char *mode = cfg_get("TOTK_AUDIO");
     if ((mode && !strcmp(mode, "none")) || cfg_get("TOTK_AUDIO_OFF")) return NULL;
@@ -378,9 +378,9 @@ static void ao_append(Cpu *c) {
         s->due_ns[s->n] = s->end_ns;
         s->samples[s->n] = frames;
         s->n++;
-        // KarPur: the samples go to the device now; the guest may reuse the buffer once it is released
+        // PokiNative: the samples go to the device now; the guest may reuse the buffer once it is released
         if (s->stream && data && bytes && plat_mem_readable(data, bytes)) {
-            // KarPur: the stream has no limit and this path is paced by the clock, not by the device, so a device that
+            // PokiNative: the stream has no limit and this path is paced by the clock, not by the device, so a device that
             // takes less than it gets builds up delay that never goes away. TOTK_AUDIO_QUEUE_MAX_MS=<ms> (0: off) drops
             // the queue above that. TOTK_TRACE=audio logs the queue every 5 s, numbers only.
             static int max_ms = -1;
@@ -395,7 +395,7 @@ static void ao_append(Cpu *c) {
             if (q_min < 0 || q_ms < q_min) q_min = q_ms;
             if (q_ms > q_max) q_max = q_ms;
             if (max_ms && q_ms > max_ms) SDL_ClearAudioStream(s->stream), q_drops++;
-            // KarPur: the player's volume (TOTK_VOLUME, live) as the stream's gain, so the guest buffer is not touched;
+            // PokiNative: the player's volume (TOTK_VOLUME, live) as the stream's gain, so the guest buffer is not touched;
             // the audio renderer applies the same volume to its output (audio_mixer.c host_volume).
             unsigned ver = cfg_version();
             if (ver != s->gain_version) {
@@ -418,7 +418,7 @@ static void ao_append(Cpu *c) {
                 }
             }
         }
-        // KarPur TOTK_AUDIO_CENSUS=1: every 5 s the buffers appended and the loudest sample (0..32768), numbers only
+        // PokiNative TOTK_AUDIO_CENSUS=1: every 5 s the buffers appended and the loudest sample (0..32768), numbers only
         static int census = -1;
         static uint64_t t0, nbuf, nframes;
         static int loud;

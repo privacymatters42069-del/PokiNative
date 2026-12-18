@@ -1,17 +1,17 @@
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
-// karpur.ini next to karpur.exe, the file the game's own PC settings page writes (runtime/cfg.c): "[section]" lines and
+// pokinative.ini next to pokinative.exe, the file the game's own PC settings page writes (runtime/cfg.c): "[section]" lines and
 // "key = value" lines, keys in lower case. Changing a value keeps every other line, comment and order as it is.
 class Ini
 {
-    const string ConfigVersionLine = "; karpur_config_version = 1";
-    public const string UnversionedConfigurationMessage = "Your configuration is out of date, press ok to delete your karpur.ini. Make sure to select your graphics settings and press save before launch";
+    const string ConfigVersionLine = "; pokinative_config_version = 1";
+    public const string UnversionedConfigurationMessage = "Your configuration is out of date, press ok to delete your pokinative.ini. Make sure to select your graphics settings and press save before launch";
     readonly string path;
     readonly List<string> lines;
     readonly Dictionary<string, string?> originalValues = new(StringComparer.OrdinalIgnoreCase);
 
     static bool IsConfigVersionLine(string line) =>
-        line.TrimStart().StartsWith("; karpur_config_version =", StringComparison.OrdinalIgnoreCase);
+        line.TrimStart().StartsWith("; pokinative_config_version =", StringComparison.OrdinalIgnoreCase);
 
     public Ini(string path)
     {

@@ -13,7 +13,7 @@
 //                                      whatever the window says; 0: out of focus while the window is, as on a Switch
 //   TOTK_SHARED_FONTS=<dir>            nn::pl shared fonts (tools/extract_fonts.py output), default
 //                                      <romfs>/../firmware/shared-fonts; without the variable a missing font falls
-//                                      back to the free one in fallback-fonts next to karpur.exe (font_fallback.c)
+//                                      back to the free one in fallback-fonts next to pokinative.exe (font_fallback.c)
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -330,7 +330,7 @@ static void obs_sdk_initialize(Cpu *c) { observe(c, "nninitInitializeSdkModule")
 static void obs_startup(Cpu *c) { observe(c, "nninitStartup"); }
 static void obs_main(Cpu *c) { observe(c, "nnMain"); }
 
-// KarPur: a guest string argument copied for the log when it is a plain name or path (printable ASCII, no spaces)
+// PokiNative: a guest string argument copied for the log when it is a plain name or path (printable ASCII, no spaces)
 static const char *abort_name(uint64_t a, char *out, int cap) {
     if (!a || !plat_mem_readable(a, 1)) return "?";
     int n = 0;
@@ -376,7 +376,7 @@ static int lua_error_text(uint64_t L, char *out, size_t cap) {
     return out[0] != 0;
 }
 
-// KarPur: void nn::diag::detail::AbortImpl(const char *condition, const char *function, const char *file, int line,
+// PokiNative: void nn::diag::detail::AbortImpl(const char *condition, const char *function, const char *file, int line,
 // const char *format, ...): the SDK's abort with a source position. The log names the function, the file's base name
 // and the line (names and numbers only; the condition and message text stay out); then the abort runs as before.
 static void obs_abort_impl(Cpu *c) {
@@ -760,8 +760,8 @@ static void ov_user_difference(Cpu *c) {
 // them from the user's firmware. Each type is read on first use into guest-visible memory as the BFTTF file the pl
 // shared memory holds; Address is 8 bytes past the file start (after the BFTTF header) and Size the decoded font size,
 // as in MNG. The load state is always Loaded: the game spins until it is, so missing files stop with a named fatal at
-// Address/Size instead of a hang. TOTK_SHARED_FONTS=<dir> overrides <romfs>/../firmware/shared-fonts (KarPur: inside
-// game/, which git ignores; TotK used <romfs>/../../firmware). Violet asks for every type at start. KarPur: a base game
+// Address/Size instead of a hang. TOTK_SHARED_FONTS=<dir> overrides <romfs>/../firmware/shared-fonts (PokiNative: inside
+// game/, which git ignores; TotK used <romfs>/../../firmware). Violet asks for every type at start. PokiNative: a base game
 // as NSP or NUP set up without firmware has no shared fonts; a missing file then falls back to a free font of the same
 // script (font_fallback.c), so only a font that is neither there nor in fallback-fonts stops with the fatal.
 #define SHARED_FONT_TYPES OV_SHARED_FONT_TYPES
@@ -773,20 +773,20 @@ static struct {
     PlatMutex lock;
     const uint8_t *file[SHARED_FONT_TYPES];
     uint64_t size[SHARED_FONT_TYPES];
-    uint8_t fallback[SHARED_FONT_TYPES];   // KarPur: the free font of font_fallback.c stands in for a missing file
+    uint8_t fallback[SHARED_FONT_TYPES];   // PokiNative: the free font of font_fallback.c stands in for a missing file
 } fonts;
 
 const char *ov_shared_font_dir(char *buf, size_t n) {
     const char *e = cfg_get("TOTK_SHARED_FONTS");
     if (e && *e) snprintf(buf, n, "%s", e);
     else {
-        char exe[PLAT_PATH_MAX], probe[PLAT_PATH_MAX + 40];   // shared-fonts next to karpur.exe (tools/package_build.py), else the repo's
+        char exe[PLAT_PATH_MAX], probe[PLAT_PATH_MAX + 40];   // shared-fonts next to pokinative.exe (tools/package_build.py), else the repo's
         int len = plat_exe_path(exe, sizeof exe);
         char *cut = len && len < sizeof exe ? plat_last_sep(exe) : NULL;
         if (cut) *cut = 0;
         snprintf(probe, sizeof probe, "%s/shared-fonts/0-standard.bfttf", exe);
         if (cut && plat_file_exists(probe)) snprintf(buf, n, "%s/shared-fonts", exe);
-        else snprintf(buf, n, "%s/../firmware/shared-fonts", rt_config()->romfs);   // KarPur: game/firmware/shared-fonts
+        else snprintf(buf, n, "%s/../firmware/shared-fonts", rt_config()->romfs);   // PokiNative: game/firmware/shared-fonts
     }
     return buf;
 }
@@ -803,7 +803,7 @@ uint64_t ov_bfttf_size(const uint8_t *p, uint64_t len) {
 
 static const char *font_type_name(int64_t t) { return font_files[t] + 2; }
 
-// fallback-fonts next to karpur.exe, where tools/build_game.py copies runtime/fonts.
+// fallback-fonts next to pokinative.exe, where tools/build_game.py copies runtime/fonts.
 static void fallback_font_dir(char *buf, size_t n) {
     char exe[PLAT_PATH_MAX];
     int len = plat_exe_path(exe, sizeof exe);
@@ -851,7 +851,7 @@ static int64_t font_type(Cpu *c, const char *fn) {
 }
 static void ov_font_state(Cpu *c) { font_type(c, "GetSharedFontLoadState"); ret_x(c, 1); }
 
-// The font of type t, read and checked on first use; the free fallback when the file is missing (KarPur), a named
+// The font of type t, read and checked on first use; the free fallback when the file is missing (PokiNative), a named
 // fatal when that is missing too or the file is damaged.
 static const uint8_t *font_data(Cpu *c, const char *fn, int64_t t) {
     plat_mutex_lock(&fonts.lock);
@@ -877,7 +877,7 @@ static const uint8_t *font_data(Cpu *c, const char *fn, int64_t t) {
         fclose(f);
         uint64_t size = got == (size_t)len ? ov_bfttf_size(p, (uint64_t)len) : 0;
         if (!size) rt_fatal("nn::pl: shared font %s is not a BFTTF font", path);
-        // KarPur: the pl service hands the game a plain sfnt font. The firmware file's payload is XORed with its key in
+        // PokiNative: the pl service hands the game a plain sfnt font. The firmware file's payload is XORed with its key in
         // big-endian words; pl decodes it into shared memory and writes the 8-byte header with the fixed key
         // 0x49621806 (the layout libnx's plGetSharedFont reads). Without the decode the game's font library parsed the
         // still encoded bytes and crashed on the font object it could not build.
@@ -991,7 +991,7 @@ HOST_OVERRIDE("_ZN2nn2pl22GetSharedFontLoadStateENS0_14SharedFontTypeE", ov_font
 HOST_OVERRIDE("_ZN2nn2pl20GetSharedFontAddressENS0_14SharedFontTypeE", ov_font_address);
 HOST_OVERRIDE("_ZN2nn2pl17GetSharedFontSizeENS0_14SharedFontTypeE", ov_font_size);
 
-// ==== KarPur: Scarlet/Violet's calls in these namespaces that TotK never makes
+// ==== PokiNative: Scarlet/Violet's calls in these namespaces that TotK never makes
 // Results with a module number and a description, as Horizon encodes them (module in bits 0-8, description above).
 #define KP_RESULT(module, desc) ((uint32_t)(module) | ((uint32_t)(desc) << 9))
 #define KP_R_ACCOUNT_NSA_UNAVAILABLE KP_RESULT(124, 280)   // network service account not available

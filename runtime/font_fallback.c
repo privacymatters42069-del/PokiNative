@@ -1,8 +1,8 @@
-// KarPur's own. Free fallback fonts for the nn::pl shared fonts (ov_system.c font_data).
+// PokiNative's own. Free fallback fonts for the nn::pl shared fonts (ov_system.c font_data).
 //
 // A base game as NSP or NUP comes without the console's system fonts, and a player without a firmware dump has no other
 // source for them. When a shared font file is missing, ov_system.c loads the free font named here from the
-// fallback-fonts folder next to karpur.exe (tools/build_game.py copies runtime/fonts there) and hands it to the game in
+// fallback-fonts folder next to pokinative.exe (tools/build_game.py copies runtime/fonts there) and hands it to the game in
 // the layout pl writes into its shared memory: an 8-byte header, then the plain TrueType or OpenType font.
 //
 //   0 Standard                      Noto Sans CJK JP (Latin, Greek, Cyrillic, kana and kanji: the console's standard

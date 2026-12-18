@@ -498,7 +498,7 @@ NVN_API(nvnQueueFenceSync) {
     s->fenced = 1;
     s->fence = nvn_fence_last();
 }
-// KarPur TOTK_TRACE=perf: who waits in nvnSyncWait, for how long, and how far behind the newest submit the fence was
+// PokiNative TOTK_TRACE=perf: who waits in nvnSyncWait, for how long, and how far behind the newest submit the fence was
 // (0: the submission just made). In towns the GPU measured ~15 ms but frames took ~24 ms with the render thread blocked
 // on a fence for ~57% (docs/progress.md 2026-11-08): CPU and GPU ran one after the other. Every 10 s the callers with
 // the most wait time go to the log (code offsets and numbers only).
@@ -624,7 +624,7 @@ NVN_API(nvnQueueBuilderSetDefaults) {
     b->comp_sz = 262144;
     b->ctl_sz = 16384;
     b->flush = 4096;
-    b->priority = 1;   // KarPur: NVN_QUEUE_PRIORITY_NORMAL
+    b->priority = 1;   // PokiNative: NVN_QUEUE_PRIORITY_NORMAL
 }
 // void nvnQueueBuilderSetDevice(NVNqueueBuilder *b, NVNdevice *d)
 NVN_API(nvnQueueBuilderSetDevice) { ((queue_builder_t *)arg_p(c, 0))->dev = arg_p(c, 1); }
@@ -744,7 +744,7 @@ NVN_API(nvnQueueSubmitCommands) {
     while (f > prev && !__atomic_compare_exchange_n(&last_fence, &prev, f, 1, __ATOMIC_RELEASE, __ATOMIC_RELAXED)) {}
     __atomic_store_n(&lod_fence[no % LOD_RING], f, __ATOMIC_RELAXED);
     __atomic_store_n(&lod_issued, no, __ATOMIC_SEQ_CST);
-    // TOTK_SUBMIT_SYNC (KarPur; 1 makes the game thread wait here until the GPU has finished this submission). With VRAM
+    // TOTK_SUBMIT_SYNC (PokiNative; 1 makes the game thread wait here until the GPU has finished this submission). With VRAM
     // mirrors the GPU's writes reach guest memory only at a submission's end; in test M2 (2026-11-02) trees flickered
     // and vanished without the wait, so it was the default. Default 0 again since 2026-11-03: the readback watch
     // (readback_watch.c) found one game reader of GPU results that reads before they can exist (main+0xb88fc0, ~3 ms

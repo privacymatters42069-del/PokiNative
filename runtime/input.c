@@ -53,7 +53,7 @@ static const SDL_GamepadButton pad_sdl[PAD_COUNT] = {
 
 int input_deck_mode(void) {
 #if defined(__linux__)
-    const char *mode = getenv("KARPUR_DECK_CONTROLS");
+    const char *mode = getenv("POKINATIVE_DECK_CONTROLS");
     return mode && !strcmp(mode, "1");
 #else
     return 0;
@@ -287,7 +287,7 @@ static float stick_dead_get(void) {
     return stick_dead;
 }
 
-// KarPur: the sticks' roles and directions (live, read again when the settings change): TOTK_STICK_SWAP=1 moves with
+// PokiNative: the sticks' roles and directions (live, read again when the settings change): TOTK_STICK_SWAP=1 moves with
 // the right stick and turns the camera with the left; TOTK_CAMERA_INVERT_X / _Y turn the camera the other way on that
 // axis (whichever stick it is on)
 static int stick_swap, cam_inv_x, cam_inv_y;
@@ -404,7 +404,7 @@ static void test_pad_attach(void) {
     d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
     d.naxes = SDL_GAMEPAD_AXIS_COUNT;
     d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
-    d.name = "KarPur test gamepad";
+    d.name = "PokiNative test gamepad";
     SDL_JoystickID id = SDL_AttachVirtualJoystick(&d);
     joy = id ? SDL_OpenJoystick(id) : NULL;
     if (!joy) {

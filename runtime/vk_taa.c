@@ -1,4 +1,4 @@
-// KarPur temporal reconstruction: DLAA/DLSS or FSR 2/3 on Violet's tone-mapped picture.
+// PokiNative temporal reconstruction: DLAA/DLSS or FSR 2/3 on Violet's tone-mapped picture.
 //
 // The approach is ZA Recomp's (runtime/nvn/vulkan/exec.c fsr2_copy, MIT) on what tests BU-BX found in Violet 4.0.0
 // (docs/progress.md 2026-11-08):

@@ -56,8 +56,8 @@ typedef struct PoolRec {
     VmaAllocation malloc_;
     uint32_t acc_sub;                  // replay: the last submission that synced the mirror (mirror_sync)
     uint32_t wb_sub;                   // replay: the last submission that wrote mirror bytes back to guest memory
-    uint16_t late_subs;                // replay: submissions whose late sync found CPU writes in it (KarPur)
-    // KarPur hot chunks (64 KiB of [import_lo, import_hi), replay thread): bindings that touch one use the imported
+    uint16_t late_subs;                // replay: submissions whose late sync found CPU writes in it (PokiNative)
+    // PokiNative hot chunks (64 KiB of [import_lo, import_hi), replay thread): bindings that touch one use the imported
     // buffer (vk_mem_use_n). Allocated with the first late write or imported GPU write; freed in destroy_rec.
     uint8_t *hot;                      // per chunk: 1 hot
     uint8_t *late_cnt;                 // per chunk: submissions whose late sync found CPU writes in it
@@ -66,14 +66,14 @@ typedef struct PoolRec {
     uint8_t *race_cnt;                 // per chunk: submissions during whose GPU run the CPU wrote it (race_apply)
     uint32_t *race_seen;               // per chunk: the last such submission
     uint8_t *gpu_w;                    // per chunk: the GPU wrote it into the mirror (written back to guest memory)
-    uint32_t *hot_sub;                 // KarPur per chunk: the submission that made it hot (TOTK_HOT_COOL)
-    uint8_t *pin;                      // KarPur per chunk: hot because the GPU wrote it through imported memory: never cools
-    uint32_t *hp_fresh;                // KarPur TOTK_HOT_PASS per chunk: the pass stamp whose begin copied it into the mirror
-    uint32_t *hp_seen;                 // KarPur TOTK_HOT_PASS per chunk: the pass stamp that last noted it for its slot
-    uint32_t cool_sub;                 // KarPur: the last submission that looked for chunks to cool
+    uint32_t *hot_sub;                 // PokiNative per chunk: the submission that made it hot (TOTK_HOT_COOL)
+    uint8_t *pin;                      // PokiNative per chunk: hot because the GPU wrote it through imported memory: never cools
+    uint32_t *hp_fresh;                // PokiNative TOTK_HOT_PASS per chunk: the pass stamp whose begin copied it into the mirror
+    uint32_t *hp_seen;                 // PokiNative TOTK_HOT_PASS per chunk: the pass stamp that last noted it for its slot
+    uint32_t cool_sub;                 // PokiNative: the last submission that looked for chunks to cool
     uint32_t nchunks, nhot;
-    uint8_t demote;                    // replay: queued to give up its mirror at the next submission (KarPur)
-    uint32_t refresh_sub;              // replay: the last submission that copied its hot chunks at first use (KarPur)
+    uint8_t demote;                    // replay: queued to give up its mirror at the next submission (PokiNative)
+    uint32_t refresh_sub;              // replay: the last submission that copied its hot chunks at first use (PokiNative)
     uint32_t mgen;                     // gen_lock: every page write stamped up to this generation is in the mirror
                                        // (or in a copy queued before its next use)
     uint64_t fl_lo, fl_hi;             // flush_lock: nvnMemoryPoolFlushMappedRange bytes not copied yet (fl_hi 0: none)
@@ -524,7 +524,7 @@ void vk_mem_census(uint64_t frame) {
     static uint64_t window_start;
     if ((rt_trace & RT_TRACE_PERF) && frame % 600 == 0) vram_log(frame);
     if ((rt_trace & RT_TRACE_PERF) && !vk_mirror_on) dirty_frame(frame);
-    // KarPur: every 1800 frames after the first two (30 s at 60 fps), so a long run shows what changed along the way
+    // PokiNative: every 1800 frames after the first two (30 s at 60 fps), so a long run shows what changed along the way
     if ((rt_trace & RT_TRACE_PERF) ? frame % 60 == 0 : frame == 600 || (frame && frame % 1800 == 0))
         mirror_log(frame), shadow_log(frame);   // mirror_log also logs the write-watch line
     if (frame == 1200) {   // loading is over: the first window starts here
@@ -851,7 +851,7 @@ static int query_stamp(uint64_t lo, uint64_t hi, uint32_t g) {
 //   reports it at the fence (vk_gpu_written), which copies those bytes back into guest memory. A write starts
 //   blocking CPU copies after its command buffer is submitted, so read-modify-write commands get fresh inputs.
 // TOTK_SHADOW=1/0 forces the mode on or off; the default is on for Linux.
-// KarPur TOTK_SHADOW_MERGE (default 1; issues #16, #23, #24, #26): a GPU write is noted as the whole bound range (a
+// PokiNative TOTK_SHADOW_MERGE (default 1; issues #16, #23, #24, #26): a GPU write is noted as the whole bound range (a
 // 256 KiB storage block, say), but the shader writes only some of its words, and the game keeps writing the others
 // while the GPU runs. Copying the whole range back at the fence put the range's bytes from before the submit over
 // those writes, and since the sync skipped the range while it was pending, the shadow lacked them too: state the game
@@ -867,7 +867,7 @@ static int nspend, cspend, nspend_submitted;       // the submitted ranges form 
 static int shadow_writeback;                      // this submission needs a host-read barrier, even after a split
 static int64_t s_live_n, s_live_bytes;            // shadow_lock
 static uint64_t s_syncs, s_copied, s_queries, s_untracked, s_wb_bytes, s_ticks;   // shadow_lock: since the last log
-// KarPur TOTK_RACE_REFRESH: the run-ahead race the readback watch named. A CPU write that lands after a submitted
+// PokiNative TOTK_RACE_REFRESH: the run-ahead race the readback watch named. A CPU write that lands after a submitted
 // part's prologue synced the shadow leaves the part's GPU work reading the older bytes (on the Switch the GPU reads
 // live memory and would see the write). At each later sync, words of guest memory that the CPU changed are pulled
 // into the shadow bytes of still-pending GPU-write ranges - but only where the GPU has not written its own word yet
@@ -1002,7 +1002,7 @@ void vk_mem_shadow_sync(void) {
         rt_log("mem: shadow write-back: %s (TOTK_SHADOW_MERGE)",
                s_merge ? "only the words the GPU changed; CPU writes made while it ran are kept"
                        : "whole ranges, over CPU writes made while the GPU ran");
-        // KarPur TOTK_RACE_REFRESH: needs SHADOW_MERGE's base copies to tell the GPU's words from the CPU's.
+        // PokiNative TOTK_RACE_REFRESH: needs SHADOW_MERGE's base copies to tell the GPU's words from the CPU's.
         s_refresh = s_merge ? rt_knob("RACE_REFRESH", "0") != 0 : 0;
         if (s_refresh)
             rt_log("mem: race refresh on: a CPU write newer than a pending range's sync reaches the shadow copy its "
@@ -1017,7 +1017,7 @@ void vk_mem_shadow_sync(void) {
         s_syncs += (uint64_t)nstouch;
         nstouch = 0;
     }
-    // KarPur TOTK_SHADOW_MERGE: the shadow bytes of the ranges this submit writes, which its GPU work starts from
+    // PokiNative TOTK_SHADOW_MERGE: the shadow bytes of the ranges this submit writes, which its GPU work starts from
     s_seq++;
     for (int i = nspend_submitted; i < nspend; i++) {
         SRange *w = &spend[i];
@@ -1056,7 +1056,7 @@ int vk_mem_span_shadowed(const VkMemSpan *sp) {
 
 void vk_mem_gpu_pending(uint64_t addr, uint64_t size, uint64_t fence) {
     if (!shadow_on || !size || nvn_gpu_only(addr)) return;
-    // KarPur TOTK_READBACK_WATCH: the ranges the GPU will write are known at record time, so the watch arms them
+    // PokiNative TOTK_READBACK_WATCH: the ranges the GPU will write are known at record time, so the watch arms them
     // here the way the mirror does in vk_mem_mirror_end. Only on explicit ask (cached): READBACK_GUARD's
     // default-on guard would be a behavior change the game feels in shadow mode (the read class of the run-ahead
     // race), and the C-attribution A/B needs stock shadow mode as its base arm.
@@ -1070,7 +1070,7 @@ void vk_mem_gpu_pending(uint64_t addr, uint64_t size, uint64_t fence) {
     plat_mutex_unlock(&shadow_lock);
 }
 
-// KarPur TOTK_SHADOW_MERGE, shadow_lock held: the words of guest g the GPU changed in shadow s since base b go to
+// PokiNative TOTK_SHADOW_MERGE, shadow_lock held: the words of guest g the GPU changed in shadow s since base b go to
 // guest memory, the words the CPU changed since b go to the shadow. 4-byte words, as shaders write them; a word both
 // changed takes the GPU's.
 static void shadow_merge(uint8_t *g, uint8_t *s, const uint8_t *b, uint64_t n) {
@@ -1128,7 +1128,7 @@ static void shadow_log(uint64_t frame) {
            (unsigned long long)frame, (long long)s_live_n, s_live_bytes / 1048576.0, (unsigned long long)s_syncs,
            (unsigned long long)s_queries, s_copied / 1048576.0, (unsigned long long)s_untracked, s_wb_bytes / 1048576.0,
            qpc_ms(s_ticks), nspend);
-    if (s_merge > 0)   // KarPur TOTK_SHADOW_MERGE: kept = words of CPU writes made while the GPU ran (a whole copy lost them)
+    if (s_merge > 0)   // PokiNative TOTK_SHADOW_MERGE: kept = words of CPU writes made while the GPU ran (a whole copy lost them)
         rt_log("mem: shadow merge: %llu ranges merged (%llu copied whole), %llu words the CPU wrote while the GPU ran "
                "kept, %llu written by both (the GPU's taken)", (unsigned long long)s_merged,
                (unsigned long long)s_nobase, (unsigned long long)s_kept, (unsigned long long)s_conflict);
@@ -1291,7 +1291,7 @@ enum { MR_BUDGET, MR_UNTRACKED, MR_OVERLAP, MR_ALLOC, MR_N };
 
 int vk_mirror_on;
 static int mirror_verify;
-// KarPur: pools that give up their mirror (TOTK_MIRROR_DEMOTE, default 1), queued by the late sync, done at the next
+// PokiNative: pools that give up their mirror (TOTK_MIRROR_DEMOTE, default 1), queued by the late sync, done at the next
 // vk_mem_mirror_begin.
 enum { DEMOTE_SUBS = 4 };
 static int mirror_demote = -1;
@@ -1321,7 +1321,7 @@ static PlatMutex mirror_stat_lock = PLAT_MUTEX_INIT;
 static volatile int64_t m_live_n, m_live_bytes, m_refused_n[MR_N], m_refused_bytes[MR_N];
 static volatile int64_t m_flush_calls, m_flush_bytes, v_pages, v_skipped, v_mismatch;
 
-// KarPur (2026-11-02): with mirrors Violet's objects went missing or flickered; the mirrors held what the CPU wrote up to
+// PokiNative (2026-11-02): with mirrors Violet's objects went missing or flickered; the mirrors held what the CPU wrote up to
 // a pool's first access in a submission, and writes made later in the recording arrived one submission late. Imported
 // memory drew right but dropped frames (the GPU read ~480 MiB of bindings a frame over PCIe). The late sync before
 // each submit (vk_mem_mirror_late) brought the mirrors back as the default on discrete GPUs: smooth, nearly all right.
@@ -1563,7 +1563,7 @@ static void mirror_sync(PoolRec *r) {
     mrep.sync_t += qpc() - t0;
 }
 
-// ---- KarPur hot chunks: parts of a mirrored pool that are read from imported memory
+// ---- PokiNative hot chunks: parts of a mirrored pool that are read from imported memory
 // Violet's CPU writes parts of its 350 MiB pool while submissions are recorded and while the GPU runs them; the late
 // sync covers the first, only imported memory the second (the GPU reads memory when it runs, as on the Switch).
 // Giving up the whole pool's mirror brought the frame drops of imported memory back, so only the 64 KiB chunks the
@@ -1572,9 +1572,9 @@ static void mirror_sync(PoolRec *r) {
 // uses the imported buffer, unless the GPU wrote an overlapping range into the mirror in this submission (that write
 // reaches guest memory only at the submission's end; the mirror is then the one copy that holds it). Hot changes made
 // while a submission is recorded count from the next one (mirror_gen). TOTK_MIRROR_HOT=0 turns hot chunks off.
-// KarPur: TOTK_HOT_LATE_SUBS (1..255, default 2) sets it; Violet's trees flickered after a save loaded in the woods
+// PokiNative: TOTK_HOT_LATE_SUBS (1..255, default 2) sets it; Violet's trees flickered after a save loaded in the woods
 // while the hot set kept growing (a ring of chunks, each caught too late until learned; docs/progress.md 2026-11-03).
-static int HOT_LATE_SUBS = 1;   // KarPur: 1 since 2026-11-08 (test BT, with TOTK_SPLIT_DRAWS: the hot set is learned before
+static int HOT_LATE_SUBS = 1;   // PokiNative: 1 since 2026-11-08 (test BT, with TOTK_SPLIT_DRAWS: the hot set is learned before
                                 // trees flicker); 2 from 2026-11-03
 // Chunk size as a shift: 4 KiB by default (test G; 64 KiB for a day on 2026-11-03); TOTK_HOT_KB=4..1024 (a
 // power of two) sets it. With 4 KiB chunks Violet's trees flickered after a save loaded among them: the tree data sits in
@@ -1589,7 +1589,7 @@ static int hot_on(void) {
     if (mirror_hot < 0) {
         mirror_hot = rt_knob("MIRROR_HOT", "1");
         const char *e = cfg_get("TOTK_HOT_KB");
-        long kb = e && *e ? strtol(e, NULL, 10) : 4;   // KarPur: 4 KiB again (maintainer's choice, 2026-11-03)
+        long kb = e && *e ? strtol(e, NULL, 10) : 4;   // PokiNative: 4 KiB again (maintainer's choice, 2026-11-03)
         int sh = 10;
         while ((1L << (sh - 10)) < kb && sh < 20) sh++;
         if (sh < 12) sh = 12;
@@ -1643,13 +1643,13 @@ static int mirror_written_here(const PoolRec *r, uint64_t off, uint64_t n) {   /
 static int race_on(void);
 static int race_pool(const PoolRec *r);
 
-// KarPur 2026-11-03: 0 was the default for a day and is a switch again (TOTK_HOT_REFRESH=0): hot chunks bound from
+// PokiNative 2026-11-03: 0 was the default for a day and is a switch again (TOTK_HOT_REFRESH=0): hot chunks bound from
 // imported memory, so the GPU reads them when it runs, as on the Switch. With copies (1, 2) CPU writes made while the GPU ran still missed the copy and single trees
 // flickered after a save loaded among them; bound from imported memory with chunks turning hot at the first late or
 // racing write (TOTK_HOT_LATE_SUBS, TOTK_RACE_SUBS) and 64 KiB chunks no tree flickered and the field held 60 fps
 // (~2000 bindings to hot chunks per frame, 2.5-3 MiB uploads instead of 13+ MiB copies), but the fps sank in the woods
 // over longer play, also with TOTK_HOT_COOL; the maintainer keeps the copies and the rare flicker.
-// TOTK_HOT_REFRESH=1 (KarPur, default from test G until 2026-11-03): hot chunks are not read from imported memory; instead every submission
+// TOTK_HOT_REFRESH=1 (PokiNative, default from test G until 2026-11-03): hot chunks are not read from imported memory; instead every submission
 // that uses the pool copies them from guest memory into the mirror at the start of its GPU work (the late sync's
 // prologue copies run on the GPU, when the submission starts). A binding that touches a hot chunk keeps the fast mirror,
 // and only the hot bytes cross PCIe, once per submission (with imported bindings a whole binding is read over PCIe).
@@ -1657,7 +1657,7 @@ static int hot_refresh = -1;
 static int hot_refresh_on(void) {
     if (hot_refresh < 0) {
         const char *e = cfg_get("TOTK_HOT_REFRESH");
-        hot_refresh = e && *e ? atoi(e) : 0;   // KarPur: 0 since 2026-11-08 (test BT; 2 flickered trees, 0 lost fps in woods
+        hot_refresh = e && *e ? atoi(e) : 0;   // PokiNative: 0 since 2026-11-08 (test BT; 2 flickered trees, 0 lost fps in woods
                                                // on 2026-11-03 before the VRAM copies of vertex streams and dispatches)
         rt_log("mem: hot chunks %s (TOTK_HOT_REFRESH=%d)", hot_refresh == 2 ? "copied into the mirror before the first draw "
                "that binds them" : hot_refresh ? "copied into the mirror at each submission's start"
@@ -1677,7 +1677,7 @@ static int nhrng, chrng;
 
 int vk_mem_hot_refresh_due(void) { return hot_due; }
 
-// TOTK_HOT_SAFE=1 (KarPur, default off): the hot refresh never copies over what the GPU wrote. A chunk the GPU writes
+// TOTK_HOT_SAFE=1 (PokiNative, default off): the hot refresh never copies over what the GPU wrote. A chunk the GPU writes
 // into the mirror (compute or transform feedback output, written back to guest memory at the submission's end) is not
 // refreshed and does not turn hot from the race check: the refresh would put last submission's bytes over this
 // submission's GPU output (Violet's trees and palms vanished or flickered, more the further one walked, as the hot set
@@ -1716,7 +1716,7 @@ int vk_mem_hot_refresh_record(VkCommandBuffer cb) {   // replay thread, outside 
     return rec + 1;
 }
 
-// KarPur TOTK_HOT_BIND_MAX=<KiB> (with TOTK_HOT_REFRESH=0; default 512 since 2026-11-08; 0 = no limit): a binding that touches a hot chunk
+// PokiNative TOTK_HOT_BIND_MAX=<KiB> (with TOTK_HOT_REFRESH=0; default 512 since 2026-11-08; 0 = no limit): a binding that touches a hot chunk
 // reads all its bytes over PCIe when it comes from imported memory, which cost Violet half its frame rate while it
 // kept every tree right. Bindings above the limit stay on the mirror, to find out whether the tree data sits in the
 // small ones. The log line "hot bindings per frame" gives the count and bytes by size either way.
@@ -1728,7 +1728,7 @@ static int hot_bind_fits(VkDeviceSize n) {
     static uint64_t limit = UINT64_MAX;
     if (limit == UINT64_MAX) {
         const char *e = cfg_get("TOTK_HOT_BIND_MAX");
-        limit = (e && *e ? strtoull(e, NULL, 10) : 512) << 10;   // KarPur: 512 KiB by default since 2026-11-08 (test BT)
+        limit = (e && *e ? strtoull(e, NULL, 10) : 512) << 10;   // PokiNative: 512 KiB by default since 2026-11-08 (test BT)
         if (limit) rt_log("mem: only bindings up to %llu KiB read hot chunks from imported memory (TOTK_HOT_BIND_MAX)",
                           (unsigned long long)(limit >> 10));
     }
@@ -1739,7 +1739,7 @@ static int hot_bind_fits(VkDeviceSize n) {
     return !limit || n <= limit;
 }
 
-// ---- KarPur TOTK_HOT_PASS=1 (with TOTK_HOT_REFRESH=0; default off): hot chunks copied into the mirror per render pass
+// ---- PokiNative TOTK_HOT_PASS=1 (with TOTK_HOT_REFRESH=0; default off): hot chunks copied into the mirror per render pass
 // Bound from imported memory, hot chunks keep every tree right, but the GPU reads them over PCIe: in test AY Violet's
 // fps followed the bindings to hot chunks (up to ~1000 a frame 58-60 fps, over 3000 45 fps; docs/progress.md
 // 2026-11-07). The copies of TOTK_HOT_REFRESH=1 and 2 ran once per submission, so CPU writes made while the GPU worked
@@ -1881,7 +1881,7 @@ static void kind_count(const PoolRec *r, uint64_t off, VkDeviceSize n) {
     plat_add64(&m_kind_bytes[k][g], (int64_t)n);
 }
 
-// KarPur TOTK_XFB_MIRROR (on by default since 2026-11-08; 0 turns it off): transform feedback writes its output into the mirror even where hot chunks
+// PokiNative TOTK_XFB_MIRROR (on by default since 2026-11-08; 0 turns it off): transform feedback writes its output into the mirror even where hot chunks
 // lie. Test BB (docs/progress.md 2026-11-07): where Violet dropped to 30 fps, 800-1600 vertex bindings a frame read
 // chunks the GPU had written through imported memory (transform feedback output, 340-770 such writes a frame), against
 // 40-120 at 60 fps. Written into the mirror, the output reaches guest memory at the submission's end (write-back), and
@@ -1889,7 +1889,7 @@ static void kind_count(const PoolRec *r, uint64_t off, VkDeviceSize n) {
 static int xfb_mirror_on(void) {
     static int on = -1;
     if (on < 0) {
-        on = rt_knob("XFB_MIRROR", "1");   // KarPur: on by default since 2026-11-08 (test BT)
+        on = rt_knob("XFB_MIRROR", "1");   // PokiNative: on by default since 2026-11-08 (test BT)
         if (on) rt_log("mem: transform feedback writes into the mirror, also over hot chunks (TOTK_XFB_MIRROR)");
     }
     return on;
@@ -1913,7 +1913,7 @@ static void mirror_choose(PoolRec *r, VkMemSpan *sp, VkDeviceSize n) {
         plat_inc64(&m_hp_served);   // TOTK_HOT_PASS: this pass's begin copied its hot chunks into the mirror
     }
     sp->buffer = r->mbuf;
-    if (race_on() && race_pool(r) && hot_init(r)) {   // KarPur: chunks this submission reads from the mirror
+    if (race_on() && race_pool(r) && hot_init(r)) {   // PokiNative: chunks this submission reads from the mirror
         uint64_t a = sp->offset >> HOT_SHIFT, b = (sp->offset + n - 1) >> HOT_SHIFT;   // offsets from import_lo
         if (b >= r->nchunks) b = r->nchunks - 1;
         for (uint64_t c = a; c <= b; c++) r->chunk_sub[c] = msub;
@@ -1949,7 +1949,7 @@ int vk_mem_mirror_probe(uint64_t addr) {
 void vk_mem_gpu_wrote(const VkMemSpan *sp, uint64_t size) {
     PoolRec *r = sp->pool;
     if (!r || r->mstate != MS_ON || !size) return;
-    if (sp->buffer != r->mbuf) {   // KarPur: written through the imported buffer: the mirror's bytes are stale now
+    if (sp->buffer != r->mbuf) {   // PokiNative: written through the imported buffer: the mirror's bytes are stale now
         if (hot_on()) {
             hot_mark(r, sp->offset, size);
             if (r->pin) {   // the mirror has no copy of these bytes: such a chunk never cools (TOTK_HOT_COOL)
@@ -1967,9 +1967,9 @@ void vk_mem_gpu_wrote(const VkMemSpan *sp, uint64_t size) {
         return;
     }
     range_add(&wbl, &nwbl, &cwbl, r, sp->offset, size);
-    // KarPur: bindings cached as imported over these hot chunks must choose again: the mirror holds the newer bytes now
+    // PokiNative: bindings cached as imported over these hot chunks must choose again: the mirror holds the newer bytes now
     if (r->nhot && hot_touch(r, sp->offset, size)) __atomic_add_fetch(&mirror_gen, 1, __ATOMIC_RELEASE);
-    if (r->gpu_w) {   // KarPur TOTK_HOT_SAFE: chunks the GPU writes are never refreshed from guest memory
+    if (r->gpu_w) {   // PokiNative TOTK_HOT_SAFE: chunks the GPU writes are never refreshed from guest memory
         uint64_t a = sp->offset >> HOT_SHIFT, b = (sp->offset + size - 1) >> HOT_SHIFT;
         if (b >= r->nchunks) b = r->nchunks - 1;
         for (uint64_t c = a; c <= b; c++) r->gpu_w[c] = 1;
@@ -2023,7 +2023,7 @@ void vk_mem_mirror_begin(void) {
         return;
     }
     uint64_t t0 = qpc();
-    if (ndemq) {   // KarPur: queued pools read imported memory from this submission on (vk_mem_mirror_late)
+    if (ndemq) {   // PokiNative: queued pools read imported memory from this submission on (vk_mem_mirror_late)
         plat_mutex_lock(&pool_lock);
         for (int i = 0; i < ndemq; i++) {
             PoolRec *r = demq[i];
@@ -2075,7 +2075,7 @@ void vk_mem_mirror_begin(void) {
     mrep.presnap_t += qpc() - t0;
 }
 
-// ---- KarPur: CPU writes while the GPU runs a submission (race chunks)
+// ---- PokiNative: CPU writes while the GPU runs a submission (race chunks)
 // The late sync catches writes made while a submission is recorded. Writes made after it, while the GPU runs the
 // submission, reach imported memory in time (as on the Switch, where the GPU reads memory when it runs) but not the
 // mirror: Violet's far trees flickered with mirrors and drew right with imported memory. At each submission's
@@ -2173,7 +2173,7 @@ static void race_apply(void) {   // replay thread, pool_lock held shared
     plat_mutex_unlock(&race_lock);
 }
 
-// KarPur: late CPU -> mirror sync, right before the submission's command buffers go to the queue (vk_sync.c prologue).
+// PokiNative: late CPU -> mirror sync, right before the submission's command buffers go to the queue (vk_sync.c prologue).
 // mirror_sync copies what the CPU wrote up to a pool's first access in the submission; writes made after that, while
 // the rest of the replay was recorded, reached the mirror one submission late. On the Switch the GPU reads memory when
 // it runs, after the submit, so such writes count for this submission. Violet's objects flickered and went missing with
@@ -2220,7 +2220,7 @@ void vk_mem_mirror_late(uint64_t fence) {
                 if (ch[(x >> GEN_PAGE_SHIFT) & (GEN_PER_CHUNK - 1)] > since) {
                     range_add(&pend, &npend, &cpend, r, x - lo, 1ull << GEN_PAGE_SHIFT);
                     late_pages++;
-                    // KarPur: hot chunks (big pools). With deferred submits the late sync runs after the game's
+                    // PokiNative: hot chunks (big pools). With deferred submits the late sync runs after the game's
                     // writes and covers them: no chunk turns hot from them.
                     if (hot_on() && (!vk_sync_defer_on() || vk_sync_defer_hot()) && hi - lo > demote_max && hot_init(r)) {
                         uint64_t c = (x - lo) >> HOT_SHIFT;
@@ -2234,7 +2234,7 @@ void vk_mem_mirror_late(uint64_t fence) {
                 }
         }
         r->mgen = gen_now;
-        // KarPur TOTK_HOT_COOL=n (submissions; default 300 since 2026-11-08; 0 = off): a hot chunk with no late or racing CPU write for n
+        // PokiNative TOTK_HOT_COOL=n (submissions; default 300 since 2026-11-08; 0 = off): a hot chunk with no late or racing CPU write for n
         // submissions goes back to the mirror. The late sync keeps copying every CPU write into the mirror, hot or not,
         // so its bytes there are current; chunks the GPU wrote through imported memory (pin) stay hot. Without it the
         // hot set only grew while one walked, and the GPU read more and more over PCIe: Violet's fps sank after long
@@ -2242,7 +2242,7 @@ void vk_mem_mirror_late(uint64_t fence) {
         static int cool = -1;
         if (cool < 0) {
             const char *e = cfg_get("TOTK_HOT_COOL");
-            cool = e && *e ? atoi(e) : 300;   // KarPur: 300 by default since 2026-11-08 (test BT)
+            cool = e && *e ? atoi(e) : 300;   // PokiNative: 300 by default since 2026-11-08 (test BT)
             if (cool < 0) cool = 0;
             if (cool) rt_log("mem: hot chunks cool down after %d submissions without late writes (TOTK_HOT_COOL)", cool);
         }
@@ -2259,7 +2259,7 @@ void vk_mem_mirror_late(uint64_t fence) {
                 __atomic_add_fetch(&mirror_gen, 1, __ATOMIC_RELEASE);
             }
         }
-        if (r->nhot && hot_refresh_on() == 1) {   // KarPur: hot chunks copied into the mirror at the submission's start
+        if (r->nhot && hot_refresh_on() == 1) {   // PokiNative: hot chunks copied into the mirror at the submission's start
             uint64_t span = 1ull << HOT_SHIFT;
             for (uint32_t c = 0; c < r->nchunks; c++) {
                 if (!r->hot[c]) continue;
@@ -2268,7 +2268,7 @@ void vk_mem_mirror_late(uint64_t fence) {
                 plat_add64(&m_refresh_bytes, (int64_t)len);
             }
         }
-        if (fence && race_on() && race_pool(r) && r->chunk_sub) {   // KarPur: checked again when the GPU is done
+        if (fence && race_on() && race_pool(r) && r->chunk_sub) {   // PokiNative: checked again when the GPU is done
             if (!rc) {
                 rc = malloc(sizeof *rc + sizeof *rc->p * (size_t)nm);
                 if (!rc) rt_fatal("vk: out of memory (race check)");
@@ -2404,7 +2404,7 @@ int vk_mem_mirror_end(VkCommandBuffer cb, uint64_t fence) {
                  VK_ACCESS_2_TRANSFER_READ_BIT);
         for (int i = 0; i < nwbl; i++) {
             wbl[i].r->wb_sub = msub;
-            rbw_arm_range(wbl[i].r->import_lo + wbl[i].off, wbl[i].size, fence);   // KarPur TOTK_READBACK_WATCH
+            rbw_arm_range(wbl[i].r->import_lo + wbl[i].off, wbl[i].size, fence);   // PokiNative TOTK_READBACK_WATCH
         }
         mrep.wb_ranges += (uint64_t)nwbl;
         rec += copy_ranges(cb, wbl, nwbl, 0, &mrep.wb_bytes, &mrep.wb_copies) + 2;
@@ -2449,7 +2449,7 @@ static void mirror_log(uint64_t frame) {
     double f = frame > last ? (double)(frame - last) : 1.0, M = 1048576.0;
     last = frame;
     uint64_t fc = (uint64_t)plat_xchg64(&m_flush_calls, 0), fb = (uint64_t)plat_xchg64(&m_flush_bytes, 0);
-    if (!hot_refresh_on()) {   // KarPur: which bindings reach hot chunks, in count and bytes per frame
+    if (!hot_refresh_on()) {   // PokiNative: which bindings reach hot chunks, in count and bytes per frame
         char sizes[320] = "";
         static const char *const name[HOT_SIZE_BUCKETS] = {"4K", "64K", "256K", "1M", "4M", "16M", "more"};
         for (int i = 0; i < HOT_SIZE_BUCKETS; i++) {
@@ -2458,7 +2458,7 @@ static void mirror_log(uint64_t frame) {
                      plat_xchg64(&m_hot_size_bytes[i], 0) / f / M);
         }
         rt_log("mem: hot bindings per frame, by size up to:%s", sizes);
-        {   // KarPur: the same bindings by kind; "dispatch" ones are a compute shader's (TOTK_COMPUTE_VRAM moves them)
+        {   // PokiNative: the same bindings by kind; "dispatch" ones are a compute shader's (TOTK_COMPUTE_VRAM moves them)
             static const char *const kn[VK_MUSE_N] = {"vertex", "index", "uniform", "storage", "indirect", "copy",
                                                       "gpu-write", "cpu-read"};
             char ks[1024] = "";
@@ -2484,7 +2484,7 @@ static void mirror_log(uint64_t frame) {
         snprintf(ver, sizeof ver, "; verify: pages compared %lld, skipped %lld (written since), mismatches %lld",
                  (long long)plat_xchg64(&v_pages, 0), (long long)plat_xchg64(&v_skipped, 0),
                  (long long)plat_xchg64(&v_mismatch, 0));
-    if (mirror_late > 0) {   // KarPur: pages the late sync queued (read without a lock: a statistic)
+    if (mirror_late > 0) {   // PokiNative: pages the late sync queued (read without a lock: a statistic)
         size_t used = strlen(ver);
         snprintf(ver + used, sizeof ver - used, "; late sync %.1f pages, mirrors given up %lld (%.1f MiB), hot chunks "
                  "%lld (%.1f MiB), bindings to hot chunks %.1f, written while the GPU ran %.1f chunks, hot from that %lld, "
@@ -2494,7 +2494,7 @@ static void mirror_log(uint64_t frame) {
                  plat_xchg64(&m_hot_binds, 0) / f, plat_xchg64(&m_race_hits, 0) / f, (long long)m_race_chunks,
                  plat_xchg64(&m_refresh_bytes, 0) / f / M, plat_xchg64(&m_refresh_points, 0) / f,
                  plat_xchg64(&m_refresh_skipped, 0) / f);
-        if (m_cooled) {   // KarPur TOTK_HOT_COOL: chunks cooled so far and the ones hot now (read without a lock)
+        if (m_cooled) {   // PokiNative TOTK_HOT_COOL: chunks cooled so far and the ones hot now (read without a lock)
             int64_t now_hot = 0;
             for (int i = 0; i < nm; i++) now_hot += mlist[i]->nhot;
             used = strlen(ver);
@@ -2743,7 +2743,7 @@ void *vk_staging(VkDeviceSize size, VkBuffer *buf, VmaAllocation *alloc) {
 }
 
 uint64_t vk_upload_flush(int wait) {
-    vk_sync_flush_pending();   // KarPur: uploads follow a deferred submission in queue order (before cmd_lock)
+    vk_sync_flush_pending();   // PokiNative: uploads follow a deferred submission in queue order (before cmd_lock)
     plat_once(&cmd_once, cmd_init, NULL);
     plat_rmutex_lock(&cmd_lock);
     VkCtx *c = vk_ctx();

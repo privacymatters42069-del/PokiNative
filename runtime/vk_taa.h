@@ -1,4 +1,4 @@
-// KarPur temporal reconstruction with NVIDIA DLAA/DLSS or AMD FSR 2/3 (vk_taa.c).
+// PokiNative temporal reconstruction with NVIDIA DLAA/DLSS or AMD FSR 2/3 (vk_taa.c).
 #pragma once
 #include <stdint.h>
 

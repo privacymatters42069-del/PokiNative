@@ -461,7 +461,7 @@ def dump_report(rows):
                 print(f'{p.name}: schema not read ({e})')
         else:
             data.append((p, buf))
-    out = ['=' * 25 + ' KarPur data dump report ' + '=' * 22,
+    out = ['=' * 25 + ' PokiNative data dump report ' + '=' * 22,
            f'{len(files)} files in {DUMP}: {sum(len(v) for v in schemas.values())} schemas, {len(data)} data files']
 
     def say(line):
@@ -545,7 +545,7 @@ def main():
     file_hashes, pack_names = fd.u64s(0), fd.strings(1)
     file_pack = [t.scalar(0, 'Q') for t in fd.tables(2)]
     pack_info = [(t.scalar(0, 'Q'), t.scalar(1, 'Q')) for t in fd.tables(3)]
-    say('=' * 26 + ' KarPur trpfs report ' + '=' * 25)
+    say('=' * 26 + ' PokiNative trpfs report ' + '=' * 25)
     say(f'data.trpfd: {len(file_hashes)} files, {len(pack_names)} packs, {len(file_pack)} file entries, '
         f'{len(pack_info)} pack entries, root fields {len(fd.slots)}')
     if not (len(file_hashes) == len(file_pack) and len(pack_names) == len(pack_info)):

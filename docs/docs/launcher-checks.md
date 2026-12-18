@@ -13,7 +13,7 @@ Wichtigste Regel aus allem, was bisher schiefgegangen ist:
 ## 1. Automatisch prüfen
 
 ```bash
-cd C:\KarPur\repo; .venv\Scripts\python tools\check_launcher.py --payload
+cd C:\PokiNative\repo; .venv\Scripts\python tools\check_launcher.py --payload
 ```
 
 Sechs statische Prüfungen und mit `--payload` ein zusätzlicher Ausführungstest (benötigt das .NET-10-SDK).
@@ -22,7 +22,7 @@ Jede steht für einen Fehler, der wirklich passiert ist:
 | Prüfung | Was sie prüft | Warum |
 |---|---|---|
 | `settings` | Jeder Schlüssel, den die Laufzeit mit `cfg_value`, `cfg_int`, `cfg_double` oder `cfg_bool` liest, hat eine Zeile in der Einstellungstabelle von `runtime/cfg.c`. | Ohne Zeile beenden diese vier das Spiel, sobald die Variable nicht gesetzt ist. Das ist jeder Launcher-Start. Hat den Launcher am 13.11. komplett lahmgelegt; zwei weitere Fundstellen am 14.11. Für Diagnoseschalter gibt es `rt_knob`, das braucht keine Zeile. |
-| `keys` | Jeder Schlüssel, den der Launcher in `karpur.ini` schreibt, und jede Zeile der Tabelle steht in der `known`-Liste. | Ein unbekannter Schlüssel wird stillschweigend ignoriert — die Einstellung tut dann einfach nichts. |
+| `keys` | Jeder Schlüssel, den der Launcher in `pokinative.ini` schreibt, und jede Zeile der Tabelle steht in der `known`-Liste. | Ein unbekannter Schlüssel wird stillschweigend ignoriert — die Einstellung tut dann einfach nichts. |
 | `tools` | Jedes Skript, das der Build startet, existiert und lässt sich im isolierten Modus importieren (`python -I`). | Issue #45: ein Build lief 75 Minuten und brach dann mit `No module named 'romfs_index'` ab, weil Python den Skriptordner nicht auf den Suchpfad legt, wenn `PYTHONSAFEPATH` gesetzt ist. |
 | `toolchain` | Die Programme, die der Build aufruft, sind die, nach denen `toolchain_msys2.TOOLS` nach dem Entpacken sucht. | Issue #62: ein abgebrochener Toolchain-Download wurde als fertig verbucht, weil nur `clang.exe` geprüft wurde — und clang ist Paket 1 von 31. Jeder weitere Build scheiterte danach mit „ninja not found", ohne Ausweg. |
 | `payload` | Die Dateien, die ein Build auf dem PC des Spielers braucht, werden von `tools/make_launcher.py` auch mitgeliefert (sind also nicht von git ignoriert). | Eine ignorierte Datei fehlt im Release und niemand merkt es beim Entwickeln, weil sie lokal ja da ist. |
@@ -49,7 +49,7 @@ gfx_shader: prepared <N> shader variants ... 0 translations failed
 Schlägt dieser Schritt fehl, wird das nur protokolliert und der Build gilt als erfolgreich — das Spiel baut die
 Shader dann beim Spielen und ruckelt die erste Stunde. Also wirklich nachsehen, nicht auf „DONE" vertrauen.
 
-**Der Selbsttest.** Der Schritt `selftest` läuft `karpur.exe --selftest`. Er muss durchlaufen.
+**Der Selbsttest.** Der Schritt `selftest` läuft `pokinative.exe --selftest`. Er muss durchlaufen.
 
 **Jede neue Einstellung einmal im Launcher umschalten**, speichern, Spiel starten, und in der Log nachsehen, dass
 der Wert angekommen ist. Dann wieder zurückstellen und prüfen, dass auch das ankommt. Siehe die Regel oben.

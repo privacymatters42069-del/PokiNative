@@ -1,6 +1,6 @@
-// karpur.exe entry: reserves the guest address space, parses the command line and runs one mode.
+// pokinative.exe entry: reserves the guest address space, parses the command line and runs one mode.
 //
-//   karpur.exe [--exefs DIR] [--romfs DIR] [--profile DIR] [--mod NAME] <mode>
+//   pokinative.exe [--exefs DIR] [--romfs DIR] [--profile DIR] [--mod NAME] <mode>
 //     --selftest        layout, dispatch table and host-function registry; needs no game files
 //     --probe-loader    load and relocate the modules, check them against the measured 1.2.1 values
 //     --probe-kernel, --probe-ipc, --probe-services, --probe-fs    host probes
@@ -35,7 +35,7 @@
 // ---- logging, tracing, hashing
 unsigned rt_trace;
 
-// When enabled, a game run whose stderr is not a file also writes logs\totk.log next to karpur.exe; run_game.py and
+// When enabled, a game run whose stderr is not a file also writes logs\totk.log next to pokinative.exe; run_game.py and
 // `2> file` keep their own file. Each logging-enabled start moves earlier logs to totk.1.log .. totk.4.log. A file stops
 // at 64 MiB (TOTK_TRACE can write that much). Lines from before log_open wait in a static buffer: mem_init runs first
 // so that nothing else lands in the guest address space, and an earlier open would put the CRT's heap there.
@@ -187,12 +187,12 @@ static void log_open(int game) {
         strcpy(cut, "/logs");
         plat_file_mkdir_p(dir);
         for (int i = LOG_KEEP - 1; i > 0; i--) {   // totk.3.log -> totk.4.log, ..., totk.log -> totk.1.log
-            if (i > 1) snprintf(from, sizeof from, "%s/karpur.%d.log", dir, i - 1);
-            else snprintf(from, sizeof from, "%s/karpur.log", dir);
-            snprintf(to, sizeof to, "%s/karpur.%d.log", dir, i);
+            if (i > 1) snprintf(from, sizeof from, "%s/pokinative.%d.log", dir, i - 1);
+            else snprintf(from, sizeof from, "%s/pokinative.log", dir);
+            snprintf(to, sizeof to, "%s/pokinative.%d.log", dir, i);
             if (plat_file_exists(from)) plat_file_replace(from, to);
         }
-        snprintf(g_log_path, sizeof g_log_path, "%s/karpur.log", dir);
+        snprintf(g_log_path, sizeof g_log_path, "%s/pokinative.log", dir);
         g_log_file = plat_append_open(g_log_path);
     }
     if (!g_log_file) {
@@ -316,7 +316,7 @@ static void crash_handler(const PlatCrash *x) {
     if (plat_xchg32(&busy, 1)) plat_exit(71);
     char d[160];
     uintptr_t rip = x->rip;
-    rt_logf_force("FATAL: %s (%#x) at host %p (karpur+%#llx)", x->what, x->code, (void *)rip,
+    rt_logf_force("FATAL: %s (%#x) at host %p (pokinative+%#llx)", x->what, x->code, (void *)rip,
                   (unsigned long long)x->offset);
     if (x->access >= 0)
         rt_logf_force(", %s address %#llx", x->access == 1 ? "writing" : x->access == 8 ? "executing" : "reading",
@@ -327,7 +327,7 @@ static void crash_handler(const PlatCrash *x) {
                          ldr_describe(f, d, sizeof d));
     for (int i = 0; i < x->nframes; i++) {   // abort and invalid parameter: where the host code called it
         uint64_t g = lifted_function(x->frames[i]);
-        rt_logf_force("  host frame %2d: karpur+%#llx", i, (unsigned long long)(x->frames[i] - (rip - x->offset)));
+        rt_logf_force("  host frame %2d: pokinative+%#llx", i, (unsigned long long)(x->frames[i] - (rip - x->offset)));
         if (g) rt_logf_force(" in lifted function f_%llx", (unsigned long long)g);
         rt_log_raw("\n", 1);
     }
@@ -607,7 +607,7 @@ static int selftest(void) {
     CHECK(rt_photo_pending() && !rt_photo_pending(), "one present consumes the photo request");
     char pdir[PLAT_PATH_MAX], pdir_got[PLAT_PATH_MAX], p1[PLAT_PATH_MAX], p2[PLAT_PATH_MAX];
     if (plat_temp_dir(pdir, sizeof pdir)) {
-        strncat(pdir, "/karpur-photo-selftest", sizeof pdir - strlen(pdir) - 1);
+        strncat(pdir, "/pokinative-photo-selftest", sizeof pdir - strlen(pdir) - 1);
         plat_setenv("TOTK_PHOTOS_DIR", pdir);
         rt_photo_dir(pdir_got, sizeof pdir_got);
         CHECK(!strcmp(pdir_got, pdir), "TOTK_PHOTOS_DIR chooses the photo folder");
@@ -641,10 +641,10 @@ static int usage(const char *argv0) {
 }
 
 // Paths for a copied folder (tools/package_build.py). Per path: TOTK_EXEFS, TOTK_ROMFS, TOTK_PROFILE_DIR, else the
-// folder next to karpur.exe (exefs with main.npdm, romfs with romfs.bin, any profile folder) if it is there, else the
-// build's own layout seen from karpur.exe (game and profile above build/game: a moved folder keeps working when the
+// folder next to pokinative.exe (exefs with main.npdm, romfs with romfs.bin, any profile folder) if it is there, else the
+// build's own layout seen from pokinative.exe (game and profile above build/game: a moved folder keeps working when the
 // game is started directly, without a launcher to pass the paths), else the path baked in at build time. A relative
-// value is relative to karpur.exe's folder.
+// value is relative to pokinative.exe's folder.
 static char pp_exefs[PLAT_PATH_MAX * 2], pp_romfs[PLAT_PATH_MAX * 2], pp_profile[PLAT_PATH_MAX * 2];
 
 static const char *portable_path(const char *dir, const char *var, const char *sub, const char *must,

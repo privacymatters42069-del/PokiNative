@@ -1,4 +1,4 @@
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 internal sealed record PerformancePresetSettings(
     string ShadowResolution,

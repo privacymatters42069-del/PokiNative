@@ -1,11 +1,11 @@
 """Build the shader translator: build/xlate/totk_xlate.exe (Ryujinx 1.3.2 + patches, NativeAOT, SPIR-V for Vulkan).
 
 Taken from TotK Recomp (MIT, Copyright (c) 2026 Valiantsin Dzerakh) at f469c5a7745502357fc1664c04e02522fe92c42a.
-KarPur changes: the MacNativeGames pin is a constant here (no tools/fetch_refs.sh), and the docstring points to
+PokiNative changes: the MacNativeGames pin is a constant here (no tools/fetch_refs.sh), and the docstring points to
 docs/setup-windows.md. The exe keeps its TotK name because runtime/gfx_shader.c looks for it.
 
 Copies tools/vendor/ryujinx to build/xlate/ryujinx, applies tools/xlate/patches/*.patch there (tools/vendor stays
-byte-identical; 0001-0004 are MacNativeGames', 0005-0009 TotK Recomp's, 0010 KarPur's), then runs `dotnet publish`. Needs the .NET 10
+byte-identical; 0001-0004 are MacNativeGames', 0005-0009 TotK Recomp's, 0010 PokiNative's), then runs `dotnet publish`. Needs the .NET 10
 SDK, the MSVC build tools and vswhere.exe (docs/setup-windows.md). Run with .venv. On Linux it builds build/xlate/totk_xlate for linux-x64, which
 NativeAOT links with the system's clang (no MSVC); NativeAOT builds for the OS it runs on only.
 
@@ -16,7 +16,7 @@ translator change re-keys the cache without a hand-made KEY_VERSION bump. --id-o
 
   python tools/build_xlate.py [--id-only] [--out DIR]
 
---out builds into DIR instead of build/xlate (karpur.exe also takes the translator from its own folder).
+--out builds into DIR instead of build/xlate (pokinative.exe also takes the translator from its own folder).
 """
 
 import argparse

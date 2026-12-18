@@ -13,15 +13,15 @@ Mit dem Launcher baust du das Spiel ohne Befehle. Er braucht keine Installation 
 - Eine Internetverbindung für die Werkzeuge (rund 250 MB)
 
 ## So geht's
-1. Starte `KarPur-Launcher.exe`.
-2. Wähle im Tab **Setup** mit „Browse …“ die Dateien und einen **Target folder**, zum Beispiel `C:\Spiele\KarPur`.
+1. Starte `PokiNative-Launcher.exe`.
+2. Wähle im Tab **Setup** mit „Browse …“ die Dateien und einen **Target folder**, zum Beispiel `C:\Spiele\PokiNative`.
 3. Klick auf **Build**. Der erste Bau dauert je nach PC 30–60 Minuten. Dein PC ist dabei voll ausgelastet und kann laut werden. „Show details“ zeigt, was gerade passiert.
 4. Danach startest du das Spiel mit **Play**.
 
 Im Ziel-Ordner liegen danach:
 - eine **Verknüpfung „Pokémon Violet (PokiNative)“** mit dem Spiel-Icon, zum Starten per Doppelklick
-- eine Kopie von **`KarPur-Launcher.exe`** für Einstellungen, Reparatur und Updates
-- der Ordner **`KarPur`** mit dem Spiel und allen Daten
+- eine Kopie von **`PokiNative-Launcher.exe`** für Einstellungen, Reparatur und Updates
+- der Ordner **`PokiNative`** mit dem Spiel und allen Daten
 
 Den Launcher kannst du jederzeit schließen oder den Bau mit **Cancel** abbrechen. Beim nächsten **Build** geht es an derselben Stelle weiter.
 
@@ -44,7 +44,7 @@ Wenn du dein eigenes DLC im Setup angibst, wird es beim Bauen entpackt und beim 
 - **Home:** ein durchgehender Banner mit deinem Hintergrundbild und dem Pokémon-Logo der Edition. Automatisch folgt das Design dem Spiel; unter **Launcher colour** kannst du Purpur oder Karmesin selbst wählen. Im Banner stehen Spielversion, DLC-Status und der letzte Start über diesen Launcher. Gibt es noch keinen protokollierten Start, steht dort stattdessen ausdrücklich der letzte Spielstand. **Play** und **Open game folder** stehen unten rechts; die Infofelder links teilen sich deren untere Kante. Bei schmalen Fenstern werden die Beschriftungen kompakter. Das Violet-Logo steht rechts und Miraidons Kopf bleibt durch den nach unten versetzten Bildausschnitt sichtbar; Scarlet behält Logo links und den bisherigen Bildausschnitt. Darunter bleibt **dein aktuelles Team** mit Namen, Level und Shiny-Markierung; das Spiel schreibt es beim Speichern in `team.json`. Die doppelten Infokarten und die Shader-Anzeige entfallen. Vor dem ersten Build zeigt die Seitenleiste das neutrale Icon; dieses Bild dient auch als Programm-Icon.
 
 - **Setup:** Pfade, **Build** (bzw. **Rebuild**), **Repair** und **Cancel**. **Repair** stellt alle Projektdateien wieder her, richtet Python neu ein, prüft die Spieldaten und baut nur nach, was fehlt oder verändert wurde. Spielstände und Einstellungen fasst Repair nicht an.
-- **Settings:** dieselben Einstellungen wie die PC-Einstellungen im Spiel: Vollbild, Fenstergröße, FPS-Limit, Bildsynchronisation, **Grafikkarte** (automatisch, oder eine bestimmte Karte, falls mehrere im PC stecken), **Modus** (Docked 1920×1080 in voller Qualität, oder Handheld 1280×720 für mehr Leistung auf schwächeren/AMD-Karten), Hochskalierung, Schärfe, Leistungsanzeige und Anzahl wilder Pokémon. Dazu DLAA, DLSS, Frame Generation (nur mit einer gewählten oder automatisch erkannten NVIDIA-Karte wählbar) und **AMD FSR 2**. FSR 2 kann die 3D-Szene in ihrer eigenen Auflösung glätten oder zur Fenstergröße hochskalieren; bewegte Pokémon, Pflanzen und Effekte können noch Nachzieher zeigen. FSR 1 und Bilinear bleiben wählbar. Hinzu kommen der **Kompatibilitätsmodus** (falls das Spiel nach der Charaktererstellung abstürzt) und die **Farbe des Launchers**: automatisch nach deinem Spiel (Lila für Purpur, Rot für Karmesin) oder fest gewählt. Der Button **Download DLSS from NVIDIA** lädt `nvngx_dlss.dll` erst auf Klick direkt aus NVIDIAs offizieller DLSS-Repo, prüft Größe und SHA-256 und legt sie neben `karpur.exe`. Die DLL ist nicht im Launcher enthalten; nach dem Download DLAA oder DLSS wählen und die Einstellungen speichern. AMD FSR 2 samt Vulkan-Shadern wird dagegen mit dem Launcher als Quellpaket geliefert und beim Einrichten direkt in das native Spiel eingebaut; dafür ist kein gesonderter Download nötig.
+- **Settings:** dieselben Einstellungen wie die PC-Einstellungen im Spiel: Vollbild, Fenstergröße, FPS-Limit, Bildsynchronisation, **Grafikkarte** (automatisch, oder eine bestimmte Karte, falls mehrere im PC stecken), **Modus** (Docked 1920×1080 in voller Qualität, oder Handheld 1280×720 für mehr Leistung auf schwächeren/AMD-Karten), Hochskalierung, Schärfe, Leistungsanzeige und Anzahl wilder Pokémon. Dazu DLAA, DLSS, Frame Generation (nur mit einer gewählten oder automatisch erkannten NVIDIA-Karte wählbar) und **AMD FSR 2**. FSR 2 kann die 3D-Szene in ihrer eigenen Auflösung glätten oder zur Fenstergröße hochskalieren; bewegte Pokémon, Pflanzen und Effekte können noch Nachzieher zeigen. FSR 1 und Bilinear bleiben wählbar. Hinzu kommen der **Kompatibilitätsmodus** (falls das Spiel nach der Charaktererstellung abstürzt) und die **Farbe des Launchers**: automatisch nach deinem Spiel (Lila für Purpur, Rot für Karmesin) oder fest gewählt. Der Button **Download DLSS from NVIDIA** lädt `nvngx_dlss.dll` erst auf Klick direkt aus NVIDIAs offizieller DLSS-Repo, prüft Größe und SHA-256 und legt sie neben `pokinative.exe`. Die DLL ist nicht im Launcher enthalten; nach dem Download DLAA oder DLSS wählen und die Einstellungen speichern. AMD FSR 2 samt Vulkan-Shadern wird dagegen mit dem Launcher als Quellpaket geliefert und beim Einrichten direkt in das native Spiel eingebaut; dafür ist kein gesonderter Download nötig.
 - **Ambient occlusion / Indirect light** sind getrennte GPU-Effekte mit Off/Low/Medium/High. Beide sind standardmäßig aus. Sie bearbeiten das Szenenbild vor dem HUD; Ambient Occlusion ergänzt Kontaktschatten, Indirect light eine einfache Bildschirmraum-Annäherung für reflektiertes Licht. Sie können Bildrate und Bildqualität beeinflussen und benötigen eigene PC-Grafikressourcen. Die Speicher-Pools des Spiels und die Schatten-Zuweisung bleiben unverändert.
 - **Compatibility** bietet zwei unabhängige Schalter: Der bisherige Modus schreibt `submit_defer = 0`; **Keep hot memory active** schreibt `hot_cool = 0`. Nach dem Ausschalten schreibt der zweite Schalter wieder `hot_cool = 300`, den bisherigen Standard. Er verhindert das Abkühlen bestimmter Speicherbereiche und kann bei längeren Spielsitzungen Leistung kosten. Änderungen wirken beim nächsten Spielstart.
 - **Resizable BAR:** Auf unterstützten PCs kann es PokiNative beschleunigen. Im UEFI/BIOS des Mainboards **Above 4G Decoding** und **Re-Size BAR Support** (teils **Smart Access Memory**) aktivieren, im UEFI-Modus starten und den PC neu starten. Bei NVIDIA unter **NVIDIA Systemsteuerung → Systeminformationen → Resizable BAR** prüfen, ob „Yes“ angezeigt wird. Die Menünamen hängen vom Mainboard ab; [Intels Anleitung](https://www.intel.com/content/www/us/en/support/articles/000090831/software.html) und [NVIDIAs Prüfung](https://www.nvidia.com/en-us/geforce/news/geforce-rtx-30-series-resizable-bar-support/) erklären die allgemeinen Schritte. Der Leistungsgewinn hängt von der Hardware ab.
@@ -65,12 +65,12 @@ Jede Datei hat eine feste Prüfsumme. Eine veränderte Datei lehnt der Launcher 
 Die optionale NVIDIA-DLSS-DLL wird nur nach Klick auf den Button heruntergeladen und ebenfalls vor dem Einsetzen geprüft.
 
 ## Wenn etwas nicht klappt
-- Der Launcher nennt den Fehler. Das vollständige Protokoll steht in `KarPur\launcher.log` im Ziel-Ordner, die Ausgaben der Werkzeuge in `KarPur\build\setup.log`.
+- Der Launcher nennt den Fehler. Das vollständige Protokoll steht in `PokiNative\launcher.log` im Ziel-Ordner, die Ausgaben der Werkzeuge in `PokiNative\build\setup.log`.
 - Hilft das nicht, probier **Repair**.
 - Die Protokolle enthalten keine Schlüssel. Teile trotzdem nie deine Dumps oder `prod.keys`.
 
 ## Für Entwickler
-- **Launcher bauen:** `tools/make_launcher.py`. Das braucht das .NET 10 SDK, den Shader-Übersetzer und hactool. Die Version steht in `launcher/KarPurLauncher.csproj`.
+- **Launcher bauen:** `tools/make_launcher.py`. Das braucht das .NET 10 SDK, den Shader-Übersetzer und hactool. Die Version steht in `launcher/PokiNativeLauncher.csproj`.
 - **Bau-Skript:** `tools/setup_build.py`. Es lässt sich auch ohne Launcher starten. Es baut nur Schritte nach, deren Ergebnis fehlt oder deren Eingabedateien sich geändert haben (`STEP_INPUTS`).
 - **Versionen der Downloads:** `tools/launcher_pins.py` (Python) und `tools/toolchain_msys2.py pin` (Compiler) legen sie fest.
 - **Update veröffentlichen:** Für 0.4.6.1 den Tag `0.4.6.1` pushen. `.github/workflows/build.yml` prüft den Quellcode, baut Windows- und Linux-Launcher und legt nach erfolgreichem Build einen GitHub-Entwurf mit SHA-256-Dateien an. Den Entwurf erst veröffentlichen, wenn der konkrete Windows-Build auf Virenmeldungen geprüft wurde und RecompLauncher ihn freigibt.
@@ -78,7 +78,7 @@ Die optionale NVIDIA-DLSS-DLL wird nur nach Klick auf den Button heruntergeladen
 
 ## Lokale Vorschau in preview2
 
-Die Test-Version entsteht mit `tools/make_launcher.py --test` unter `launcher\bin\preview2\KarPur-Launcher.exe`; `dist` bleibt für Veröffentlichungen frei. Beim Start aus diesem Ordner wählt sie den aktuellen Repo-Stand als Target folder und verwendet dessen `build\game\karpur.exe`. Alle Setup-Pfade sowie Build, Repair und Update bleiben normal bedienbar. Der Target folder kann manuell geändert werden: ein Quell-Repo wird direkt verwendet, ein Installationsziel enthält wie bisher den Unterordner `KarPur`.
+Die Test-Version entsteht mit `tools/make_launcher.py --test` unter `launcher\bin\preview2\PokiNative-Launcher.exe`; `dist` bleibt für Veröffentlichungen frei. Beim Start aus diesem Ordner wählt sie den aktuellen Repo-Stand als Target folder und verwendet dessen `build\game\pokinative.exe`. Alle Setup-Pfade sowie Build, Repair und Update bleiben normal bedienbar. Der Target folder kann manuell geändert werden: ein Quell-Repo wird direkt verwendet, ein Installationsziel enthält einen Unterordner `PokiNative`.
 
 Für einen Test-Build außerhalb des Quellordners: `tools/make_launcher.py --out "C:\PokiNative\tests\0.4.6.1"`. Der Launcher und `recomplauncher.json` liegen dann direkt dort; Payload und .NET-Zwischendateien liegen im Unterordner `.build`.
 

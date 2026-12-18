@@ -3,7 +3,7 @@
 ![PokiNative](docs/images/pokinative-logo.png)
 
 # Read the following before install or if you have any questions, it may solve your issue and clarify the projects goals,limitations and its future
-## Join the discussion on [github!](https://github.com/privacymatters42069-del/PokiNative/discussions) or post an issue [here](https://github.com/privacymatters42069-del/PokiNative/issues) 
+## Join the discussion on [github!](https://github.com/privacymatters42069-del/PokiNative/discussions) or post an issue [here](https://github.com/privacymatters42069-del/PokiNative/issues)
 
 
 **Pokémon Scarlet & Violet, recompiled into a native PC game.**
@@ -35,9 +35,9 @@
 
 ## What is PokiNative?
 
-PokiNative is a fork of KarPur a fan project. It takes the ARM64 code of *Pokémon Scarlet & Violet* (Nintendo Switch, 2022) and translates it into C code, which it compiles into a native Windows or Linux program. The Switch system and its graphics API are replaced by a runtime of our own, and the game draws its pictures through Vulkan. 
+PokiNative is an independent, non-commercial fan project. It takes the ARM64 code of *Pokémon Scarlet & Violet* (Nintendo Switch, 2022) and translates it into C code, which it compiles into a native Windows or Linux program. The Switch system and its graphics API are replaced by a runtime of our own, and the game draws its pictures through Vulkan.
 
-# All credits to @Grunttanamo for making KarPur
+# All credits to @Grunttanamo for making PokiNative
 
 In practice that means:
 
@@ -172,7 +172,7 @@ Its texts are in English, German and Russian.
 - **Settings**: fullscreen, window size, Render scale, GPU choice, DLSS/FSR 2, lighting, shadows, population, detail distance, two independent compatibility switches and Balanced, Performance and Quality presets. The general presets leave image-pipeline settings unchanged; environment-fixed settings are not changed.
 - **Controls**: keyboard, mouse and controller, with swapped sticks and an inverted camera.
 - **Saves**: export your save as a `.zip`, import one, open its folder, or restore one of the last saves.
-- **Mods** (experimental, only a few mods tried so far): add your own mods (a folder or a `.zip`, for example from NexusMods) and switch each on or off. Nothing of your game is replaced: KarPur gives the game a mod's file as it loads the original. The tab follows `mod_files` in the game's settings and offers optional size and BNTX filters for large texture packs. Files a mod adds and a mod's code (`exefs`) are not supported yet.
+- **Mods** (experimental, only a few mods tried so far): add your own mods (a folder or a `.zip`, for example from NexusMods) and switch each on or off. Nothing of your game is replaced: PokiNative gives the game a mod's file as it loads the original. The tab follows `mod_files` in the game's settings and offers optional size and BNTX filters for large texture packs. Files a mod adds and a mod's code (`exefs`) are not supported yet.
 - **Tools**: allows you to pack your own NUP (all you need is the switch firmware.zip or folder)
 - **Repair** and **Update**: only what changed is rebuilt. Your saves and settings stay.
 - **Separate launcher copies**: when old shared settings exist, the first launch offers to reuse them or start a fresh profile beside that launcher (or in a per-launcher user-config folder if needed). Choose a separate target folder for a separate game build.
@@ -180,7 +180,7 @@ Its texts are in English, German and Russian.
 
 ## Getting started
 
-1. **Download** `KarPur-Launcher-Windows-x86_x64.exe` for Windows or `PokiNative-0.7.5-linux-x86_64.AppImage` for Linux from the [0.7.5 release notes](docs/releases/0.7.5.md) · [releases page](https://github.com/privacymatters42069-del/PokiNative/releases). Windows may warn that the file is unknown, because it is not signed: choose *More info* → *Run anyway*. Linux instructions are in the [AppImage guide](docs/launcher-linux.md).
+1. **Download** `PokiNative-Launcher-Windows-x86_x64.exe` for Windows or `PokiNative-0.7.5-linux-x86_64.AppImage` for Linux from the [0.7.5 release notes](docs/releases/0.7.5.md) · [releases page](https://github.com/privacymatters42069-del/PokiNative/releases). Windows may warn that the file is unknown, because it is not signed: choose *More info* → *Run anyway*. Linux instructions are in the [AppImage guide](docs/launcher-linux.md).
 2. **Choose your files** in the *Setup* tab:
    - the base game (`.xci`, an eShop `.nsp` or a `.nup`; for `.nsp` and `.nup` optionally your console's firmware as a folder or a `.zip`, for the console's own fonts with the button icons)
    - the update and DLC (`.nsp`)
@@ -189,7 +189,7 @@ Its texts are in English, German and Russian.
 3. **Press Build.** The first build takes about 30-60 minutes and keeps your PC busy:
    - the launcher downloads Python and the compiler from their official sources
    - it translates the game's code
-   - it compiles `karpur.exe`
+   - it compiles `pokinative.exe`
    - finally, it prepares all shaders
 4. **Play**: press *Play*, or use the shortcut **Pokémon Violet (PokiNative)** that the launcher puts into your target folder.
 
@@ -252,7 +252,7 @@ Exit code `3221225501` means that the processor lacks an instruction set the bui
 <details>
 <summary><b>The game crashes or freezes somewhere else</b></summary>
 
-Use the launcher's **Feedback** tab with **Attach log**, or open an [issue](https://github.com/privacymatters42069-del/PokiNative/issues) and attach the whole `build\game\logs\karpur.log` from your target folder. Please send the whole file: the last lines alone rarely show the cause. Name your graphics card and its driver version too.
+Use the launcher's **Feedback** tab with **Attach log**, or open an [issue](https://github.com/privacymatters42069-del/PokiNative/issues) and attach the whole `build\game\logs\pokinative.log` from your target folder. Please send the whole file: the last lines alone rarely show the cause. Name your graphics card and its driver version too.
 </details>
 
 ## Feedback
@@ -286,7 +286,7 @@ PokiNative builds on the MIT-licensed [TotK Recomp](https://github.com/valentder
 
 ## Built with AI
 
-This project would not exist without AI. An AI coding agent ([Claude Code](https://claude.com/claude-code) by Anthropic) wrote most of the code and documentation for KarPur. It also plans the work, explains every step, and analyses the reports and crash logs. The current agent in use is Github Copilot
+This project would not exist without AI. An AI coding agent ([Claude Code](https://claude.com/claude-code) by Anthropic) wrote most of the code and documentation for PokiNative. It also plans the work, explains every step, and analyses the reports and crash logs. The current agent in use is Github Copilot
 
 The maintainer owns the game and the console, runs and tests every build on real hardware, and decides what goes in. The rules the agent works under are in [CLAUDE.md](CLAUDE.md).
 
@@ -308,4 +308,4 @@ python tools/check_content.py --staged
 
 The project's own code is under the [MIT License](LICENSE); third-party code keeps its own license. The license grants nothing for the game.
 
-PokiNative and KarPur is an independent, non-commercial fan project. It is not affiliated with or endorsed by Nintendo, The Pokémon Company, Game Freak or Creatures Inc. *Pokémon*, *Pokémon Scarlet*, *Pokémon Violet* and *Nintendo Switch* are trademarks of their respective owners.
+PokiNative is an independent, non-commercial fan project. It is not affiliated with or endorsed by Nintendo, The Pokémon Company, Game Freak or Creatures Inc. *Pokémon*, *Pokémon Scarlet*, *Pokémon Violet* and *Nintendo Switch* are trademarks of their respective owners.

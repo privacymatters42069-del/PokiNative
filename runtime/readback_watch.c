@@ -1,4 +1,4 @@
-// KarPur: readback watch (TOTK_READBACK_WATCH=1, a diagnostic; docs/progress.md 2026-11-03 "Plan Speichermodell").
+// PokiNative: readback watch (TOTK_READBACK_WATCH=1, a diagnostic; docs/progress.md 2026-11-03 "Plan Speichermodell").
 //
 // With VRAM mirrors the GPU's writes reach guest memory only at the end of a submission (vk_memory.c
 // vk_mem_mirror_end), and Violet reads some of them back (tree culling and LOD data). TOTK_SUBMIT_SYNC=1 makes every
@@ -225,7 +225,7 @@ static void report(const char *when) {
         const Reader *x = &snap[i];
         char g[128], h[48] = "";
         ldr_describe(x->guest, g, sizeof g);
-        if (x->host) snprintf(h, sizeof h, " via host karpur+%#llx", (unsigned long long)x->host);
+        if (x->host) snprintf(h, sizeof h, " via host pokinative+%#llx", (unsigned long long)x->host);
         uint64_t timed = x->n - x->unknown;
         rt_log("readback:   %6llu touches (%llu in the written bytes), %llu before the GPU finished (%llu in the written "
                "bytes), %llu unsynced, %.2f ms after the submit (max %.2f)%s: %s%s",

@@ -1,4 +1,4 @@
-// Program binds by stage and transform feedback in the Vulkan replay. Written for KarPur (MIT).
+// Program binds by stage and transform feedback in the Vulkan replay. Written for PokiNative (MIT).
 //
 // Program binds. nvnCommandBufferBindProgram(cb, program, stages) binds the program's shaders for the stages in the
 // mask (NVNshaderStageBits); a stage in the mask the program lacks is unbound (the program may be NULL), stages

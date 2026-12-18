@@ -1,4 +1,4 @@
-// KarPur: the runtime's own Lua in the game's Lua state (patch set lua_mod, TOTK_LUA_MOD=1; tools/fps_patches.py).
+// PokiNative: the runtime's own Lua in the game's Lua state (patch set lua_mod, TOTK_LUA_MOD=1; tools/fps_patches.py).
 //
 // Violet's UI logic is Haxe compiled to Lua 5.4 (script/lua/bin/release/main/main.blua). main+0xe37dac opens the
 // standard libraries, loads that script with luaL_loadbufferx and runs it with lua_pcallk; with the set on, that one
@@ -10,7 +10,7 @@
 // Purpose: the "PC settings" entry in the game's main menu (docs/progress.md 2026-11-03).
 //
 // The way back: Lua's print reaches the runtime as the debug string of svc OutputDebugString (svc.c), which hands it
-// to lua_mod_command. A line "KARPUR_CMD <command>" asks the runtime for something; all serve the PC settings page in
+// to lua_mod_command. A line "POKINATIVE_CMD <command>" asks the runtime for something; all serve the PC settings page in
 // the game's options (runtime/lua/menu_mod.lua): pc_page_ready locks the F1 menu it replaces, set changes a setting,
 // sync writes the current ones into a Lua table, open_controls shows the Controls page.
 //
@@ -96,7 +96,7 @@ static void run_mod(Cpu *c, uint64_t L) {
     static char msg[65536];   // one Lua runs at a time: the game builds its states one after the other
     uint64_t t0 = plat_now_ns();
     uint64_t st = rt_call(c, base + LUA_LOADBUFFERX, 5, L, (uint64_t)(uintptr_t)src, size,
-                          (uint64_t)(uintptr_t)"=karpur", 0);
+                          (uint64_t)(uintptr_t)"=pokinative", 0);
     if (st) {
         top_string(L, msg, sizeof msg);
         rt_log("lua mod: loading %s failed (%llu): %s", own ? file : "the built-in script", (unsigned long long)st, msg);
@@ -279,7 +279,7 @@ static void cmd_sync(const char *s, size_t len) {
 }
 
 void lua_mod_command(const char *text, uint64_t n) {
-    static const char tag[] = "KARPUR_CMD ";
+    static const char tag[] = "POKINATIVE_CMD ";
     if (n < sizeof tag - 1 || memcmp(text, tag, sizeof tag - 1)) return;
     const char *cmd = text + sizeof tag - 1;
     size_t len = (size_t)(n - (sizeof tag - 1));

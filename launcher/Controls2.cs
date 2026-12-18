@@ -1,7 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 // The launcher's own dropdown, scrollbars and key buttons, in the look of its rounded buttons and fields.
 static class DarkScroll

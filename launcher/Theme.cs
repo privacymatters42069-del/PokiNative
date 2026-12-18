@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 // The launcher's dark look: rounded buttons, fields and cards, glyph icons from the Windows icon font. The accent follows
 // the game: violet for Violet, red for Scarlet (build/setup_info.json after a build, or the player's choice).

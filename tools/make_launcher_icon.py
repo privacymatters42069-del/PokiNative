@@ -1,4 +1,4 @@
-"""Maintainer tool: draws launcher/app.ico, the launcher's own icon (KarPur's, no game artwork).
+"""Maintainer tool: draws launcher/app.ico, the launcher's own icon (PokiNative's, no game artwork).
 
 A rounded square with a diagonal gradient from violet to scarlet (the two games' colours) and a white "K", drawn with
 Windows' System.Drawing through Windows PowerShell at 256, 64, 48, 32 and 16 pixels and packed into an .ico.

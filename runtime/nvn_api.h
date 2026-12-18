@@ -9,7 +9,7 @@
 #include "nvn_obj.h"
 
 // NVN_API(nvnX) { body }: the strong nvnp_nvnX(Cpu *c); counts the call in gfx_counters, TOTK_TRACE=gfx logs the first.
-// KarPur: it also defines nvn_has_<name> = 1, which overrides the weak 0 in nvn_procs.c, so the proc table knows which
+// PokiNative: it also defines nvn_has_<name> = 1, which overrides the weak 0 in nvn_procs.c, so the proc table knows which
 // procs have an implementation and logs the ones the game asks for that do not.
 #define NVN_API(n)                                                                                                   \
     const char nvn_has_##n = 1;                                                                                      \
@@ -72,8 +72,8 @@ const pool_t *nvn_pool_find(uint64_t addr, uint64_t len);  // GPU-visible pool h
 uint64_t nvn_new_serial(void);                             // next tex_t / prog_t serial, from 1
 uint64_t nvn_fence_last(void);                             // fence value of the newest submit (0 before the first)
 uint64_t nvn_run_ahead_fence(uint64_t fence, uint64_t call_pc, uint64_t main_base, int ahead);
-void nvn_inline_stats(uint64_t *ns, uint64_t *bytes, uint64_t *n);   // KarPur: CallCommands/CopyCommands copies so far (time, bytes, calls)
-void nvn_endrec_stats(uint64_t *n, uint64_t *bytes);                 // KarPur: EndRecording copies so far (count, bytes)
+void nvn_inline_stats(uint64_t *ns, uint64_t *bytes, uint64_t *n);   // PokiNative: CallCommands/CopyCommands copies so far (time, bytes, calls)
+void nvn_endrec_stats(uint64_t *n, uint64_t *bytes);                 // PokiNative: EndRecording copies so far (count, bytes)
 int nvn_depth_minus_w(void);                               // 1 after DeviceSetDepthMode(NEAR_IS_MINUS_W), else 0
 void nvn_guest_written(uint64_t addr, uint64_t size);      // the host or the game wrote pool storage: back end re-reads
 // TOTK_TRACE=perf: MemoryPoolFlushMappedRange [0] and BufferFlushMappedRange [1] calls [0] and bytes [1] by the pool's

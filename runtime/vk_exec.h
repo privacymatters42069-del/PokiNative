@@ -165,7 +165,7 @@ enum { VK_HZ_WHY_OFF, VK_HZ_WHY_OTHER, VK_HZ_WHY_UNKNOWN, VK_HZ_WHY_FBL, VK_HZ_W
 // as means every 600 frames (vk_exec_frame_log).
 typedef struct {
     uint64_t passes, draws_seen, draws, clears, copies, dispatches, submits;
-    uint64_t calls;      // KarPur: OP_CALL replayed (nvnCommandBufferCallCommands: a recorded command handle run again)
+    uint64_t calls;      // PokiNative: OP_CALL replayed (nvnCommandBufferCallCommands: a recorded command handle run again)
     uint64_t barriers;   // full barriers recorded (pass starts, clears, copies, dispatches: each waits for all before)
     uint64_t light_barriers, deferred, hz_restarts;   // barrier tracking: attachment-only barriers, passes and clears
                                                       // without a full barrier, passes restarted for a sampled write
@@ -183,7 +183,7 @@ void vk_exec_frame_written(const tex_t *t);                    // vk_texture_gpu
 void vk_exec_note_written(VkExec *ex, uint64_t addr, uint64_t size);
 uint64_t vk_exec_recording_fence(void);                        // fence of the submission this thread records, else 0
 void vk_exec_frame_log(const tex_t *presented, uint64_t frame);
-void vk_cam_probe_frame(const tex_t *shown, uint64_t frame);   // vk_exec_draw.c, KarPur TOTK_CAM_PROBE=1: camera matrix candidates
+void vk_cam_probe_frame(const tex_t *shown, uint64_t frame);   // vk_exec_draw.c, PokiNative TOTK_CAM_PROBE=1: camera matrix candidates
 
 // TOTK_DUMP=<frame> (vk_dump.c): between presents frame-1 and frame, every pass's targets and every dispatch's storage
 // images are copied out and written as PNGs to TOTK_DUMP_DIR (default "dump"), with passes.txt (targets, pipelines,
@@ -191,7 +191,7 @@ void vk_cam_probe_frame(const tex_t *shown, uint64_t frame);   // vk_exec_draw.c
 extern int vk_dump_armed;
 void vk_dump_init(void);                 // reads the environment; vk_exec_record's first call
 void vk_dump_pass_end(VkExec *ex);       // after vkCmdEndRendering
-void vk_dump_block_target(uint32_t w, uint32_t h);   // KarPur TOTK_DUMP=bc: a BC texture drawn through a block view
+void vk_dump_block_target(uint32_t w, uint32_t h);   // PokiNative TOTK_DUMP=bc: a BC texture drawn through a block view
 void vk_dump_draw(VkExec *ex, const VkPipeState *s, VkPipeline p, const VkPipeInfo *info);   // after a draw's binds
 void vk_dump_dispatch(VkExec *ex, const GfxShader *cs, VkPipeline p, const VkPipeInfo *info, const p_dispatch *d);
 void vk_dump_copy(VkExec *ex, uint32_t op, const void *payload);   // before a copy or texture clear is replayed

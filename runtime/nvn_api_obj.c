@@ -731,7 +731,7 @@ NVN_API(nvnWindowSetPresentInterval) {
     win_t *o = WN(c);
     int v = (int)arg_x(c, 1);
     if (o->interval != v) {
-        // KarPur: how the game paces itself, for the 60 fps work (a few lines, then TOTK_TRACE=gfx only)
+        // PokiNative: how the game paces itself, for the 60 fps work (a few lines, then TOTK_TRACE=gfx only)
         static int logged;
         if (logged++ < 8) {
             rt_log("nvn: the game sets the present interval %d -> %d (frame %llu)", o->interval, v,
@@ -764,7 +764,7 @@ NVN_API(nvnWindowSetCrop) {
 // ready, at most at the frame limit (TOTK_FPS_LIMIT: 30 to 360 per second or the monitor's rate): holding it to the
 // 2nd or 3rd tick would only add latency and 50 ms frames.
 #define VSYNC_HZ 60ull
-// TOTK_PRESENT_INTERVAL=n (KarPur test for 60 fps): frames are paced at n 60 Hz ticks whatever interval the game asks
+// TOTK_PRESENT_INTERVAL=n (PokiNative test for 60 fps): frames are paced at n 60 Hz ticks whatever interval the game asks
 // for (Violet asks for 2, 30 fps). Whether the game then also runs at the right speed tells whether it steps its world
 // by the time between frames or by a fixed 1/30 s per frame. 0 or unset: the game's interval.
 static int forced_interval(void) {
@@ -857,10 +857,10 @@ NVN_API(nvnQueuePresentTexture) {
     }
     o->avail[idx] = slot + (RT_KNOB_ON(ahead) ? 0 : period);
     frame_step_present(slot, o->interval);   // frame_rate.c: the real-time step follows the display times
-    value_scan_present(o->presents);         // KarPur value_scan.c: TOTK_VALUE_SCAN, TOTK_POKE
-    coverage_present(o->presents);           // KarPur coverage.c: TOTK_COVERAGE
-    rbw_present(o->presents);                // KarPur readback_watch.c: TOTK_READBACK_WATCH
-    frame_dt_present();                      // KarPur frame_dt.c: the measured frame time for set fps_dt
+    value_scan_present(o->presents);         // PokiNative value_scan.c: TOTK_VALUE_SCAN, TOTK_POKE
+    coverage_present(o->presents);           // PokiNative coverage.c: TOTK_COVERAGE
+    rbw_present(o->presents);                // PokiNative readback_watch.c: TOTK_READBACK_WATCH
+    frame_dt_present();                      // PokiNative frame_dt.c: the measured frame time for set fps_dt
     sv_detail_present();                     // Violet: people and Pokemon model detail after field reloads
     rt_frame_presented(t, o->presents);
 }

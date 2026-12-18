@@ -14,7 +14,7 @@ Only what the lift writes from game files is skipped, with the reason:
   (romfs.c) come from the lift and never enter this repository.
 - The other OS's files are skipped the way build_game.py skips them: *_win.*
   and platform/win32.c off Windows, *_sdl.* and platform/linux.c on Windows,
-  and karpur.rc (Windows resources).
+  and pokinative.rc (Windows resources).
 
 Headers come from toolchain/deps-linux/include when the bundled toolchain is
 present (a developer machine or an unpacked AppImage); otherwise the SDL 3 and
@@ -66,7 +66,7 @@ def fetch(url, digest, filename):
                 return target
     temp = target.with_suffix('.download')
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'KarPur-Check/1'}),
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'PokiNative-Check/1'}),
                                     timeout=120) as response, temp.open('wb') as f:
             shutil.copyfileobj(response, f)
         with temp.open('rb') as f:
@@ -111,7 +111,7 @@ def other_os(path):
     stem = name.rsplit('.', 1)[0]
     if WINDOWS:
         return stem.endswith('_sdl') or name == 'linux.c'
-    return stem.endswith('_win') or name in ('win32.c', 'karpur.rc')
+    return stem.endswith('_win') or name in ('win32.c', 'pokinative.rc')
 
 
 def byte_array_include(source, name, out_dir):

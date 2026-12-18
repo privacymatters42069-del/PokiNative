@@ -1,4 +1,4 @@
-// KarPur: view and spawn distances of Violet, changed in the data files as the game reads them.
+// PokiNative: view and spawn distances of Violet, changed in the data files as the game reads them.
 //
 // Violet keeps its fade-out distance for models (world/data/gfx/model_dither_fade: ModelDitherFadeDefaultParam,
 // FarBeginDistance / FarEndDistance, 75 / 90 in 4.0.0) and the create and destroy distances of field objects and
@@ -614,7 +614,7 @@ void data_patch_init(void) {
     find_on = rt_knob("DATA_FIND", "0");
     if (find_on) {
         FILE *fp = fopen("game/data_find.txt", "w");   // a fresh list each run
-        if (fp) fputs("# double 1/30 found by TOTK_DATA_FIND (karpur); apply with TOTK_MOD_VALUES=game/data_find.txt\n", fp), fclose(fp);
+        if (fp) fputs("# double 1/30 found by TOTK_DATA_FIND (pokinative); apply with TOTK_MOD_VALUES=game/data_find.txt\n", fp), fclose(fp);
         rt_log("data find: looking for double 1/30 in RomFS reads and Oodle decodes; lines go to game/data_find.txt");
     }
     // The PC settings page in the game's main menu (in the downloadable-content button's place) only with TOTK_UI_PATCH=1

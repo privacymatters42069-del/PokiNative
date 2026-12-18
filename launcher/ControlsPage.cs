@@ -1,6 +1,6 @@
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
-// The Controls tab: the [input] settings of karpur.ini (runtime/cfg.c, runtime/input_map.c), the same values the game's
+// The Controls tab: the [input] settings of pokinative.ini (runtime/cfg.c, runtime/input_map.c), the same values the game's
 // own Controls page (F1 / Esc) changes. Gamepad buttons keep their layout ("pad:default"); here the keyboard and mouse
 // key of every action is chosen, or the default, or none.
 partial class MainForm

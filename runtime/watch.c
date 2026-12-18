@@ -1,13 +1,13 @@
-// KARPUR_WATCH: log calls to chosen SDK imports, for crash analysis. Written for KarPur (MIT).
+// POKINATIVE_WATCH: log calls to chosen SDK imports, for crash analysis. Written for PokiNative (MIT).
 //
-// KARPUR_WATCH is a comma-separated list of symbol names as karpur.log prints them (mangled, e.g.
+// POKINATIVE_WATCH is a comma-separated list of symbol names as pokinative.log prints them (mangled, e.g.
 // _ZN2nn2os11GetTlsValueENS0_7TlsSlotE). Each import of such a symbol through a JUMP_SLOT gets a host observer
 // (hostfn.c, the HOST_OBSERVER mechanism) that calls the guest definition and logs caller, x0-x6, the 16 bytes x0
 // points to (a search key or a name; only 16 bytes, so no game data of any size reaches a report), the result and the
 // guest thread's TLS address. A line is written before the call for each new (symbol, caller), so functions that never
 // return (__cxa_throw) show up too, and one after it for each new result; at most WATCH_MAX lines a run.
 //
-// KARPUR_WATCH_FROM limits the lines to callers in the listed ranges, comma-separated as module+0xLO-0xHI (offsets in
+// POKINATIVE_WATCH_FROM limits the lines to callers in the listed ranges, comma-separated as module+0xLO-0xHI (offsets in
 // the module, HI exclusive), e.g. main+0x14ff4dc-0x14ff9ac: one function's calls among thousands elsewhere.
 #include <stdint.h>
 #include <stdio.h>
@@ -26,17 +26,17 @@ static PlatMutex lock = PLAT_MUTEX_INIT;
 
 #define MAX_RANGES 16
 static struct { uint64_t lo, hi; } ranges[MAX_RANGES];
-static int nranges = -1;   // -1: KARPUR_WATCH_FROM not read yet (the modules must be loaded first)
+static int nranges = -1;   // -1: POKINATIVE_WATCH_FROM not read yet (the modules must be loaded first)
 
 static void read_ranges(void) {
     nranges = 0;
-    const char *e = getenv("KARPUR_WATCH_FROM");
+    const char *e = getenv("POKINATIVE_WATCH_FROM");
     while (e && *e && nranges < MAX_RANGES) {
         char mod[32];
         unsigned long long lo, hi;
         int used = 0;
         if (sscanf(e, "%31[^+]+%llx-%llx%n", mod, &lo, &hi, &used) != 3 || hi <= lo) {
-            rt_log("watch: KARPUR_WATCH_FROM: cannot read '%s' (module+0xLO-0xHI)", e);
+            rt_log("watch: POKINATIVE_WATCH_FROM: cannot read '%s' (module+0xLO-0xHI)", e);
             break;
         }
         int found = 0;
@@ -50,7 +50,7 @@ static void read_ranges(void) {
                 rt_log("watch: only callers in %s+%#llx-%#llx", mod, lo, hi);
             }
         }
-        if (!found) rt_log("watch: KARPUR_WATCH_FROM: no module '%s'", mod);
+        if (!found) rt_log("watch: POKINATIVE_WATCH_FROM: no module '%s'", mod);
         e += used;
         if (*e == ',') e++;
     }
@@ -127,9 +127,9 @@ static void watch_fn(Cpu *c) {
         rt_log("watch %d: %s from %s -> %#llx", n, name ? name : "?", from, (unsigned long long)ret);
 }
 
-// The observer for name if KARPUR_WATCH lists it, else NULL.
+// The observer for name if POKINATIVE_WATCH lists it, else NULL.
 GuestFn watch_observer(const char *name) {
-    const char *list = getenv("KARPUR_WATCH");
+    const char *list = getenv("POKINATIVE_WATCH");
     if (!list || !name) return NULL;
     size_t len = strlen(name);
     for (const char *p = list; *p;) {

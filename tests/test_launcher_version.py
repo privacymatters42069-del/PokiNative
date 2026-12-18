@@ -27,8 +27,8 @@ class LauncherVersionTests(unittest.TestCase):
 
     def test_sets_both_launcher_projects_without_touching_other_content(self):
         project_paths = (
-            Path("launcher/KarPurLauncher.csproj"),
-            Path("launcher-linux/KarPurLauncher.Linux.csproj"),
+            Path("launcher/PokiNativeLauncher.csproj"),
+            Path("launcher-linux/PokiNativeLauncher.Linux.csproj"),
         )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

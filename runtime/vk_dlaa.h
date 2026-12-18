@@ -1,5 +1,5 @@
 // NVIDIA DLAA (DLSS at the scene's own size) for the Vulkan back end (vk_dlaa.c). Windows with an NVIDIA RTX GPU and
-// nvngx_dlss.dll next to karpur.exe; anywhere else it is simply unavailable. TOTK_DLAA=1 turns it on (default off).
+// nvngx_dlss.dll next to pokinative.exe; anywhere else it is simply unavailable. TOTK_DLAA=1 turns it on (default off).
 #pragma once
 #include <stdint.h>
 #include <vulkan/vulkan.h>

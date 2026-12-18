@@ -141,7 +141,7 @@ static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t
 // size_t out_size, const void *in, size_t in_size). The input is Nintendo's frame: an 8-byte big-endian header
 // {payload size, final range} and the Opus packet. A header range of 0 is not a recorded value (some encoders write 0
 // into every packet), so it is not checked. A range mismatch is logged once and the samples are kept.
-// KarPur TOTK_AUDIO_CENSUS=1: every 5 s the decodes, samples, loudest sample and errors (numbers only), to see whether a
+// PokiNative TOTK_AUDIO_CENSUS=1: every 5 s the decodes, samples, loudest sample and errors (numbers only), to see whether a
 // silent scene's sound comes through here (docs/progress.md 2026-11-03).
 static void census(int got, const int16_t *out, int channels) {
     static int on = -1, loud;

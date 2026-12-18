@@ -1,4 +1,4 @@
-// karpur.exe --probe-vkmem: texture memory checks. The CPU part: block-linear copies against an
+// pokinative.exe --probe-vkmem: texture memory checks. The CPU part: block-linear copies against an
 // independent reference, ASTC void-extent blocks, and the NVN -> VkFormat table against GPU0. The GPU part:
 // guest heap imported as a VkBuffer, write watch against CPU, GPU and ReadFile writes, the virtual-pool page table,
 // and textures uploaded from block-linear storage and read back.
@@ -601,7 +601,7 @@ int probe_vkmem(void) {
     return 0;
 }
 
-// KarPur TOTK_RACE_REFRESH: the run-ahead race the readback watch named - the CPU writes a range after a submitted
+// PokiNative TOTK_RACE_REFRESH: the run-ahead race the readback watch named - the CPU writes a range after a submitted
 // part's prologue synced it into the shadow, and the part's GPU work keeps reading the shadow copy it was bound to
 // (on the Switch the GPU reads the live memory and would see the write). This probe replays the window on a synthetic
 // pool: a baseline sync, a GPU-write range noted and submitted (its base taken), then the CPU's mid-flight write, then

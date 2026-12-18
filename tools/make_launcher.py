@@ -68,7 +68,7 @@ def main():
         for n in files:
             z.write(ROOT / n, n)
     print(f'{payload}: {len(files)} files, {payload.stat().st_size / 2**20:.1f} MiB')
-    command = ['dotnet', 'publish', str(ROOT / 'launcher' / 'KarPurLauncher.csproj'), '-c', 'Release']
+    command = ['dotnet', 'publish', str(ROOT / 'launcher' / 'PokiNativeLauncher.csproj'), '-c', 'Release']
     if os.environ.get('LAUNCHER_BUILD_LABEL'):
         command.append(f'-p:LauncherBuildLabel={os.environ["LAUNCHER_BUILD_LABEL"]}')
     if os.environ.get('LAUNCHER_BUILD_REVISION'):
@@ -80,15 +80,15 @@ def main():
     r = subprocess.run(command, cwd=ROOT)
     if r.returncode:
         sys.exit('dotnet publish failed')
-    exe = output_dir / 'KarPur-Launcher.exe'
-    target = exe if test_build else DIST / 'KarPur-Launcher.exe'
+    exe = output_dir / 'PokiNative-Launcher.exe'
+    target = exe if test_build else DIST / 'PokiNative-Launcher.exe'
     if target != exe:
         target.write_bytes(exe.read_bytes())
     print(f'{target}: {target.stat().st_size / 2**20:.1f} MiB')
     manifest = output_dir / 'recomplauncher.json' if test_build else DIST / 'recomplauncher.json'
     manifest.write_bytes((ROOT / 'recomplauncher.json').read_bytes())
     print(f'{manifest}: RecompLauncher manifest')
-    windows_asset = target.with_name('KarPur-Launcher-Windows-x86_x64.exe')
+    windows_asset = target.with_name('PokiNative-Launcher-Windows-x86_x64.exe')
     shutil.copyfile(target, windows_asset)
     with windows_asset.open('rb') as f:
         digest = hashlib.file_digest(f, 'sha256').hexdigest()
@@ -97,13 +97,13 @@ def main():
     print(f'{windows_asset}: Windows x86-64 launcher')
     print(f'{checksum}: SHA-256')
     if not test_build:
-        project = (ROOT / 'launcher' / 'KarPurLauncher.csproj').read_text(encoding='utf-8')
+        project = (ROOT / 'launcher' / 'PokiNativeLauncher.csproj').read_text(encoding='utf-8')
         version = re.search(r'<Version>([^<]+)</Version>', project)
         if not version:
-            sys.exit('launcher/KarPurLauncher.csproj has no <Version>')
+            sys.exit('launcher/PokiNativeLauncher.csproj has no <Version>')
         release = DIST / f'PokiNative-{version.group(1)}-Windows-x64.zip'
         with zipfile.ZipFile(release, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-            archive.write(target, 'KarPur-Launcher.exe')
+            archive.write(target, 'PokiNative-Launcher.exe')
             archive.write(manifest, 'recomplauncher.json')
         print(f'{release}: Windows release package with RecompLauncher manifest')
 

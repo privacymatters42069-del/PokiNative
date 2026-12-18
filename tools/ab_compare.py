@@ -1,4 +1,4 @@
-"""Compare two karpur capture logs A/B-style: the perf numbers side by side, one verdict per column.
+"""Compare two pokinative capture logs A/B-style: the perf numbers side by side, one verdict per column.
 
 Reads the same reports tools/capture_budget.py parses (perf windows, the frame-time distribution
 lines, the vk_exec op counts and barrier causes, the recording-walk split, the host-call census,
@@ -6,7 +6,7 @@ the pc-sample tables) and prints the two logs' numbers next to each other with t
 the A/B arms from each log's cfg lines (TOTK_VB_VRAM and friends) so the report also says whether
 the two runs differ in more than the knob under test. Output: a report only, no game files.
 
-  .venv\\Scripts\\python tools\\ab_compare.py logs93-base\\karpur.log logs93-arm\\karpur.log
+  .venv\\Scripts\\python tools\\ab_compare.py logs93-base\\pokinative.log logs93-arm\\pokinative.log
 """
 
 import argparse
@@ -43,7 +43,7 @@ def f3(v):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="A/B two karpur capture logs")
+    ap = argparse.ArgumentParser(description="A/B two pokinative capture logs")
     ap.add_argument("base")
     ap.add_argument("arm")
     a = ap.parse_args()

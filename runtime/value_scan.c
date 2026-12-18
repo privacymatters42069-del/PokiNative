@@ -1,4 +1,4 @@
-// KarPur: value scan and poke, for finding the game's frame step (the 60 fps work).
+// PokiNative: value scan and poke, for finding the game's frame step (the 60 fps work).
 //
 // Violet steps its world by a fixed amount per frame: paced at 60 fps (TOTK_PRESENT_INTERVAL=1) it runs twice as fast
 // (docs/progress.md 2026-11-02). If that step is a float kept in memory (1/30 s, or 30 per second, or 2 vsyncs), a
@@ -33,7 +33,7 @@
 enum { KIND_F32_30TH, KIND_F32_30, KIND_F64_30TH, KIND_I32_NS, KIND_I64_NS, KIND_N };
 static const char *const kind_name[KIND_N] = {"float 1/30", "float 30.0", "double 1/30", "int32 33333334 ns",
                                               "int64 33333334 ns"};
-// KarPur (2026-11-03): Violet moves the player indoors in fixed 1/30 s steps taken from the frame time; the step was
+// PokiNative (2026-11-03): Violet moves the player indoors in fixed 1/30 s steps taken from the frame time; the step was
 // none of the code constants (tools/consts.py), so it may be a nanosecond value the game keeps in memory.
 static const uint32_t ns_30 = 33333334u, ns_60 = 16666667u;
 static const uint32_t f32_30th = 0x3D088889u, f32_30 = 0x41F00000u;
@@ -282,7 +282,7 @@ static void cand_name(const Cand *c, char *buf, size_t n) {
     else name_of(c->addr, buf, n);
 }
 
-// ---- write watch on the last candidate (KarPur 2026-11-03)
+// ---- write watch on the last candidate (PokiNative 2026-11-03)
 // When a bisection over memory hits ends with one word left, the page holding it is watched (plat_write_watch): every
 // guest write to the word names the lifted function that wrote it, the guest return address and two frames further
 // up, logged every 300 presents. That finds the code that sets the value, which a code patch can then change for good
@@ -438,7 +438,7 @@ void value_scan_present(uint64_t frame) {
         rt_log("value scan: %s %s %s (leave and enter the building again to catch the code that sets it)",
                ok ? "watching" : "cannot watch (platform)", reads ? "reads and writes of" : "writes to", nm);
     }
-    // KarPur TOTK_WATCH_ADDR=0x...: writes into the 4 KiB page at that guest address, watched from present 60 on (tried
+    // PokiNative TOTK_WATCH_ADDR=0x...: writes into the 4 KiB page at that guest address, watched from present 60 on (tried
     // again every 30 presents until the page is mapped); a buffer whose content arrives black (the trainer card
     // photo's BC1 data, docs/progress.md 2026-11-03): writes from lifted code name the CPU code, host writes are the
     // runtime's (GPU results copied back into guest memory).

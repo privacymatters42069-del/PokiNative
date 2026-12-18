@@ -18,7 +18,7 @@
 // ---- logging and results
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   // routine "[host] <msg>\n"; disabled by LOGGING=0
 void rt_log_force(const char *fmt, ...) __attribute__((format(printf, 1, 2))); // bypasses the routine log toggle
-// The log is stderr plus, in a game run whose stderr is not a file, logs\totk.log next to karpur.exe (main.c log_open).
+// The log is stderr plus, in a game run whose stderr is not a file, logs\totk.log next to pokinative.exe (main.c log_open).
 // rt_logf_force and rt_log_raw bypass the toggle for crash reports and fatal errors.
 void rt_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void rt_logf_force(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -180,7 +180,7 @@ void mem_thaw(uint64_t a, uint64_t n);                     // makes the frozen r
                                                            // before a kernel write (file read) into guest memory
 void mem_freeze_stats(uint64_t *frozen, uint64_t *freezes, uint64_t *fault_thaws, uint64_t *other_thaws);
                                                            // regions frozen now; freezes and thaws since the last call
-// KarPur readback watch (memory.c, used by readback_watch.c, TOTK_READBACK_WATCH)
+// PokiNative readback watch (memory.c, used by readback_watch.c, TOTK_READBACK_WATCH)
 int mem_rbw_init(void);                                    // allocates the page bits; 0 out of memory
 int mem_rbw_arm(uint64_t page);                            // makes a watched read-write page inaccessible; 1 armed,
                                                            // 2 armed already, 0 refused
@@ -191,7 +191,7 @@ void rbw_cpu_synced(uint64_t fence);                       // readback_watch.c: 
 void rbw_present(uint64_t frame);                          // readback_watch.c: summary every 600 presents
 void rbw_exit(void);                                       // readback_watch.c: summary at the end of the run
 void mem_kernel_free(void *p, uint64_t size);              // TLR/TLS reuse after thread exit
-void *mem_spare_near(uint64_t after, uint64_t size);       // KarPur: guest-visible memory the game never uses, within
+void *mem_spare_near(uint64_t after, uint64_t size);       // PokiNative: guest-visible memory the game never uses, within
                                                            // 2 GiB after `after` (size <= 64 KiB); NULL if none;
                                                            // never freed
 
@@ -208,10 +208,10 @@ const RtLoaded *ldr_find(const char *name);                // loaded module by n
 int plugin_svc(Cpu *c, uint32_t imm);                        // 1 if imm is a process memory SVC (handled)
 void plugin_init_done(const RtLoaded *m);                    // after a plugin module's DT_INIT returned
 void plugin_inits_done(void);                                // after all module inits
-void lod_init(void);                                       // KarPur lod.c: from rt_patches_init
+void lod_init(void);                                       // PokiNative lod.c: from rt_patches_init
 void sv_detail_present(void);                              // Violet model detail thresholds, once per presented frame
-void data_patch_init(void);                                // KarPur data_patch.c: from romfs.c init
-void data_patch_read(uint64_t off, void *buf, uint64_t n);  // KarPur data_patch.c: after each RomFS image read
+void data_patch_init(void);                                // PokiNative data_patch.c: from romfs.c init
+void data_patch_read(uint64_t off, void *buf, uint64_t n);  // PokiNative data_patch.c: after each RomFS image read
 int data_patch_script_step_enabled(void);                  // SCRIPT_STEP is cached at the first file read
 void data_patch_overlay_read(void *buf, uint64_t n, const uint8_t *prefix, uint8_t prefix_n,
                              const uint8_t *suffix, uint8_t suffix_n);
@@ -220,18 +220,18 @@ void data_patch_decoded(const uint8_t *packed, uint64_t packed_n, uint8_t *out, 
 int data_patch_wants_decodes(void);                         // the list has fields in Oodle-packed files
 int data_patch_open(void);
 uint64_t data_patch_replace(const uint8_t *packed, uint64_t packed_n, uint8_t *out, uint64_t out_n);   // a mod file for this decode, or 0                                 // fields of packed files not set yet
-void data_watch_init(void);                                // KarPur data_watch.c: from rt_patches_init
+void data_watch_init(void);                                // PokiNative data_watch.c: from rt_patches_init
 int data_patch_ui_loaded(void);                            // data_patch.c: the UI list (game/ui_patch.txt) is in use
-void lua_mod_init(void);                                   // KarPur lua_mod.c: from rt_patches_init
-void lua_mod_command(const char *text, uint64_t n);        // lua_mod.c: a guest debug string; acts on KARPUR_CMD lines
+void lua_mod_init(void);                                   // PokiNative lua_mod.c: from rt_patches_init
+void lua_mod_command(const char *text, uint64_t n);        // lua_mod.c: a guest debug string; acts on POKINATIVE_CMD lines
 void sv_move_arrival_init(void);                           // sv_move_arrival.c: scripted-walk hook
-void frame_dt_init(void);                                  // KarPur frame_dt.c: from rt_patches_init
-void frame_dt_present(void);                               // KarPur frame_dt.c: before each present
-void coverage_present(uint64_t frame);                     // KarPur coverage.c: TOTK_COVERAGE, before each present
+void frame_dt_init(void);                                  // PokiNative frame_dt.c: from rt_patches_init
+void frame_dt_present(void);                               // PokiNative frame_dt.c: before each present
+void coverage_present(uint64_t frame);                     // PokiNative coverage.c: TOTK_COVERAGE, before each present
 void coverage_exit(void);                                  // coverage.c: write the lists at the end of the run (once)
 int coverage_gpu_counters(uint64_t *v, const char **names); // vk_exec.c: replay totals (v) and their names; returns the
                                                            // count; either pointer may be NULL
-void value_scan_present(uint64_t frame);                   // KarPur value_scan.c: before each present
+void value_scan_present(uint64_t frame);                   // PokiNative value_scan.c: before each present
 uint64_t ldr_symbol(const char *name);                     // exported definition, 0 if none
 uint64_t ldr_plt_stub(const char *module, const char *name); // PLT stub whose GOT slot holds name, 0 if none
 const char *ldr_describe(uint64_t a, char *buf, int n);    // "main+0x1234 (symbol+0x10)", "host <name>", or the address
@@ -331,7 +331,7 @@ int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n);   //
 void res_heapdef_served(void);                             // romfs.c serves the grown table
 void res_init(void);                                       // after rt_patches_init: the patch page and the sets
 void res_shadow_init(void);                                // after rt_patches_init: TOTK_SHADOW_RES, the "shadow" set
-void vk_exec_scene_size(unsigned out[2]);                  // KarPur vk_exec.c: the measured scene size, 0x0 at first
+void vk_exec_scene_size(unsigned out[2]);                  // PokiNative vk_exec.c: the measured scene size, 0x0 at first
 void res_sizes(unsigned out[2], unsigned scene[2]);      // the output and scene sizes in effect (the game's own
                                                            // until res_init switched the sets on)
 int res_is_16x9(unsigned w, unsigned h);                   // within 1% of 16:9 (the test res_init and romfs.c share)
@@ -378,7 +378,7 @@ typedef struct { const char *exefs, *romfs, *profile; int boot; double seconds; 
 const RtConfig *rt_config(void);
 void rt_boot_event(const char *what, Cpu *c, const char *detail);   // checkpoint log; "nvn" ends --boot
 void rt_boot(void);                                        // boot.c
-// Modes of karpur.exe. main.c has run mem_init and parsed the paths; each mode calls ldr_load itself if it needs the
+// Modes of pokinative.exe. main.c has run mem_init and parsed the paths; each mode calls ldr_load itself if it needs the
 // modules, registers its host functions, then seals (hostfn_seal, or implicitly at the first rt_call). Return the
 // process exit code.
 int probe_cfg(void);                                       // cfg_probe.c

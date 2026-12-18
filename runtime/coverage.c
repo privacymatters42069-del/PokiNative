@@ -1,4 +1,4 @@
-// KarPur: scene coverage, which functions of main run in which phase of play (TOTK_COVERAGE=1).
+// PokiNative: scene coverage, which functions of main run in which phase of play (TOTK_COVERAGE=1).
 //
 // Every lifted function starts with FN_ENTER (cpu.h), which calls fnprof_hit while g_fnprof is set. With
 // TOTK_COVERAGE=1 this file sets it and marks each function of main that runs: one 16-bit mask per instruction word of
@@ -67,7 +67,7 @@ static void write_host(uint64_t frame) {
     }
     snapshot(now);
     int last = phase < MAX_PHASES ? phase : MAX_PHASES - 1, used = 0;
-    fprintf(h, "# calls per phase (one column per phase, then the host function); KarPur TOTK_COVERAGE/HOSTCALLS\n");
+    fprintf(h, "# calls per phase (one column per phase, then the host function); PokiNative TOTK_COVERAGE/HOSTCALLS\n");
     fprintf(h, "# presents:");
     for (int k = 0; k <= last; k++) fprintf(h, " %llu", (unsigned long long)phase_frame[k]);
     fprintf(h, " %llu\n", (unsigned long long)frame);
@@ -98,7 +98,7 @@ static void write_functions(uint64_t frame) {
         return;
     }
     uint64_t seen[MAX_PHASES] = {0}, fresh[MAX_PHASES] = {0}, only[MAX_PHASES] = {0}, total = 0;
-    fprintf(f, "# main offset, phase mask (bit p = phase p); KarPur TOTK_COVERAGE\n");
+    fprintf(f, "# main offset, phase mask (bit p = phase p); PokiNative TOTK_COVERAGE\n");
     for (uint64_t i = 0; i < words; i++) {
         uint16_t m = mask[i];
         if (!m) continue;

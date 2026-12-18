@@ -1,4 +1,4 @@
--- KarPur: find the Haxe classes and methods behind the game's options page, as a report of names (find_menu.lua for
+-- PokiNative: find the Haxe classes and methods behind the game's options page, as a report of names (find_menu.lua for
 -- the options page: the PC settings page is to reuse it; docs/progress.md 2026-11-04).
 -- Run with TOTK_LUA_MOD=1 TOTK_LUA_MOD_FILE=runtime/lua/find_options.lua (path relative to build\game, or absolute).
 -- Every function of every global table and of its prototype table is dumped with string.dump and searched for the
@@ -8,8 +8,8 @@ local words = {
   "msg_ui_option_01_info", "view_option_00", "msg_ui_option_select_01", "msg_ui_option_skip_01", "selectMax",
   "detailSelect", "state_option", "option_body",
 }
-if rawget(_G, "KARPUR_FIND_OPTIONS") then return "find_options: already run in this Lua state" end
-rawset(_G, "KARPUR_FIND_OPTIONS", true)
+if rawget(_G, "POKINATIVE_FIND_OPTIONS") then return "find_options: already run in this Lua state" end
+rawset(_G, "POKINATIVE_FIND_OPTIONS", true)
 if type(string.dump) ~= "function" then
   return "string.dump is not available in this state"
 end

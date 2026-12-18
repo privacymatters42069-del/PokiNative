@@ -3,7 +3,7 @@
 // Read-only game RomFS backed by the player's extracted image.
 //
 // Input: <romfs>/romfs.bin (rt_config()->romfs), whose six IVFC levels and SHA-256 tools/extract.py verified, and
-// romfs-index.bin next to karpur.exe (TOTK_ROMFS_INDEX overrides), which tools/romfs_index.py wrote together with
+// romfs-index.bin next to pokinative.exe (TOTK_ROMFS_INDEX overrides), which tools/romfs_index.py wrote together with
 // romfs_config.h. fs_init checks the index's SHA-256 and layout and the image size. The full 17 GB hash runs only with
 // TOTK_ROMFS_VERIFY=full; a proof file (.romfs-verified-v1 next to the index, or in TOTK_ROMFS_PROOF_DIR) keyed by
 // the file's volume, file id, size and times skips it on later starts, TOTK_ROMFS_VERIFY=force ignores the proof.
@@ -653,7 +653,7 @@ static void overlay_init(void) {
     }
     // TOTK_ROMFS_MODS unset: romfs-mods next to romfs-index.bin if it has a manifest (tools/mod_overlay.py builds it
     // from a mod's romfs folder, e.g. Pokemon Compass with its own arc/data.trpfd and loose files); "0" = none.
-    // A mod pack (TOTK_MOD_PACK=<name>, karpur.exe --mod <name>) brings its own overlay in mods/<name>/romfs instead.
+    // A mod pack (TOTK_MOD_PACK=<name>, pokinative.exe --mod <name>) brings its own overlay in mods/<name>/romfs instead.
     char mods_def[2100];
     const char *mods = cfg_get("TOTK_ROMFS_MODS");
     const char *pack = rt_mod_pack();
@@ -714,7 +714,7 @@ static void overlay_init(void) {
 }
 
 // ---- start
-// romfs-index.bin next to karpur.exe, or TOTK_ROMFS_INDEX.
+// romfs-index.bin next to pokinative.exe, or TOTK_ROMFS_INDEX.
 static void index_path(char *out, size_t cap) {
     const char *e = cfg_get("TOTK_ROMFS_INDEX");
     if (e && *e) {
@@ -737,7 +737,7 @@ static void load_index(void) {
     else strcpy(index_dir, ".");
     uint64_t sz = 0;
     index_bytes = plat_file_read(path, &sz);
-    if (!index_bytes) rt_fatal("RomFS index %s missing (tools/build_game.py writes it next to karpur.exe)", path);
+    if (!index_bytes) rt_fatal("RomFS index %s missing (tools/build_game.py writes it next to pokinative.exe)", path);
     need(sz >= 24 && sz < (128 << 20), "index size");
     index_size = (size_t)sz;
     uint8_t d[32];
@@ -776,7 +776,7 @@ static void init_once(void *param) {
     const char *dir = rt_config()->romfs;
     need(snprintf(image_file, sizeof image_file, "%s/romfs.bin", dir) < (int)sizeof image_file, "image path");
     image = open_read(image_file);
-    if (!image) rt_fatal("RomFS image %s missing; put romfs.bin into the romfs folder next to karpur or set TOTK_ROMFS",
+    if (!image) rt_fatal("RomFS image %s missing; put romfs.bin into the romfs folder next to pokinative or set TOTK_ROMFS",
                          image_file);
     PlatFileId sz;
     need(plat_file_id(image, &sz), "image size");
@@ -1005,7 +1005,7 @@ uint32_t romfs_entry_type(int *out, const char *path) {
         *out = FS_ENTRY_FILE;
         return 0;
     }
-    // KarPur: a folder may be asked for with a trailing '/' (Violet's Wwise setup asks for "audio/wwise/bin/Switch/");
+    // PokiNative: a folder may be asked for with a trailing '/' (Violet's Wwise setup asks for "audio/wwise/bin/Switch/");
     // the separators are dropped before one is appended, and the RomFS root itself is a folder.
     char dir[4096];
     size_t n = strlen(p);
@@ -1041,7 +1041,7 @@ static void ov_initialize(Cpu *c) {
 }
 
 HOST_OVERRIDE("_ZN2nn2fs8MountRomEPKcPvm", ov_mount_rom);
-// KarPur: the one-argument overload of SDK 13 (Scarlet/Violet), which keeps its cache itself
+// PokiNative: the one-argument overload of SDK 13 (Scarlet/Violet), which keeps its cache itself
 HOST_OVERRIDE("_ZN2nn2fs8MountRomEPKc", ov_mount_rom);
 HOST_OVERRIDE("_ZN2nn2fs22QueryMountRomCacheSizeEPm", ov_query_cache);
 HOST_OVERRIDE("_ZN2nn2fs24InitializeForApplicationEv", ov_initialize);

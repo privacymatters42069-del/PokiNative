@@ -1,4 +1,4 @@
-// The "csrng" service (spl's ICsrng): cryptographically random bytes. Written for KarPur (MIT); the command layout
+// The "csrng" service (spl's ICsrng): cryptographically random bytes. Written for PokiNative (MIT); the command layout
 // follows the public switchbrew description. nn::crypto::GenerateCryptographicallyRandomBytes asks it through IPC
 // (Violet does at start, from main+0x20f9ba0); the bytes come from the host OS (plat_random).
 #include <stdint.h>

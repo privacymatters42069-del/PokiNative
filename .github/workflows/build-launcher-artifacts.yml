@@ -103,8 +103,8 @@ jobs:
           retention-days: 30
           if-no-files-found: error
           path: |
-            dist/KarPur-Launcher-Windows-x86_x64.exe
-            dist/KarPur-Launcher-Windows-x86_x64.exe.sha256
+            dist/PokiNative-Launcher-Windows-x86_x64.exe
+            dist/PokiNative-Launcher-Windows-x86_x64.exe.sha256
             dist/recomplauncher.json
             dist/PokiNative-*-Windows-x64.zip
 

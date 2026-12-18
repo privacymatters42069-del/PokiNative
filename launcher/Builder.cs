@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 // The inputs the player chose. Dlc is empty when they have none.
 record Inputs(string Base, string Update, string Dlc, string Keys, string Target, string Firmware = "");
@@ -35,11 +35,11 @@ class Builder
 
     public static bool IsSourceRoot(string target) =>
         !string.IsNullOrWhiteSpace(target) &&
-        File.Exists(Path.Combine(target, "launcher", "KarPurLauncher.csproj")) &&
+        File.Exists(Path.Combine(target, "launcher", "PokiNativeLauncher.csproj")) &&
         File.Exists(Path.Combine(target, "tools", "setup_build.py"));
-    public static string Root(string target) => IsSourceRoot(target) ? Path.GetFullPath(target) : Path.Combine(target, "KarPur");
-    public static string Exe(string target) => Path.Combine(Root(target), "build", "game", "karpur.exe");
-    public static string Ini(string target) => Path.Combine(Root(target), "build", "game", "karpur.ini");
+    public static string Root(string target) => IsSourceRoot(target) ? Path.GetFullPath(target) : Path.Combine(target, "PokiNative");
+    public static string Exe(string target) => Path.Combine(Root(target), "build", "game", "pokinative.exe");
+    public static string Ini(string target) => Path.Combine(Root(target), "build", "game", "pokinative.ini");
     public static bool HasRenderScale(string target)
     {
         try { return File.ReadAllText(Path.Combine(Root(target), "build", "svhost_supported.txt")).Trim() == "1"; }
@@ -82,7 +82,7 @@ class Builder
         ["fps"] = ("Preparing the 60 FPS patches", 1),
         ["icon"] = ("Taking the game icon", 1),
         ["lift"] = ("Translating the game code (10-40 minutes)", 55),
-        ["build"] = ("Building karpur.exe (up to 10 minutes)", 14),
+        ["build"] = ("Building pokinative.exe (up to 10 minutes)", 14),
         ["selftest"] = ("Self-test", 1),
         ["shaders"] = ("Preparing all shaders (about 5 minutes)", 6),
         ["cleanup"] = ("Cleaning up", 1),
@@ -167,8 +167,8 @@ class Builder
         if (inp.Firmware != "") { psi.ArgumentList.Add("--firmware"); psi.ArgumentList.Add(inp.Firmware); }
         psi.Environment["PYTHONIOENCODING"] = "utf-8";
         psi.Environment["PYTHONUNBUFFERED"] = "1";
-        psi.Environment["KARPUR_BUILD_LABEL"] = Program.IsTestBuild ? "TEST" : "";
-        psi.Environment["KARPUR_LAUNCHER_VERSION"] = Program.Version;
+        psi.Environment["POKINATIVE_BUILD_LABEL"] = Program.IsTestBuild ? "TEST" : "";
+        psi.Environment["POKINATIVE_LAUNCHER_VERSION"] = Program.Version;
 
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("Python could not be started");
         using var reg = cancel.Register(() => { try { p.Kill(entireProcessTree: true); } catch { } });
@@ -233,7 +233,7 @@ class Builder
         }
         timing.Start("launcher_install");
         try { Install(inp.Target, L); } catch (Exception e) { L("warning: " + e.Message); }
-        File.WriteAllText(Path.Combine(inp.Target, ".karpur-recomp-ready"), Program.Version);
+        File.WriteAllText(Path.Combine(inp.Target, ".pokinative-recomp-ready"), Program.Version);
         Percent?.Invoke(100);
         runOutcome = "completed";
         return null;
@@ -243,11 +243,11 @@ class Builder
     static void Install(string target, Action<string> L)
     {
         string self = Environment.ProcessPath ?? "";
-        string copy = Path.Combine(target, "KarPur-Launcher.exe");
+        string copy = Path.Combine(target, "PokiNative-Launcher.exe");
         if (self != "" && !string.Equals(Path.GetFullPath(self), Path.GetFullPath(copy), StringComparison.OrdinalIgnoreCase))
             File.Copy(self, copy, overwrite: true);
         string exe = Exe(target);
-        foreach (var old in Directory.GetFiles(target, "* (KarPur).lnk")) File.Delete(old);
+        foreach (var old in Directory.GetFiles(target, "* (PokiNative).lnk")) File.Delete(old);
         string edition = Game(target) == "scarlet" ? "scarlet" : "violet";
         string name = edition == "scarlet" ? "Pokémon Scarlet (PokiNative)" : "Pokémon Violet (PokiNative)";
         string iconPath = Path.Combine(Path.GetDirectoryName(exe)!, $"shortcut-{edition}.ico");
@@ -260,7 +260,7 @@ class Builder
         lnk.IconLocation = Path.GetFullPath(iconPath) + ",0";
         lnk.Description = "Start " + name;
         lnk.Save();
-        L($"shortcut {name}.lnk uses the {edition} icon; KarPur-Launcher.exe in {target}");
+        L($"shortcut {name}.lnk uses the {edition} icon; PokiNative-Launcher.exe in {target}");
     }
 
     static byte[] EditionIcon(string edition)
@@ -317,7 +317,7 @@ class Builder
             throw new IOException("Refusing to clean through a symbolic-link installation folder.");
         if (File.Exists(Path.Combine(fullRoot, ".git")) || Directory.Exists(Path.Combine(fullRoot, ".git")))
             throw new IOException("Refusing to clean a Git checkout. Choose a dedicated game installation folder.");
-        if (Process.GetProcessesByName("karpur").Length > 0)
+        if (Process.GetProcessesByName("pokinative").Length > 0)
             throw new IOException("Close the game before cleaning build files.");
         if (!File.Exists(Exe(target)))
             throw new IOException("No built game was found in this installation folder.");
@@ -329,7 +329,7 @@ class Builder
         ];
         string[] files =
         [
-            "build/game/build.ninja", "build/game/karpur.map", "build/game/romfs_config.h",
+            "build/game/build.ninja", "build/game/pokinative.map", "build/game/romfs_config.h",
         ];
 
         foreach (string relative in directories)
@@ -447,7 +447,7 @@ class Builder
     {
         var pins = LoadPins();
         string dir = Path.Combine(root, "python"), exe = Path.Combine(dir, "python.exe");
-        string stamp = Path.Combine(dir, "karpur-pins.txt");
+        string stamp = Path.Combine(dir, "pokinative-pins.txt");
         string want = pins.python.sha256 + string.Concat(pins.wheels.Select(w => w.sha256));
         if (!repair && File.Exists(exe) && File.Exists(stamp) && File.ReadAllText(stamp) == want) return exe;
 

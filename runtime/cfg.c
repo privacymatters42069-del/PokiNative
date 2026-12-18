@@ -19,7 +19,7 @@
 #define PREFIX "TOTK_"
 #define PREFIX_LEN 5
 #define CFG_MAX_KEYS 512
-#define CONFIG_VERSION_LINE "; karpur_config_version = 1"
+#define CONFIG_VERSION_LINE "; pokinative_config_version = 1"
 
 typedef struct { char *key, *value; int dirty, removed; } CfgEntry;   // key upper-case, without the prefix; value NULL after cfg_reset
 
@@ -137,7 +137,7 @@ static const CfgMeta metas[] = {
     {"NO_EXCLUSIVES", "0", "0|1", RESTART},   // data_patch.c: both editions' exclusive wild Pokemon spawn
     {"NO_TRADE_EVO", "0", "0|1", RESTART},   // data_patch.c: trade-only evolutions evolve on a level instead
     {"LUA_PRELUDE", "", NULL, RESTART},   // lua_mod.c: a Lua file run before each game main script (RomFS mods)
-    {"MOD_PACK", "", NULL, RESTART},   // romfs.c: mods/<name>/ next to romfs-index.bin (romfs + prelude.lua), own saves; karpur.exe --mod NAME
+    {"MOD_PACK", "", NULL, RESTART},   // romfs.c: mods/<name>/ next to romfs-index.bin (romfs + prelude.lua), own saves; pokinative.exe --mod NAME
     // Sound, Controls, Menu
     {"VOLUME", "100", "0..100", LIVE},
 #ifdef __linux__
@@ -225,7 +225,7 @@ static void add(char *key, char *value, int line) {
     size_t vl = strlen(value);
     if (vl >= 2 && value[0] == '"' && value[vl - 1] == '"') value[vl - 1] = 0, value++;
     if (!*key) return;
-    if (!is_known(key)) rt_log("cfg: karpur.ini line %d: unknown key '%s'", line, key);
+    if (!is_known(key)) rt_log("cfg: pokinative.ini line %d: unknown key '%s'", line, key);
     if (!*value) return;   // "key =" leaves the setting at its default
     for (int i = 0; i < n_entries; i++)
         if (!strcmp(entries[i].key, key)) {   // a repeated key: the later line wins
@@ -250,7 +250,7 @@ int cfg_load(const char *path) {
         char *s = trim(p);
         char *eq = strchr(s, '=');
         if (*s && *s != '#' && *s != ';' && *s != '[') {
-            if (!eq) rt_log("cfg: karpur.ini line %d: no '=' in '%s'", line, s);
+            if (!eq) rt_log("cfg: pokinative.ini line %d: no '=' in '%s'", line, s);
             else {
                 *eq = 0;
                 add(trim(s), trim(eq + 1), line);
@@ -523,7 +523,7 @@ static void line_text(const Line *l, int first, char *out, size_t cap) {
 static int line_is_config_version(const Line *line, int first) {
     char text[128];
     line_text(line, first, text, sizeof text);
-    return !strncmp(text, "; karpur_config_version", sizeof "; karpur_config_version" - 1);
+    return !strncmp(text, "; pokinative_config_version", sizeof "; pokinative_config_version" - 1);
 }
 
 // The key of a "key = value" line (comment = 0) or of a commented "# key = value" line (comment = 1), normalised,
@@ -569,7 +569,7 @@ static void put(Out *o, const char *s, size_t n) {
     if (o->n + n + 1 > o->cap) {
         o->cap = (o->n + n + 1) * 2;
         o->buf = realloc(o->buf, o->cap);
-        if (!o->buf) rt_fatal("cfg: out of memory writing karpur.ini");
+        if (!o->buf) rt_fatal("cfg: out of memory writing pokinative.ini");
     }
     memcpy(o->buf + o->n, s, n);
     o->n += n;
@@ -617,7 +617,7 @@ int cfg_save_to(const char *path) {
     // after[i]: entries to write after line i (-1 = none); replace[i]: the entry whose value line i now carries
     int *replace = malloc(sizeof(int) * ((size_t)nl + 1)), *after_key = malloc(sizeof(int) * (size_t)(n + 1));
     char *drop = calloc((size_t)nl + 1, 1);   // lines of a reset key
-    if (!lines || !replace || !after_key || !drop) rt_fatal("cfg: out of memory writing karpur.ini");
+    if (!lines || !replace || !after_key || !drop) rt_fatal("cfg: out of memory writing pokinative.ini");
     for (int i = 0, at = 0; i < nl; i++) {
         size_t start = (size_t)at;
         while ((uint64_t)at < size && text[at] != '\n') at++;
@@ -736,7 +736,7 @@ static int find_ini(void) {
     char *cut = plat_last_sep(path);
     if (!cut) cut = strrchr(path, '/');
     if (!cut || cut + 10 >= path + sizeof path) return 0;
-    strcpy(cut + 1, "karpur.ini");
+    strcpy(cut + 1, "pokinative.ini");
     snprintf(ini_path, sizeof ini_path, "%s", path);
     return 1;
 }
@@ -757,12 +757,12 @@ static void load_ini(void) {
     for (int i = 0; i < n_entries; i++) {
         char var[128];
         snprintf(var, sizeof var, PREFIX "%s", entries[i].key);
-        if (getenv(var)) rt_log("cfg: %s is set in the environment and overrides karpur.ini", var);
+        if (getenv(var)) rt_log("cfg: %s is set in the environment and overrides pokinative.ini", var);
     }
 }
 
-// At start-up, log every known key whose value does not simply come from the defaults table: what karpur.ini sets,
-// what the environment overrides, and what the Steam Deck profile contributes. A stale karpur.ini can hold an old
+// At start-up, log every known key whose value does not simply come from the defaults table: what pokinative.ini sets,
+// what the environment overrides, and what the Steam Deck profile contributes. A stale pokinative.ini can hold an old
 // default that silently beats a new one (a player-set run_ahead = 0 kept the run-ahead off through a whole tuning
 // session) - one line here makes that visible in every log without a probe run.
 static void dump_deviations(void) {
@@ -774,7 +774,7 @@ static void dump_deviations(void) {
         snprintf(var, sizeof var, PREFIX "%s", known[i]);
         const char *r = raw_get(var);
         if (r) {
-            rt_log("cfg: %s = %s (%s)", known[i], r, cfg_from_env(var) ? "environment" : "karpur.ini");
+            rt_log("cfg: %s = %s (%s)", known[i], r, cfg_from_env(var) ? "environment" : "pokinative.ini");
             continue;
         }
         if (profile_of())
@@ -790,7 +790,7 @@ void cfg_init(void) {
     load_ini();
     sysinfo_log_host();
     if (profile_of())
-        rt_log("cfg: device profile Steam Deck: defaults for the keys karpur.ini does not set (TOTK_DEVICE_PROFILE=desktop "
+        rt_log("cfg: device profile Steam Deck: defaults for the keys pokinative.ini does not set (TOTK_DEVICE_PROFILE=desktop "
                "turns it off)");
     dump_deviations();
     if (!__atomic_exchange_n(&settings_log_ready, 1, __ATOMIC_ACQ_REL)) log_settings_snapshot();

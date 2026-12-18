@@ -47,7 +47,7 @@ def fetch(url, digest, filename):
                 return target
     temp = target.with_suffix('.download')
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'KarPur-AppImage/0.4.6.2'}), timeout=90) as response, temp.open('wb') as f:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'PokiNative-AppImage/0.4.6.2'}), timeout=90) as response, temp.open('wb') as f:
             shutil.copyfileobj(response, f)
         with temp.open('rb') as f:
             if hashlib.file_digest(f, 'sha256').hexdigest() != digest:
@@ -67,7 +67,7 @@ def sources():
                            capture_output=True, check=True)
         names = r.stdout.decode().split('\0')
     names += [p.relative_to(ROOT).as_posix() for p in (ROOT / 'launcher-linux').glob('*.cs')]
-    names += ['launcher-linux/KarPurLauncher.Linux.csproj', 'tools/make_appimage.py', 'docs/launcher-linux.md']
+    names += ['launcher-linux/PokiNativeLauncher.Linux.csproj', 'tools/make_appimage.py', 'docs/launcher-linux.md']
     safe = []
     forbidden = {'.xci', '.nsp', '.nca', '.keys', '.nso', '.npdm', '.trpfs', '.trpak', '.bnsh', '.bntx', '.exe', '.dll'}
     for name in sorted(set(names)):
@@ -97,7 +97,7 @@ def prepare_portable():
         return target
 
     zig = ROOT / 'toolchain' / 'zig'
-    marker = zig / '.karpur-ready'
+    marker = zig / '.pokinative-ready'
     if not marker.is_file() or marker.read_text(encoding='ascii').strip() != ZIG_SHA or not (zig / 'zig').is_file():
         zig.mkdir(parents=True, exist_ok=True)
         run('tar', '-xJf', fetch(ZIG_URL, ZIG_SHA, 'zig-0.15.2.tar.xz'), '-C', zig, '--strip-components=1')
@@ -150,13 +150,13 @@ def prepare_portable():
 
 def prepare():
     python = ROOT / 'toolchain' / 'python' / 'bin' / 'python3'
-    runtime_marker = ROOT / 'toolchain' / 'python' / '.karpur-runtime'
+    runtime_marker = ROOT / 'toolchain' / 'python' / '.pokinative-runtime'
     if not runtime_marker.is_file():
         with tarfile.open(fetch(PYTHON_URL, PYTHON_SHA, 'python-linux.tar.gz')) as tar:
             # Terminal aliases are unused by the launcher and can form long link chains on a WSL mounted drive.
             tar.extractall(ROOT / 'toolchain', members=(m for m in tar if '/share/terminfo/' not in m.name), filter='data')
         runtime_marker.write_text(PYTHON_SHA)
-    marker = python.parent.parent / '.karpur-packages'
+    marker = python.parent.parent / '.pokinative-packages'
     packages = ['cryptography==46.0.3', 'lz4==4.4.5', 'numpy==2.3.5', 'cffi==2.1.1', 'pycparser==3.12']
     if not marker.is_file() or marker.read_text() != '\n'.join(packages):
         run(python, '-m', 'pip', 'install', '--disable-pip-version-check', *packages)
@@ -206,14 +206,14 @@ def main():
     if a.prepare_only:
         return
     DIST.mkdir(parents=True, exist_ok=True)
-    appdir = DIST / 'KarPur.AppDir'
+    appdir = DIST / 'PokiNative.AppDir'
     if appdir.exists():
         if not appdir.resolve().is_relative_to(DIST.resolve()):
             raise RuntimeError('AppDir resolves outside the packaging directory')
         shutil.rmtree(appdir)
-    publish = appdir / 'usr' / 'lib' / 'karpur'
+    publish = appdir / 'usr' / 'lib' / 'pokinative'
     publish.mkdir(parents=True, exist_ok=True)
-    publish_args = ['dotnet', 'publish', ROOT / 'launcher-linux' / 'KarPurLauncher.Linux.csproj', '-r', 'linux-x64',
+    publish_args = ['dotnet', 'publish', ROOT / 'launcher-linux' / 'PokiNativeLauncher.Linux.csproj', '-r', 'linux-x64',
                     '-c', 'Release', '--self-contained', 'true']
     if os.environ.get('LAUNCHER_BUILD_LABEL'):
         publish_args.append(f'-p:LauncherBuildLabel={os.environ["LAUNCHER_BUILD_LABEL"]}')
@@ -227,13 +227,13 @@ def main():
         shutil.copy2(ROOT / 'toolchain' / 'linux' / 'lib' / name, publish / name)
     manifest = json.loads((ROOT / 'recomplauncher.json').read_text(encoding='utf-8'))
     # The Linux launcher builds directly under {install} (launcher-linux/Services.cs Profile), so the Windows entries
-    # under {install}/KarPur never exist here: keep only the Linux save folders (save and save-tx).
-    manifest['saves'] = [s for s in manifest['saves'] if not s.startswith('{install}/KarPur/')]
+    # under {install}/PokiNative never exist here: keep only the Linux save folders (save and save-tx).
+    manifest['saves'] = [s for s in manifest['saves'] if not s.startswith('{install}/PokiNative/')]
     manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2) + '\n'
     (publish / 'recomplauncher.json').write_text(manifest_text, encoding='utf-8')
     (appdir / 'recomplauncher.json').write_text(manifest_text, encoding='utf-8')
     shutil.copy2(ROOT / 'THIRD_PARTY_NOTICES.md', publish / 'THIRD_PARTY_NOTICES.md')
-    shutil.copy2(ROOT / 'LICENSE', publish / 'KarPur-LICENSE')
+    shutil.copy2(ROOT / 'LICENSE', publish / 'PokiNative-LICENSE')
     avalonia_license = fetch('https://raw.githubusercontent.com/AvaloniaUI/Avalonia/11.3.23/licence.md',
                              '213814d306090074d234d760239ff0f67eb9b8d20eefb4d5631bb39dbe0b769b', 'Avalonia-LICENSE')
     shutil.copy2(avalonia_license, publish / 'Avalonia-LICENSE')
@@ -252,27 +252,27 @@ def main():
             add_file(z, ROOT / name, name)
         add_file(z, ROOT / 'toolchain' / 'sdl-src' / 'SDL3-3.4.20' / 'LICENSE.txt', 'toolchain/linux/SDL3-LICENSE.txt')
     (publish / 'START-HERE.txt').write_text(
-        'PokiNative for Linux: run ./KarPur-Launcher-Linux from this fully extracted folder.\n'
+        'PokiNative for Linux: run ./PokiNative-Launcher-Linux from this fully extracted folder.\n'
         'Keep payload.zip next to the executable; a single copied file is not enough.\n'
         'Alternatively, launch the separate .AppImage file directly.\n', encoding='utf-8')
     if not a.skip_self_check:
-        run(publish / 'KarPur-Launcher-Linux', '--self-check', '--require-payload')
+        run(publish / 'PokiNative-Launcher-Linux', '--self-check', '--require-payload')
     folder_archive = DIST / 'PokiNative-Launcher-Linux-x86_64.tar.gz'
     with tarfile.open(folder_archive, 'w:gz') as tar:
         tar.add(publish, arcname='linux-x64')
     with folder_archive.open('rb') as f:
         folder_digest = hashlib.file_digest(f, 'sha256').hexdigest()
     folder_archive.with_name(folder_archive.name + '.sha256').write_text(f'{folder_digest}  {folder_archive.name}\n', encoding='ascii')
-    (appdir / 'AppRun').write_text('#!/bin/sh\nAPPDIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"\nexport APPDIR\nexec "$APPDIR/usr/lib/karpur/KarPur-Launcher-Linux" "$@"\n', encoding='utf-8')
+    (appdir / 'AppRun').write_text('#!/bin/sh\nAPPDIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"\nexport APPDIR\nexec "$APPDIR/usr/lib/pokinative/PokiNative-Launcher-Linux" "$@"\n', encoding='utf-8')
     (appdir / 'AppRun').chmod(0o755)
-    (appdir / 'karpur.desktop').write_text('[Desktop Entry]\nType=Application\nName=PokiNative Launcher\nComment=Play PokiNative on Linux\nExec=AppRun\nIcon=karpur\nTerminal=false\nCategories=Game;\n', encoding='utf-8')
-    shutil.copy2(ROOT / 'launcher' / 'assets' / 'icon-neutral.png', appdir / 'karpur.png')
-    shutil.copy2(appdir / 'karpur.png', appdir / '.DirIcon')
+    (appdir / 'pokinative.desktop').write_text('[Desktop Entry]\nType=Application\nName=PokiNative Launcher\nComment=Play PokiNative on Linux\nExec=AppRun\nIcon=pokinative\nTerminal=false\nCategories=Game;\n', encoding='utf-8')
+    shutil.copy2(ROOT / 'launcher' / 'assets' / 'icon-neutral.png', appdir / 'pokinative.png')
+    shutil.copy2(appdir / 'pokinative.png', appdir / '.DirIcon')
     runtime = fetch(RUNTIME_URL, RUNTIME_SHA, 'runtime-x86_64')
     license_file = fetch('https://raw.githubusercontent.com/AppImage/type2-runtime/20251108/LICENSE',
                          'aa154fc9070614bbe7921f89db11efd1dba7a1f3a41685958110e2230f9c0ca1', 'AppImage-runtime-LICENSE')
     shutil.copy2(license_file, publish / 'AppImage-runtime-LICENSE')
-    squash = DIST / 'karpur.squashfs'
+    squash = DIST / 'pokinative.squashfs'
     run('mksquashfs', appdir, squash, '-noappend', '-all-root', '-comp', 'gzip', '-no-xattrs', '-quiet')
     image = DIST / 'PokiNative-Launcher-Linux-x86_64.AppImage'
     with image.open('wb') as f, runtime.open('rb') as stub, squash.open('rb') as filesystem:
@@ -281,9 +281,9 @@ def main():
     image.chmod(0o755)
     if not a.skip_self_check:
         run(image, '--appimage-extract-and-run', '--self-check', '--require-payload')
-    version = ET.parse(ROOT / 'launcher-linux' / 'KarPurLauncher.Linux.csproj').findtext('.//Version')
+    version = ET.parse(ROOT / 'launcher-linux' / 'PokiNativeLauncher.Linux.csproj').findtext('.//Version')
     if not version:
-        raise RuntimeError('launcher-linux/KarPurLauncher.Linux.csproj has no <Version>')
+        raise RuntimeError('launcher-linux/PokiNativeLauncher.Linux.csproj has no <Version>')
     release_image = DIST / f'PokiNative-{version}-linux-x86_64.AppImage'
     try:
         release_image.unlink(missing_ok=True)

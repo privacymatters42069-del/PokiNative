@@ -1,4 +1,4 @@
-// KarPur: looks at the data files Violet unpacks, for the patch set data_watch (tools/fps_patches.py).
+// PokiNative: looks at the data files Violet unpacks, for the patch set data_watch (tools/fps_patches.py).
 //
 // Violet's data (arc/data.trpfs) is mostly Oodle Kraken data that the game unpacks with OodleLZ_Decompress, linked
 // into main (main+0xcc8750 in 4.0.0). With the set on (TOTK_DATA_WATCH=1) every direct call of it comes here (patch
@@ -88,7 +88,7 @@ static void host_oodle(Cpu *c) {
         r = data_patch_replace((const uint8_t *)(uintptr_t)a[0], a[1], (uint8_t *)(uintptr_t)a[2], a[3]);
     if (r) c->x[0] = r;   // what the decoder would return; rt_call leaves its result there
     else r = rt_call(c, guest_decoder, 8, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]);
-    // KarPur TOTK_SHADER_CENSUS: after the game's first decode, the census unpacks every Oodle file itself (shader_census.c)
+    // PokiNative TOTK_SHADER_CENSUS: after the game's first decode, the census unpacks every Oodle file itself (shader_census.c)
     if (shader_census_wanted()) shader_census_run(c, guest_decoder, a);
     uint64_t n = __atomic_add_fetch(&S.calls, 1, __ATOMIC_RELAXED);
     __atomic_add_fetch(&S.out, r, __ATOMIC_RELAXED);

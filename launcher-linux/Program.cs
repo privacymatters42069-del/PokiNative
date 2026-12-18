@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 
-namespace KarPurLinux;
+namespace PokiNativeLinux;
 
 static class Program
 {
@@ -14,8 +14,8 @@ static class Program
         LauncherAssembly.GetName().Version ?? new System.Version(0, 1, 0, 0);
     static string? Metadata(string key) => LauncherAssembly.GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(attribute => attribute.Key == key)?.Value;
-    static readonly string? BuildLabel = Metadata("KarPurBuildLabel");
-    static readonly string? SourceRevision = Metadata("KarPurSourceRevision");
+    static readonly string? BuildLabel = Metadata("PokiNativeBuildLabel");
+    static readonly string? SourceRevision = Metadata("PokiNativeSourceRevision");
     public static string Version => AssemblyVersion.ToString();
     public static string DisplayVersion => string.IsNullOrWhiteSpace(BuildLabel) ? Version : $"{Version} ({BuildLabel})";
     public static bool IsTestBuild => string.Equals(BuildLabel, "TEST", StringComparison.OrdinalIgnoreCase);

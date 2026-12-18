@@ -191,11 +191,11 @@ void vk_mem_dirty_submit(void);                   // vk_sync_submit, under its l
 extern int vk_mirror_on;
 void vk_mem_use(VkMemSpan *sp);
 void vk_mem_pick(VkMemSpan *sp);
-// KarPur: the same with the binding's size in bytes (0: unknown), so a binding that touches a hot chunk of a mirrored
+// PokiNative: the same with the binding's size in bytes (0: unknown), so a binding that touches a hot chunk of a mirrored
 // pool (vk_memory.c) gets the imported buffer.
 void vk_mem_use_n(VkMemSpan *sp, VkDeviceSize n);
 void vk_mem_pick_n(VkMemSpan *sp, VkDeviceSize n);
-// KarPur: what the next vk_mem_use_n binds (VK_MUSE_*, + VK_MUSE_N inside a dispatch), for the log line that splits
+// PokiNative: what the next vk_mem_use_n binds (VK_MUSE_*, + VK_MUSE_N inside a dispatch), for the log line that splits
 // bindings read over PCIe by kind (TOTK_TRACE=perf). Replay thread; set by the caller right before the use.
 extern int vk_mem_use_kind;
 #define VK_MEM_USE_N(sp, n) do { if (vk_mirror_on && (sp).pool) vk_mem_use_n(&(sp), (n)); } while (0)
@@ -216,10 +216,10 @@ int vk_mem_mirror_end(VkCommandBuffer cb, uint64_t fence);
 int vk_mem_mirror_pending(void);
 void vk_mem_mirror_prologue(VkCommandBuffer cb);
 void vk_mem_mirror_late(uint64_t fence);
-int vk_mem_hot_pass_begin(VkCommandBuffer cb, uint64_t targets);   // KarPur TOTK_HOT_PASS: copies before a pass; commands
-void vk_mem_hot_pass_end(void);                                    // KarPur TOTK_HOT_PASS: after vkCmdEndRendering
-int vk_mem_hot_refresh_due(void);                    // KarPur TOTK_HOT_REFRESH=2: a draw bound a hot chunk not copied yet
-int vk_mem_hot_refresh_record(VkCommandBuffer cb);   // records those copies (outside a pass); commands recorded   // KarPur: CPU writes since the mirrors' first-access syncs, queued for the prologue
+int vk_mem_hot_pass_begin(VkCommandBuffer cb, uint64_t targets);   // PokiNative TOTK_HOT_PASS: copies before a pass; commands
+void vk_mem_hot_pass_end(void);                                    // PokiNative TOTK_HOT_PASS: after vkCmdEndRendering
+int vk_mem_hot_refresh_due(void);                    // PokiNative TOTK_HOT_REFRESH=2: a draw bound a hot chunk not copied yet
+int vk_mem_hot_refresh_record(VkCommandBuffer cb);   // records those copies (outside a pass); commands recorded   // PokiNative: CPU writes since the mirrors' first-access syncs, queued for the prologue
 // Shadow storage (vk_memory.c): vk_sync.c calls vk_mem_shadow_sync right before each submit; the replay notes every GPU
 // write into CPU-visible memory at record time (vk_mem_gpu_pending) and reports it at the fence with vk_gpu_written,
 // which copies the bytes back into guest memory before telling the texture cache (vk_guest_written).
@@ -319,7 +319,7 @@ typedef struct {
     uint8_t chan[4];               // TexVkFormat.chan: component order of a stand-in format, applied by the view swizzle
     uint8_t mirrored, gpu_owned;
     uint8_t bound;                 // aliases physical-pool memory (physical and virtual pools)
-    uint8_t cube_ok;               // KarPur: CUBE_COMPATIBLE although not a cube target (a square array sampled as a cube)
+    uint8_t cube_ok;               // PokiNative: CUBE_COMPATIBLE although not a cube target (a square array sampled as a cube)
     uint8_t block_views;           // BC image that renders through uncompressed views of its blocks (BLOCK_TEXEL_VIEW_
                                    // COMPATIBLE + EXTENDED_USAGE: only those views may use COLOR_ATTACHMENT)
     uint8_t swz[4];               // NVN texture swizzle selectors (nvnTextureBuilderSetSwizzle); a view swizzle replaces them
@@ -347,7 +347,7 @@ uint32_t vk_texture_slots_gen(void);
 uint64_t vk_texture_slot_token(int id);
 uint32_t vk_sampler_gen(void);                      // changes whenever a sampler slot is registered
 void vk_texture_gpu_written(const tex_t *t);        // rendered or copied into by the GPU: no re-upload from storage
-// KarPur TOTK_WRITE_LOG=WxH: a GPU write into a texture of that size is logged with how (op), a buffer address and
+// PokiNative TOTK_WRITE_LOG=WxH: a GPU write into a texture of that size is logged with how (op), a buffer address and
 // size (a, n) and a source texture; up to 40 lines. For one-off images that come out black (trainer card photo).
 void vk_texture_write_note(const char *op, const tex_t *t, uint64_t a, uint64_t n, const tex_t *src);
 int vk_texture_write_logged(const tex_t *t);
@@ -392,10 +392,10 @@ int vk_sync_fence_wait(uint64_t value, uint64_t timeout_ns);   // 1 when done; 0
 uint64_t vk_sync_fence_done(void);         // highest done value
 uint64_t vk_sync_issued(void);             // newest submitted value (the one being recorded is this + 1)
 void vk_sync_finish(void);
-void vk_sync_flush_pending(void);          // KarPur: a deferred submission (TOTK_SUBMIT_DEFER) goes to the queue now
-int vk_sync_defer_on(void);                // KarPur: TOTK_SUBMIT_DEFER is on
-int vk_sync_defer_hot(void);               // KarPur: TOTK_DEFER_HOT: late writes still make chunks hot when deferring
-void vk_sync_flush_for_present(void);      // KarPur: as vk_sync_flush_pending, after the window with TOTK_DEFER_PRESENT                 // every submitted value done
+void vk_sync_flush_pending(void);          // PokiNative: a deferred submission (TOTK_SUBMIT_DEFER) goes to the queue now
+int vk_sync_defer_on(void);                // PokiNative: TOTK_SUBMIT_DEFER is on
+int vk_sync_defer_hot(void);               // PokiNative: TOTK_DEFER_HOT: late writes still make chunks hot when deferring
+void vk_sync_flush_for_present(void);      // PokiNative: as vk_sync_flush_pending, after the window with TOTK_DEFER_PRESENT                 // every submitted value done
 void vk_sync_shutdown(void);               // finish, stop the completion thread, free the command buffers
 // The op-stream replay (vk_exec.c): records the command handles of one submission into cb, which the caller has
 // begun and ends. fence is the value this submission will signal. Returns the number of commands recorded into the
@@ -416,7 +416,7 @@ void rdoc_after_present(uint64_t frame);
 void vk_present_drain(void);               // returns once every queued present was submitted to gfx_queue
 int vk_replay_async(void);                 // TOTK_REPLAY_ASYNC (default: Windows 1, elsewhere 0): submissions replay on the replay thread
 void vk_program_release(const prog_t *p);
-int vk_pipeline_vs_writes_layer(const GfxShader *vs);   // KarPur: vk_pipeline.c, the vertex shader writes gl_Layer  // GfxBackend.program_release: vk_pipeline.c; weak no-op in vk_backend.c
+int vk_pipeline_vs_writes_layer(const GfxShader *vs);   // PokiNative: vk_pipeline.c, the vertex shader writes gl_Layer  // GfxBackend.program_release: vk_pipeline.c; weak no-op in vk_backend.c
 void vk_backend_shutdown(void);            // presents, vk_sync_shutdown, vk_mem_shutdown, vk_shutdown in that order
 
 // ---- pipelines (vk_pipeline.c)
@@ -529,12 +529,12 @@ PFN_vkUpdateDescriptorSetWithTemplate vk_pipeline_update_tpl_fn(void);
 int vk_pipeline_set_indep(int on);
 typedef struct { uint64_t graphics, compute, failures, hits, layouts, push_layouts, async_built, pending_skips; } VkPipeStats;
 void vk_pipeline_stats(VkPipeStats *s);
-void vk_pipeline_save(void);               // writes the VkPipelineCache to pipeline-cache.bin next to karpur.exe
+void vk_pipeline_save(void);               // writes the VkPipelineCache to pipeline-cache.bin next to pokinative.exe
 void vk_pipeline_autosave(void);           // vk_pipeline_save at most every 20 s, when pipelines were built since
 void vk_pipeline_shutdown(void);           // waits for background builds, saves, destroys pipelines, layouts and the
                                            // cache; before vk_shutdown
 int vk_pipeline_selftest(void);            // one graphics and one compute pipeline from census shaders; 0 on success
 
 #include "vk_slfg.h"
-#define vkDeviceWaitIdle slfg_vkDeviceWaitIdle   // KarPur TOTK_FRAMEGEN: Streamline intercepts it (vk_slfg.cpp)
+#define vkDeviceWaitIdle slfg_vkDeviceWaitIdle   // PokiNative TOTK_FRAMEGEN: Streamline intercepts it (vk_slfg.cpp)
 #include "vk_rec.h"   // last: its macros route the vkCmd* calls of every file that includes vk.h

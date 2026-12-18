@@ -5,8 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECTS = (
-    Path("launcher/KarPurLauncher.csproj"),
-    Path("launcher-linux/KarPurLauncher.Linux.csproj"),
+    Path("launcher/PokiNativeLauncher.csproj"),
+    Path("launcher-linux/PokiNativeLauncher.Linux.csproj"),
 )
 VERSION_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?\Z")
 VERSION_ELEMENT_RE = re.compile(r"(<Version>)[^<]*(</Version>)")

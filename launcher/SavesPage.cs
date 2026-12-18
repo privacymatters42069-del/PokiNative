@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 
-namespace KarPurLauncher;
+namespace PokiNativeLauncher;
 
 // The Saves page: the game's save data in the build's profile folder (runtime/fs_host.c):
 //   <profile>/save/<uid>/          the committed save (files main, backup, poke_trade)
@@ -100,7 +100,7 @@ partial class MainForm
         return main != null && File.Exists(main) ? File.GetLastWriteTime(main) : null;
     }
 
-    static bool GameRunning() => Process.GetProcessesByName("karpur").Length > 0;
+    static bool GameRunning() => Process.GetProcessesByName("pokinative").Length > 0;
 
     void RefreshSaves()
     {
@@ -182,7 +182,7 @@ partial class MainForm
         if (dir == null || !Directory.Exists(dir)) return;
         using var dlg = new SaveFileDialog
         {
-            Filter = "Save archive|*.zip", FileName = $"KarPur-save-{DateTime.Now:yyyy-MM-dd-HHmm}.zip",
+            Filter = "Save archive|*.zip", FileName = $"PokiNative-save-{DateTime.Now:yyyy-MM-dd-HHmm}.zip",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;

@@ -1,11 +1,11 @@
-// KarPur DLSS Frame Generation through NVIDIA Streamline (vk_slfg.cpp). TOTK_FRAMEGEN=1 (default 0) loads Streamline
-// from the folder of karpur.exe (sl.interposer.dll, sl.common.dll, sl.dlss_g.dll, sl.reflex.dll, sl.pcl.dll and
+// PokiNative DLSS Frame Generation through NVIDIA Streamline (vk_slfg.cpp). TOTK_FRAMEGEN=1 (default 0) loads Streamline
+// from the folder of pokinative.exe (sl.interposer.dll, sl.common.dll, sl.dlss_g.dll, sl.reflex.dll, sl.pcl.dll and
 // nvngx_dlssg.dll, the player's own copies); without them everything runs as before.
 //
-// Stage 1 (2026-11-08): KarPur creates the Vulkan instance and device with the extensions and extra queues the loaded
+// Stage 1 (2026-11-08): PokiNative creates the Vulkan instance and device with the extensions and extra queues the loaded
 // Streamline features ask for (slGetFeatureRequirements; every feature the GPU has is enabled anyway) and hands them over
 // with slSetVulkanInfo; Streamline owns the swapchain, its images, acquire and present, the surface and vkDeviceWaitIdle,
-// which KarPur calls through the wrappers below. (Streamline's own vkCreateInstance / vkCreateDevice proxies crashed in
+// which PokiNative calls through the wrappers below. (Streamline's own vkCreateInstance / vkCreateDevice proxies crashed in
 // sl.common.dll on a null call while it initialised, with no feature loaded.) Frame generation is not switched on yet:
 // the log says whether DLSS-G is supported on this GPU.
 #pragma once
@@ -21,7 +21,7 @@ int slfg_manual(void);
 int slfg_generating(void);   // ... and frame generation is to run (TOTK_FRAMEGEN 2..4): DLSS's output goes to the window's size   // ... in its manual hooking mode (TOTK_FRAMEGEN_MODE=manual)
 // Before vkCreateInstance: loads and initialises Streamline when TOTK_FRAMEGEN asks for it (logged)
 void slfg_start(void);
-// What the loaded features need, added to KarPur's lists: instance extensions; device extensions (those the device has);
+// What the loaded features need, added to PokiNative's lists: instance extensions; device extensions (those the device has);
 // the extra graphics and compute queues
 void slfg_instance_exts(const char **ext, uint32_t *n, uint32_t max);
 void slfg_device_exts(const VkExtensionProperties *have, uint32_t nhave, const char **ext, uint32_t *n, uint32_t max);

@@ -1,4 +1,4 @@
-// Transform feedback layout of an NVN vertex shader, from its 0x880-byte control section. Written for KarPur (MIT).
+// Transform feedback layout of an NVN vertex shader, from its 0x880-byte control section. Written for PokiNative (MIT).
 //
 // Found by comparing the control sections of Violet's transform feedback vertex shaders with all others (vk_xfb.c
 // history, docs/progress.md 2026-11-01). Per buffer b (0..3) and output j of the buffer:

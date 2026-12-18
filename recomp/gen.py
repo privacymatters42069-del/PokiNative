@@ -299,7 +299,7 @@ def partition(est, max_fns, max_bytes, big_fn):
 
 # ------------------------------------------------------------------------------------------------ setjmp sites
 
-# KarPur: calls to these are lifted with a host setjmp in the calling function's frame (runtime/rt_setjmp.h), so a
+# PokiNative: calls to these are lifted with a host setjmp in the calling function's frame (runtime/rt_setjmp.h), so a
 # guest longjmp can return to them.
 SETJMP_NAMES = {'_setjmp', 'setjmp', 'sigsetjmp', '__sigsetjmp'}
 
@@ -339,7 +339,7 @@ class Emitter:
                  setjmp=frozenset()):
         self.mod = mod
         self.starts = starts
-        self.setjmp = setjmp           # KarPur: addresses whose call is a setjmp call (setjmp_targets)
+        self.setjmp = setjmp           # PokiNative: addresses whose call is a setjmp call (setjmp_targets)
         self.uses_setjmp = False
         self.patched = patched or {}   # {address: [(set index, [replacement words])]} (recomp/patches.py)
         self.spins = spins or {}       # {spin wait back-edge: its head} (recomp/patches.py `spin`)
@@ -528,7 +528,7 @@ class Emitter:
 
         def call(t, a):
             if t in self.setjmp:
-                # KarPur: a host setjmp in this frame; a guest longjmp comes back with x0 set and every register
+                # PokiNative: a host setjmp in this frame; a guest longjmp comes back with x0 set and every register
                 # restored, so all register locals are reloaded (runtime/rt_setjmp.h).
                 self.uses_setjmp = True
                 self.stats['setjmp_sites'] += 1
@@ -654,7 +654,7 @@ class Emitter:
             out += [line for _, line in body]
         out.append('}')
         if any(ins.kind == 'bl' and ins.target in self.setjmp for ins in insns):
-            # KarPur: a tail call would end the frame that holds the host jmp_buf while the guest frame lives on;
+            # PokiNative: a tail call would end the frame that holds the host jmp_buf while the guest frame lives on;
             # clang also refuses musttail in a function that calls setjmp. Plain calls and returns instead.
             out = [line.replace(MUSTTAIL, 'return') for line in out]
             self.stats['setjmp_functions'] += 1
@@ -720,7 +720,7 @@ _W = {}  # worker state: 'mods' {name: (path, base)}, 'starts' {name: sorted arr
 def _worker_init(mods, starts, table, opts, setjmp=None):
     _W['mods'] = mods
     _W['starts'] = starts
-    _W['setjmp'] = setjmp or {}   # KarPur: {module: [setjmp call targets]}
+    _W['setjmp'] = setjmp or {}   # PokiNative: {module: [setjmp call targets]}
     _W['patches'] = table
     _W['opts'] = opts   # Emitter keyword arguments
     _W['emitters'] = {}

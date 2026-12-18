@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text.Json;
-using KarPurLauncher;
+using PokiNativeLauncher;
 
-namespace KarPurLinux;
+namespace PokiNativeLinux;
 
 sealed class UserState
 {
@@ -24,14 +24,14 @@ sealed class UserState
         }
     }
     public static string DirectoryPath => Path.Combine(
-        Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"), "karpur-linux");
+        Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"), "pokinative-linux");
     static string LauncherPath
     {
         get
         {
             string? appImage = Environment.GetEnvironmentVariable("APPIMAGE");
             return string.IsNullOrWhiteSpace(appImage)
-                ? Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "KarPur-Linux-Launcher.AppImage")
+                ? Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "PokiNative-Linux-Launcher.AppImage")
                 : appImage;
         }
     }
@@ -48,7 +48,7 @@ sealed class UserState
         {
             string dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME") ??
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
-            return Path.Combine(dataHome, "karpur-linux", "instances", LauncherSettingsProfile.InstanceId(LauncherPath));
+            return Path.Combine(dataHome, "pokinative-linux", "instances", LauncherSettingsProfile.InstanceId(LauncherPath));
         }
     }
     public string Target { get; set; } = DefaultTarget;
@@ -65,8 +65,8 @@ sealed class UserState
         var state = File.Exists(FilePath) ? JsonSerializer.Deserialize<UserState>(File.ReadAllText(FilePath)) ?? new() : new();
         string? appImage = Environment.GetEnvironmentVariable("APPIMAGE");
         string? adjacent = string.IsNullOrWhiteSpace(appImage) ? null : Path.GetDirectoryName(appImage);
-        if (!profile.IsFreshSelected && adjacent != null && File.Exists(Path.Combine(adjacent, "build", "game", "karpur")) &&
-            !File.Exists(Path.Combine(state.Target, "build", "game", "karpur")))
+        if (!profile.IsFreshSelected && adjacent != null && File.Exists(Path.Combine(adjacent, "build", "game", "pokinative")) &&
+            !File.Exists(Path.Combine(state.Target, "build", "game", "pokinative")))
             state.Target = adjacent;
         return state;
     }
@@ -88,7 +88,7 @@ static class BundledFiles
         {
             AppContext.BaseDirectory,
             Path.GetDirectoryName(Environment.ProcessPath),
-            Environment.GetEnvironmentVariable("APPDIR") is { Length: > 0 } appDir ? Path.Combine(appDir, "usr", "lib", "karpur") : null,
+            Environment.GetEnvironmentVariable("APPDIR") is { Length: > 0 } appDir ? Path.Combine(appDir, "usr", "lib", "pokinative") : null,
         };
         foreach (string? root in roots.Distinct())
         {
@@ -173,13 +173,13 @@ static class Install
         ["fps"] = ("Preparing the 60 FPS patches", 1),
         ["icon"] = ("Taking the game icon", 1),
         ["lift"] = ("Translating the game code", 55),
-        ["build"] = ("Building karpur (up to 10 minutes)", 14),
+        ["build"] = ("Building pokinative (up to 10 minutes)", 14),
         ["selftest"] = ("Running the game self-test", 1),
         ["shaders"] = ("Preparing shaders", 6),
         ["cleanup"] = ("Cleaning up", 1),
     };
 
-    public static string Game(string root) => Path.Combine(root, "build", "game", "karpur");
+    public static string Game(string root) => Path.Combine(root, "build", "game", "pokinative");
     public static string BuildRevisionFile(string root) => Path.Combine(root, "build", "launcher_version.txt");
     public static string BuiltWith(string root)
     {
@@ -189,15 +189,15 @@ static class Install
 
     public static string Profile(string root) => Path.Combine(root, "build", "profile");
     public static string Python(string root) => Path.Combine(root, "toolchain", "python", "bin", "python3");
-    public static bool GameRunning => Process.GetProcessesByName("karpur").Any();
+    public static bool GameRunning => Process.GetProcessesByName("pokinative").Any();
     public static string? PinLauncher(string root, byte[] icon)
     {
         string? source = Environment.GetEnvironmentVariable("APPIMAGE");
         if (string.IsNullOrWhiteSpace(source) || !File.Exists(source)) return null;
         if (root.Contains('\n') || root.Contains('\r')) throw new InvalidDataException("Invalid installation folder name.");
-        string target = Path.Combine(root, "KarPur-Linux-Launcher.AppImage");
+        string target = Path.Combine(root, "PokiNative-Linux-Launcher.AppImage");
         Directory.CreateDirectory(root);
-        string marker = Path.Combine(root, ".karpur-linux-launcher-version");
+        string marker = Path.Combine(root, ".pokinative-linux-launcher-version");
         bool current = File.Exists(target) && File.Exists(marker) &&
             Version.TryParse(File.ReadAllText(marker), out Version? installed) &&
             installed >= Version.Parse(Program.BuildRevision);
@@ -221,10 +221,10 @@ static class Install
 
     internal static void RegisterLauncher(string root, byte[] icon)
     {
-        string target = Path.Combine(root, "KarPur-Linux-Launcher.AppImage");
-        string image = Path.Combine(root, "karpur-launcher-icon.png");
+        string target = Path.Combine(root, "PokiNative-Linux-Launcher.AppImage");
+        string image = Path.Combine(root, "pokinative-launcher-icon.png");
         File.WriteAllBytes(image, icon);
-        RegisterDesktopShortcut("KarPur-Linux-Launcher", "KarPur Linux Launcher", "PokiNative Launcher",
+        RegisterDesktopShortcut("PokiNative-Linux-Launcher", "PokiNative Linux Launcher", "PokiNative Launcher",
             "Play PokiNative on Linux", DesktopExecArgument(target), image);
         if (File.Exists(Game(root)))
             RegisterDesktopShortcut("PokiNative", "PokiNative", "PokiNative (Direct)",
@@ -265,7 +265,7 @@ static class Install
         start.ArgumentList.Add(Profile(root));
         start.Environment.Remove("APPIMAGE");
         start.Environment.Remove("APPDIR");
-        if (deckControls) start.Environment["KARPUR_DECK_CONTROLS"] = "1";
+        if (deckControls) start.Environment["POKINATIVE_DECK_CONTROLS"] = "1";
         return start;
     }
 
@@ -344,8 +344,8 @@ static class Install
         foreach (string arg in args) start.ArgumentList.Add(arg);
         start.Environment["PYTHONUNBUFFERED"] = "1";
         start.Environment["PYTHONIOENCODING"] = "utf-8";
-        start.Environment["KARPUR_BUILD_LABEL"] = Program.IsTestBuild ? "TEST" : "";
-        start.Environment["KARPUR_LAUNCHER_VERSION"] = Program.Version;
+        start.Environment["POKINATIVE_BUILD_LABEL"] = Program.IsTestBuild ? "TEST" : "";
+        start.Environment["POKINATIVE_LAUNCHER_VERSION"] = Program.Version;
         using var process = Process.Start(start) ?? throw new IOException("Could not start the build process.");
         using var registration = token.Register(() => { try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } });
         async Task Read(StreamReader reader)
@@ -455,7 +455,7 @@ static class Install
             }
             if (!File.Exists(Game(root))) throw new IOException("The build did not create a game executable.");
             File.WriteAllText(BuildRevisionFile(root), Program.GameBuildRevision);
-            File.WriteAllText(Path.Combine(root, ".karpur-linux-version"), Program.Version);
+            File.WriteAllText(Path.Combine(root, ".pokinative-linux-version"), Program.Version);
             MarkPrepared(root);
             progress?.Invoke(1, "PokiNative is ready");
             runOutcome = "completed";
@@ -495,7 +495,7 @@ static class Install
         ];
         string[] files =
         [
-            "build/game/build.ninja", "build/game/karpur.map", "build/game/romfs_config.h",
+            "build/game/build.ninja", "build/game/pokinative.map", "build/game/romfs_config.h",
         ];
         string[] directoryPaths = directories.Select(relative => SafePath(fullRoot, relative)).ToArray();
         string[] filePaths = files.Select(relative => SafePath(fullRoot, relative)).ToArray();
@@ -521,7 +521,7 @@ static class Install
         }
     }
 
-    public static string PreparedMarker(string root) => Path.Combine(root, ".karpur-recomp-ready");
+    public static string PreparedMarker(string root) => Path.Combine(root, ".pokinative-recomp-ready");
 
     public static void MarkPrepared(string root) => File.WriteAllText(PreparedMarker(root), Program.Version);
 
@@ -535,7 +535,7 @@ static class Install
     {
         if (!File.Exists(Game(root))) throw new IOException("Select or create a Linux game installation first.");
         if (GameRunning) throw new IOException("Close the game before saving settings.");
-        var ini = new Ini(Path.Combine(root, "build", "game", "karpur.ini"));
+        var ini = new Ini(Path.Combine(root, "build", "game", "pokinative.ini"));
         // A key the ini never had is only written when its value leaves the game's default (Ini.SetDefault): the
         // launcher's fallbacks are the game's own defaults, and a written default would outrank what a newer build
         // or the device profile ships (the Deck's fps_limit=40 lost to a launcher-written 60).

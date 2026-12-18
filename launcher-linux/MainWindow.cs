@@ -11,9 +11,9 @@ using Avalonia.VisualTree;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Text.Json;
-using KarPurLauncher;
+using PokiNativeLauncher;
 
-namespace KarPurLinux;
+namespace PokiNativeLinux;
 
 sealed partial class MainWindow : Window
 {
@@ -136,7 +136,7 @@ sealed partial class MainWindow : Window
         };
         return choice;
     }
-    static Bitmap Art(string name) => new(AssetLoader.Open(new Uri("avares://KarPur-Launcher-Linux/Assets/" + name)));
+    static Bitmap Art(string name) => new(AssetLoader.Open(new Uri("avares://PokiNative-Launcher-Linux/Assets/" + name)));
     Button Action(string title, Func<Task> action, bool primary = false)
     {
         var button = new Button { Content = title, Padding = new Thickness(12, 8), CornerRadius = new CornerRadius(9),
@@ -153,10 +153,10 @@ sealed partial class MainWindow : Window
 
     public MainWindow(bool smoke)
     {
-        try { state = smoke ? new UserState { Colour = Environment.GetEnvironmentVariable("KARPUR_SMOKE_COLOUR") ?? "auto" } : UserState.Load(); }
+        try { state = smoke ? new UserState { Colour = Environment.GetEnvironmentVariable("POKINATIVE_SMOKE_COLOUR") ?? "auto" } : UserState.Load(); }
         catch { state = new UserState(); }
         Title = "PokiNative Launcher";
-        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://KarPur-Launcher-Linux/Assets/icon-" + (Scarlet() ? "scarlet" : "violet") + ".png")));
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://PokiNative-Launcher-Linux/Assets/icon-" + (Scarlet() ? "scarlet" : "violet") + ".png")));
         Width = 1280; Height = 800; MinWidth = 780; MinHeight = 650;
         Background = PageSurface;
         status.MaxHeight = 52;
@@ -292,7 +292,7 @@ sealed partial class MainWindow : Window
         Home();
         if (!smoke) Opened += async (_, _) =>
         {
-            string iniPath = Path.Combine(state.Target, "build", "game", "karpur.ini");
+            string iniPath = Path.Combine(state.Target, "build", "game", "pokinative.ini");
             try
             {
                 // Deleted before the message so closing the box cannot keep the old file.
@@ -300,7 +300,7 @@ sealed partial class MainWindow : Window
             }
             catch (Exception e)
             {
-                Report("Could not remove the old karpur.ini file: " + e.Message);
+                Report("Could not remove the old pokinative.ini file: " + e.Message);
                 return;
             }
             var ok = new Button { Content = "OK" };
@@ -666,7 +666,7 @@ sealed partial class MainWindow : Window
     }
     byte[] EditionIcon()
     {
-        using var stream = AssetLoader.Open(new Uri("avares://KarPur-Launcher-Linux/Assets/icon-" +
+        using var stream = AssetLoader.Open(new Uri("avares://PokiNative-Launcher-Linux/Assets/icon-" +
             (Scarlet() ? "scarlet" : "violet") + ".png"));
         using var bytes = new MemoryStream();
         stream.CopyTo(bytes);
@@ -678,7 +678,7 @@ sealed partial class MainWindow : Window
         Background = PageSurface;
         root.Background = PageSurface;
         sidebarSurface.Background = Brush.Parse(SidebarBackground);
-        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://KarPur-Launcher-Linux/Assets/icon-" + name + ".png")));
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://PokiNative-Launcher-Linux/Assets/icon-" + name + ".png")));
         sidebarLogo.Source = Art("icon-" + name + ".png");
         brandTitle.Foreground = Brush.Parse(AccentBright);
         padCursor.BorderBrush = Brush.Parse(Accent);
@@ -1259,7 +1259,7 @@ sealed partial class MainWindow : Window
     void Settings()
     {
         defaultSettingsSelected = false;
-        var ini = new Ini(Path.Combine(state.Target, "build", "game", "karpur.ini"));
+        var ini = new Ini(Path.Combine(state.Target, "build", "game", "pokinative.ini"));
         var fps = ChoiceBox(["30", "40", "45", "60", "90", "120", "144", "display"], ini.Get("fps_limit") ?? "60");
         var size = ChoiceBox(["800x450", "854x480", "960x720", "1080x1920", "1200x800", "1280x720", "1280x800",
             "1440x1080", "1600x900", "1620x1080", "1920x1080", "1920x1200", "2560x1080", "2560x1440",
@@ -1506,7 +1506,7 @@ sealed partial class MainWindow : Window
 
     void Controls()
     {
-        var ini = new Ini(Path.Combine(state.Target, "build", "game", "karpur.ini"));
+        var ini = new Ini(Path.Combine(state.Target, "build", "game", "pokinative.ini"));
         var deck = new CheckBox { Content = "Steam Deck controls", IsChecked = state.DeckControls };
         var layout = ChoiceBox(["auto", "nintendo", "xbox"],
             ini.Get("pad_layout") is "nintendo" or "xbox" ? ini.Get("pad_layout") : "auto");
@@ -1533,7 +1533,7 @@ sealed partial class MainWindow : Window
                     if (File.Exists(Install.Game(state.Target)))
                     {
                         if (Install.GameRunning) throw new IOException("Close the game before saving controls.");
-                        var settings = new Ini(Path.Combine(state.Target, "build", "game", "karpur.ini"));
+                        var settings = new Ini(Path.Combine(state.Target, "build", "game", "pokinative.ini"));
                         settings.Set("input", "pad_layout", (string)layout.SelectedItem!);
                         settings.Set("input", "stick_swap", swap.IsChecked == true ? "1" : "0");
                         settings.Set("input", "camera_invert_x", invertX.IsChecked == true ? "1" : "0");
@@ -1615,7 +1615,7 @@ sealed partial class MainWindow : Window
             Text("Import and export", 20), Text("Close the game before transferring saves. Import backs up the current save to save-backup.", 14, "#C1B7D1"),
             Action("Export save as ZIP", async () =>
             {
-                var file = await StorageProvider.SaveFilePickerAsync(new() { Title = "Export save", SuggestedFileName = $"KarPur-save-{DateTime.Now:yyyyMMdd-HHmmss}.zip", DefaultExtension = "zip" });
+                var file = await StorageProvider.SaveFilePickerAsync(new() { Title = "Export save", SuggestedFileName = $"PokiNative-save-{DateTime.Now:yyyyMMdd-HHmmss}.zip", DefaultExtension = "zip" });
                 if (file != null) { await Task.Run(() => Install.ExportSave(state.Target, file.Path.LocalPath)); Report("Save exported."); }
             }),
             Action("Import save from ZIP", async () =>

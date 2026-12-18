@@ -3,11 +3,11 @@
 //
 // Adapted from ZA Recomp runtime/nvn/vulkan/dlaa.c @ dd77bf6cfc79ac77b48cf2a4ab746c4125a6f2f3 (MIT, Copyright (c) 2026
 // Peiikai and ZA Recomp contributors), which follows TotK Recomp's runtime/vk_dlaa.c (MIT, Copyright (c) 2026 Valiantsin
-// Dzerakh). KarPur changes: TOTK_DLAA instead of the game's menu, rt_log, the frame struct of vk_dlaa.h, one feature.
+// Dzerakh). PokiNative changes: TOTK_DLAA instead of the game's menu, rt_log, the frame struct of vk_dlaa.h, one feature.
 //
 // No NVIDIA SDK code or header is compiled in. NGX is loaded at run time from the driver's NGX core (_nvngx.dll, found
 // through HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore); the DLSS model (nvngx_dlss.dll) is loaded by NGX from the
-// folder of karpur.exe. The few NGX types used are declared here from the SDK's documented ABI.
+// folder of pokinative.exe. The few NGX types used are declared here from the SDK's documented ABI.
 //
 // The core's parameter object is a C++ class whose virtual functions are called through the MSVC vtable: the Set
 // overloads in slots 0-7 and the Get overloads in 8-15, each group in reverse declaration order. vtable_ok checks that
@@ -228,12 +228,12 @@ static int vtable_ok(void) {
     unsigned u = 0;
     float f = 0;
     void *v = NULL;
-    p_seti(p, "KarPur.Test.I", -12345);
-    p_setu(p, "KarPur.Test.U", 4000000000u);
-    p_setf(p, "KarPur.Test.F", 1.25f);
-    p_setp(p, "KarPur.Test.P", (void *)p);
-    int ok = p_geti(p, "KarPur.Test.I", &i) && i == -12345 && p_getu(p, "KarPur.Test.U", &u) && u == 4000000000u &&
-             p_getf(p, "KarPur.Test.F", &f) && f == 1.25f && p_getp(p, "KarPur.Test.P", &v) && v == (void *)p;
+    p_seti(p, "PokiNative.Test.I", -12345);
+    p_setu(p, "PokiNative.Test.U", 4000000000u);
+    p_setf(p, "PokiNative.Test.F", 1.25f);
+    p_setp(p, "PokiNative.Test.P", (void *)p);
+    int ok = p_geti(p, "PokiNative.Test.I", &i) && i == -12345 && p_getu(p, "PokiNative.Test.U", &u) && u == 4000000000u &&
+             p_getf(p, "PokiNative.Test.F", &f) && f == 1.25f && p_getp(p, "PokiNative.Test.P", &v) && v == (void *)p;
     if (N.destroy_params) N.destroy_params(p);
     if (!ok) rt_log("dlaa: NGX parameter layout check failed (i=%d u=%u f=%g): DLAA off", i, u, f);
     return ok;
@@ -279,7 +279,7 @@ void vk_dlaa_init(VkInstance inst, VkPhysicalDevice phys, VkDevice dev) {
         p_geti(caps, "SuperSampling.NeedsUpdatedDriver", &driver);
     }
     N.available = avail != 0;
-    rt_log("dlaa: NGX up; DLSS %s%s", avail ? "available" : "NOT available (is nvngx_dlss.dll next to karpur.exe?)",
+    rt_log("dlaa: NGX up; DLSS %s%s", avail ? "available" : "NOT available (is nvngx_dlss.dll next to pokinative.exe?)",
            driver ? "; the driver needs an update" : "");
 }
 
