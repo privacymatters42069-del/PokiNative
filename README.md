@@ -12,7 +12,7 @@
 
 **Quick start:** Use your own `.XCI`,`.NSP` or `.NUP`, the 4.0.0 update only (no other update works), and `prod.keys`; build with PokiNative's launcher or RecompLauncher.
 
-# Thank you all for 18,000+ downloads and 100 stars on Github, over 350 players in the last 90 days and 150 player reports on recomplauncher with 2.5k saves, Its so exciting and so fulfilling to know we all are enjoying Paldea, hopefully soon we can all enjoy it together! :) 
+# Thank you all for 19,000+ downloads and 100 stars on Github, over 350 players in the last 90 days and 150 player reports on recomplauncher with 2.5k saves, Its so exciting and so fulfilling to know we all are enjoying Paldea, hopefully soon we can all enjoy it together! :) 
 
 </div>
 
@@ -58,7 +58,7 @@ The **PokiNative Launcher** does all the building for you.
 | 🟢 | ***Pokémon Violet or Scarlet*, base game as `.xci`,`.nsp` or `.nup`** (a cartridge dump) | Tested by the maintainer |
 | 🟢 | **Update 4.0.0 as `.nsp`** | Tested; the only supported update |
 | 🟢 | **DLC as `.nsp`** (optional) | Confirmed working, including the story areas |
-| 🟢 | **Firmware 22.5.0** used in testing for `.nsp` | The maintainer cant confirm other versions |
+| 🟢 | **Firmware 22.5.0** used in testing for `.nsp` | Other versions should work |
 | 🟢 | **prod.keys** You need **`prod.keys`** from the same console for an `.xci`, an `.nsp`, DLC or firmware. A `.nup` is unencrypted, so a `.nup` alone needs no `prod.keys`. |
 | 🟡 | **Base game as `.nsp`** (an eShop copy, or an `.xci` converted from nsp causes errors) | Merges with the update since launcher. The system fonts come from the cartridge image, so an eShop copy takes them from your console's firmware (the launcher's optional *Firmware folder or .zip*). Without firmware it uses free fonts (Noto Sans CJK, which covers Latin, Japanese, Chinese and Korean) and the controller button icons in text stay blank |
 | 🔴 | Other updates than 4.0.0 | Not supported |
@@ -264,6 +264,8 @@ PokiNative is mostly tested on the maintainer's PC, so reports from other system
 You add a few words, and with *Attach log* the end of the game's log. **Open on GitHub** opens it as a filled-in [issue](https://github.com/privacymatters42069-del/PokiNative/issues). You need a free GitHub account for that, and reports are public. Without an account, *Copy report* copies the report for anywhere else.
 
 ## Known limits
+
+**This section is to set player expectations, GameFreak did not create a perfect game...this recomp aims to fix as many issues as we can but our goal remains stability,on parity features and a better experience than emulation or the Switch 2 update**
 
 - Render scale changes the game's internal output resolution. The character creation preview and ID photo are currently reliable at 1920×1080; switch scales after creating your character. Wide, tall and portrait layouts remain experimental.
 - Online features (Union Circle, trading, Tera Raid matchmaking) are not available. **We are working on implemenation in the future**
