@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The PokiNative launcher: asks for the player's own dumps and keys, builds the game in a folder of their choice with
        tools/setup_build.py and starts it. Built by tools/make_launcher.py, which also writes payload.zip (the
-       repository's files plus the prebuilt shader translator and hactool; nothing from the game). -->
+       repository's files, prebuilt shader translator and hactool, and pinned Python runtime; nothing from the game). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>

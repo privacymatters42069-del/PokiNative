@@ -1,9 +1,9 @@
-"""Maintainer tool: pins the Python the launcher downloads (launcher/pins.json).
+"""Maintainer tool: pins the Python bundled in the launcher (launcher/pins.json).
 
 The launcher (launcher/) runs tools/setup_build.py with Python's official embeddable package and the wheels of
 tools/requirements.txt in the versions of this repository's .venv. This tool looks up their download URLs (python.org,
-PyPI), downloads each once and writes URL, size and SHA-256 to launcher/pins.json, which the launcher embeds and checks
-every download against. Run it with the .venv whose versions the release should use.
+PyPI), downloads each once and writes URL, size and SHA-256 to launcher/pins.json. The launcher build uses these pins
+to verify and bundle each file. Run it with the .venv whose versions the release should use.
 
   .venv\\Scripts\\python tools\\launcher_pins.py
 """

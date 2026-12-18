@@ -1,5 +1,13 @@
 # Progress
 
+## Bundle Python in Windows launcher (2026-12-18)
+
+- The Windows launcher payload now includes the pinned Python 3.14.7 runtime and five pinned packages. The release builder downloads and verifies their sizes and SHA-256 hashes; users no longer download Python during Build or Repair. Repair restores the bundled files, and a pin change removes stale Python files before unpacking the updated runtime. Hactool and the shader translator were already bundled. The 34-package MSYS2 compiler and game-library toolchain remains an on-demand download, cached in the installation (179 MiB of pinned package archives).
+- Changed: `tools/make_launcher.py`, `launcher/Builder.cs`, `launcher/PokiNativeLauncher.csproj`, `tools/launcher_pins.py`, `tools/check_launcher_payload.py`, `tests/test_launcher_python_bundle.py`, `docs/launcher.md`, `THIRD_PARTY_NOTICES.md`, and this entry. No Linux launcher behavior changed; its AppImage already bundles Python and its build toolchain.
+- Verification: `python tools/make_launcher.py --test` built a 109.2 MiB Windows preview with a 57.9 MiB payload; the bundled Python executable launched and imported all five packages. The focused Python bundle tests, `tools/check_launcher.py`, `tools/check_launcher_payload.py`, `python tools/check_content.py`, and `git diff --check` passed.
+- Limitations: a complete game build with a player's game files was not run. Bundling Python increases the Windows launcher download size; compiler packages are still downloaded when required.
+- Next: test a fresh Windows install with the preview launcher, confirm Build no longer downloads Python, and verify the compiler toolchain downloads only when missing.
+
 ## Fix Windows home banner text spacing (2026-12-18)
 
 - Sized the home banner heading and description to their measured text and positioned the following controls below them, expanding the banner when needed. This prevents the two-line heading from being clipped or colliding with the description at narrower widths or larger fonts. The Linux launcher already uses a naturally sized vertical stack.

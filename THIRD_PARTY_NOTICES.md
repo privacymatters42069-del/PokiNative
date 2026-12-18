@@ -34,6 +34,12 @@ to understand behaviour, but never copied.
 
 The full license texts are in [licenses/](licenses/).
 
+## Windows launcher dependencies
+
+The Windows launcher bundles CPython 3.14.7's official embeddable distribution (PSF-2.0; `python/LICENSE.txt`) and
+cryptography 50.0.2 (Apache-2.0/BSD), cffi 2.1.1 (MIT), pycparser 3.12 (BSD), lz4 4.4.5 (BSD) and NumPy 2.5.4
+(BSD). Their license files are included in the installed Python tree.
+
 ## Planned sources
 
 - [TotK Recomp](https://github.com/valentderah/totk-pc-recomp): ARM64 lifter, Switch kernel model, NVN to Vulkan back end (MIT)

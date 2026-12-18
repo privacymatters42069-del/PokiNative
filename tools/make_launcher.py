@@ -1,9 +1,9 @@
 """Builds the release launcher in dist/ or a local test launcher in launcher/bin/preview2/.
 
 The launcher (launcher/, C# WinForms, self-contained) carries payload.zip: every file of this repository that git tracks
-or would track, the shader translator (build/xlate/totk_xlate.exe and .id, from tools/build_xlate.py) and hactool
-(toolchain/hactool, from tools/build_hactool.py). None of these hold anything from the game; the player's dumps and keys
-never leave their PC. Needs the .NET 10 SDK.
+or would track, the shader translator (build/xlate/totk_xlate.exe and .id, from tools/build_xlate.py), hactool
+(toolchain/hactool, from tools/build_hactool.py), and pinned Python runtime/packages. None of these hold anything from
+the game; the player's dumps and keys never leave their PC. Needs the .NET 10 SDK.
 
   .venv\\Scripts\\python tools\\make_launcher.py
   .venv\\Scripts\\python tools\\make_launcher.py --test
@@ -11,14 +11,16 @@ never leave their PC. Needs the .NET 10 SDK.
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / 'dist'
@@ -40,6 +42,34 @@ def repo_files():
     excluded = ('launcher/', '.github/', '.staging/', '.githooks/docs/', '.githooks/licenses/',
                 'tools/xlate/bin/', 'tools/xlate/obj/')
     return [n for n in names if not n.startswith(excluded) and (ROOT / n).is_file()] + GAME_ICONS
+
+
+def download_pinned(pin):
+    with urllib.request.urlopen(pin['url'], timeout=120) as response:
+        data = response.read()
+    digest = hashlib.sha256(data).hexdigest()
+    if len(data) != pin['size'] or digest != pin['sha256']:
+        raise RuntimeError('A pinned Python package does not match its expected size and SHA-256')
+    return data
+
+
+def add_python_payload(archive):
+    pins = json.loads((ROOT / 'launcher' / 'pins.json').read_text(encoding='utf-8'))
+    sources = [('python', pins['python'])]
+    sources.extend(('python/Lib/site-packages', wheel) for wheel in pins['wheels'])
+    count = 0
+    for destination, pin in sources:
+        data = download_pinned(pin)
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            for entry in package.infolist():
+                if entry.is_dir():
+                    continue
+                path = PurePosixPath(entry.filename.replace('\\', '/'))
+                if path.is_absolute() or '..' in path.parts:
+                    raise RuntimeError('A pinned Python package contains an unsafe path')
+                archive.writestr(f'{destination}/{path.as_posix()}', package.read(entry))
+                count += 1
+    print(f'Bundled Python {pins["python_version"]}: {count} files')
 
 
 def main():
@@ -71,6 +101,7 @@ def main():
     with zipfile.ZipFile(payload, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for n in files:
             z.write(ROOT / n, n)
+        add_python_payload(z)
     print(f'{payload}: {len(files)} files, {payload.stat().st_size / 2**20:.1f} MiB')
     command = ['dotnet', 'publish', str(ROOT / 'launcher' / 'PokiNativeLauncher.csproj'), '-c', 'Release']
     if os.environ.get('LAUNCHER_BUILD_LABEL'):

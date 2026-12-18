@@ -107,6 +107,23 @@ Check(File.Exists(Path.Combine(cleanupRoot, "build", "game", "pokinative.exe")) 
       File.Exists(Path.Combine(cleanupRoot, "build", "setup_state.json")) &&
       File.Exists(Path.Combine(cleanupRoot, "build", "profile", "save", "user", "main")),
       "Windows cleanup preserves executable, shader cache, settings, setup state and saves");
+var preparePython = builder.GetMethod("PreparePythonPayload", BindingFlags.NonPublic | BindingFlags.Static)!;
+string pythonDir = Path.Combine(root, "python");
+File.WriteAllText(Path.Combine(pythonDir, "pokinative-pins.txt"), "old pins");
+File.WriteAllText(Path.Combine(pythonDir, "stale-package.py"), "old package");
+preparePython.Invoke(null, new object[] { root, false });
+Check(!Directory.Exists(pythonDir), "pin changes remove the old Python tree before bundled files are unpacked");
+Unpack(false);
+var builderInstance = Activator.CreateInstance(builder, nonPublic: true)!;
+var setupPython = builder.GetMethod("SetupPython", BindingFlags.NonPublic | BindingFlags.Instance)!;
+string python = (string)setupPython.Invoke(builderInstance, new object[] { root, (Action<string>)(_ => { }) })!;
+Check(File.Exists(python) && !File.Exists(Path.Combine(pythonDir, "stale-package.py")),
+      "bundled Python is restored without retaining files from older package versions");
+Check(File.ReadAllText(Path.Combine(pythonDir, "python314._pth")).Contains(Path.Combine(root, "tools")) &&
+      File.Exists(Path.Combine(pythonDir, "pokinative-pins.txt")),
+      "bundled Python paths and pin marker are configured for the installation");
+preparePython.Invoke(null, new object[] { root, true });
+Check(!Directory.Exists(pythonDir), "Repair clears the managed Python tree before restoring bundled files");
 Console.WriteLine("every payload check passed");
 '''
 
@@ -119,6 +136,8 @@ def main():
         payload = work / 'payload.zip'
         with zipfile.ZipFile(payload, 'w') as archive:
             for name, text in [('runtime/resolution.c', 'new source\n'), ('runtime/host.h', '// fixture\n'),
+                               ('python/python.exe', 'synthetic Python\n'),
+                               ('python/python314._pth', 'python314.zip\n'),
                                ('../escaped.txt', 'must not be extracted\n')]:
                 entry = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
                 archive.writestr(entry, text)

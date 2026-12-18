@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -142,12 +141,13 @@ class Builder
         // After an update everything we unpack is dated now, even where the bytes are unchanged: the objects of the
         // earlier build are newer than the files a release carries, and Ninja decides by date alone.
         bool updated = BuiltWith(inp.Target) != Program.BuildRevision;
+        PreparePythonPayload(root, repair);
         await Task.Run(() => UnpackPayload(root, updated), cancel);
         if (updated) L("project files unpacked and dated now: this folder was last built by another launcher revision");
         Percent?.Invoke(2);
 
         timing.Start("python_setup");
-        string python = await SetupPython(root, repair, L, cancel);
+        string python = SetupPython(root, L);
         Percent?.Invoke(SetupShare);
 
         timing.Start("build_planning");
@@ -432,8 +432,8 @@ class Builder
         return m.GetBuffer().AsSpan(0, (int)m.Length).SequenceEqual(File.ReadAllBytes(path));
     }
 
-    record Pin(string url, long size, string sha256);
     record WheelPin(string name, string version, string url, long size, string sha256);
+    record Pin(string url, long size, string sha256);
     record Pins(Pin python, string python_version, List<WheelPin> wheels);
 
     static Pins LoadPins()
@@ -442,47 +442,41 @@ class Builder
         return JsonSerializer.Deserialize<Pins>(s)!;
     }
 
-    // Python's embeddable package and the pinned wheels in root\python; returns python.exe. Repair sets it up again.
-    async Task<string> SetupPython(string root, bool repair, Action<string> L, CancellationToken cancel)
+    static void PreparePythonPayload(string root, bool repair)
+    {
+        var pins = LoadPins();
+        string dir = Path.Combine(root, "python");
+        string stamp = Path.Combine(dir, "pokinative-pins.txt");
+        string want = pins.python.sha256 + string.Concat(pins.wheels.Select(w => w.sha256));
+        if (Directory.Exists(dir) &&
+            (repair || !File.Exists(stamp) || File.ReadAllText(stamp) != want))
+            Directory.Delete(dir, true);
+    }
+
+    // The launcher payload contains Python and its pinned wheels in root\python.
+    string SetupPython(string root, Action<string> L)
     {
         var pins = LoadPins();
         string dir = Path.Combine(root, "python"), exe = Path.Combine(dir, "python.exe");
         string stamp = Path.Combine(dir, "pokinative-pins.txt");
         string want = pins.python.sha256 + string.Concat(pins.wheels.Select(w => w.sha256));
-        if (!repair && File.Exists(exe) && File.Exists(stamp) && File.ReadAllText(stamp) == want) return exe;
-
-        if (Directory.Exists(dir)) Directory.Delete(dir, true);
-        Directory.CreateDirectory(dir);
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        Status?.Invoke($"Downloading Python {pins.python_version}");
-        ZipFile.ExtractToDirectory(new MemoryStream(await Download(http, pins.python, L, cancel)), dir);
-        string site = Path.Combine(dir, "Lib", "site-packages");
-        Directory.CreateDirectory(site);
-        foreach (var w in pins.wheels)
-        {
-            Status?.Invoke($"Downloading the Python package {w.name}");
-            ZipFile.ExtractToDirectory(new MemoryStream(await Download(http, new Pin(w.url, w.size, w.sha256), L, cancel)),
-                                       site, overwriteFiles: true);
-        }
+        if (!File.Exists(exe))
+            throw new InvalidOperationException("The bundled Python runtime is missing from this launcher.");
+        Status?.Invoke($"Setting up bundled Python {pins.python_version}");
         // The ._pth file decides sys.path in an embeddable Python: the standard library, the wheels, the repository root
         // (recomp/) and tools/ (the scripts import each other).
-        foreach (var pth in Directory.GetFiles(dir, "python*._pth"))
+        var pathFiles = Directory.GetFiles(dir, "python*._pth");
+        if (pathFiles.Length == 0)
+            throw new InvalidOperationException("The bundled Python runtime is incomplete (missing its ._pth file).");
+        foreach (var pth in pathFiles)
         {
             string zipName = Path.GetFileNameWithoutExtension(pth) + ".zip";
             File.WriteAllText(pth, string.Join("\r\n", zipName, ".", @"Lib\site-packages", root,
                                                Path.Combine(root, "tools"), "import site") + "\r\n");
         }
-        File.WriteAllText(stamp, want);
+        if (!File.Exists(stamp) || File.ReadAllText(stamp) != want)
+            File.WriteAllText(stamp, want);
+        L($"Using bundled Python {pins.python_version}");
         return exe;
-    }
-
-    static async Task<byte[]> Download(HttpClient http, Pin pin, Action<string> L, CancellationToken cancel)
-    {
-        L($"download {pin.url}");
-        byte[] data = await http.GetByteArrayAsync(pin.url, cancel);
-        string got = Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
-        if (data.Length != pin.size || got != pin.sha256)
-            throw new InvalidOperationException($"{Path.GetFileName(pin.url)} does not match its expected checksum");
-        return data;
     }
 }
