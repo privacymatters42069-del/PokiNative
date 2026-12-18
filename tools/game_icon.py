@@ -1,9 +1,10 @@
-"""The game's own icon from the player's base game XCI, as build/game/icon.ico for pokinative.exe (tools/build_game.py).
+"""Build the Windows game executable's icon from an XCI/NSP or the bundled artwork for a NUP.
 
 The Control NCA of the base game holds the title's icons (icon_<language>.dat, 256x256 JPEG). hactool (prebuilt,
 toolchain/hactool) unpacks that NCA's RomFS into a temporary folder; Windows' own image classes (System.Drawing through
 Windows PowerShell) scale the JPEG to 256, 64, 48, 32 and 16 pixels as PNG, and this script packs them into an .ico.
-The icon is the player's own game data: it stays in build/, which git ignores, and is never part of the repository.
+The extracted game icon stays in build/, which git ignores, and is never part of the repository.
+NUP packages do not contain the Control NCA, so their title ID selects the launcher's edition artwork instead.
 
   python tools/game_icon.py [--config config.local.toml] [--out build/game/icon.ico]
 """
@@ -20,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 from extract_romfs import HACTOOL, copy_range, private_file, write_hactool_keys  # noqa: E402
+from nup import GAMES, Package  # noqa: E402
 from switchfs import load_keys, open_container  # noqa: E402
 
 SIZES = (256, 64, 48, 32, 16)
@@ -50,6 +52,19 @@ def pack_ico(pngs, target):
     target.write_bytes(head + entries + blobs)
 
 
+def scale_icon(source, tmp, target, source_name=None):
+    script = tmp / 'scale.ps1'
+    script.write_text(SCALE, encoding='utf-8')
+    ps = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
+                         str(script), str(source), str(tmp), *map(str, SIZES)], capture_output=True)
+    missing = [n for n in SIZES if not (tmp / f'{n}.png').is_file()]
+    if ps.returncode or missing:
+        sys.exit(f'game_icon: scaling the icon failed (PowerShell exit code {ps.returncode})')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    pack_ico([(n, (tmp / f'{n}.png').read_bytes()) for n in SIZES], target)
+    print(f'game_icon: {target} ({len(SIZES)} sizes, from {source_name or source.name})')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--config', type=Path, default=ROOT / 'config.local.toml')
@@ -59,8 +74,22 @@ def main():
         sys.exit('game_icon: Windows only (the icon is a Windows resource)')
     config = tomllib.loads(a.config.read_text(encoding='utf-8'))
     base, prod = Path(config['game']['base']), config.get('keys', {}).get('prod')
-    if not prod:   # a NUP set up without prod.keys: no Control NCA can be read, the exe just gets no icon
-        sys.exit('game_icon: no prod.keys given (a .nup alone needs none), so pokinative.exe gets no icon')
+    if base.suffix.lower() == '.nup':
+        with Package(base) as package:
+            edition = GAMES[package.game_title()['id']].rsplit(' ', 1)[-1].lower()
+        artwork = ROOT / 'launcher' / 'assets' / f'icon-{edition}.png'
+        if not artwork.is_file():
+            sys.exit(f'game_icon: bundled {edition} artwork is missing: {artwork}')
+        tmp = ROOT / 'game' / 'tmp-icon'
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        try:
+            scale_icon(artwork, tmp, a.out)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return
+    if not prod:
+        sys.exit('game_icon: no prod.keys given, so pokinative.exe gets no icon')
     keys_path = Path(prod)
     keys = load_keys(keys_path)
     _, tickets, ncas = open_container(base, keys)
@@ -88,16 +117,7 @@ def main():
             sys.exit(f'game_icon: no icon in the Control NCA (hactool exit code {r.returncode})')
         jpg = tmp / 'icon.jpg'
         shutil.copy2(icon, jpg)
-        script = tmp / 'scale.ps1'   # -File: the arguments reach the script as $args
-        script.write_text(SCALE, encoding='utf-8')
-        ps = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
-                             str(script), str(jpg), str(tmp), *map(str, SIZES)], capture_output=True)
-        missing = [n for n in SIZES if not (tmp / f'{n}.png').is_file()]
-        if ps.returncode or missing:
-            sys.exit(f'game_icon: scaling the icon failed (PowerShell exit code {ps.returncode})')
-        a.out.parent.mkdir(parents=True, exist_ok=True)
-        pack_ico([(n, (tmp / f'{n}.png').read_bytes()) for n in SIZES], a.out)
-        print(f'game_icon: {a.out} ({len(SIZES)} sizes, from {icon.name})')
+        scale_icon(jpg, tmp, a.out, icon.name)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)   # also removes the key files
 

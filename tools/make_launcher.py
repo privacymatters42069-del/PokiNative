@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / 'dist'
 PREBUILT = ['build/xlate/totk_xlate.exe', 'build/xlate/totk_xlate.id', 'toolchain/hactool/hactool.exe',
             'toolchain/hactool/LICENSE']
+GAME_ICONS = ['launcher/assets/icon-violet.png', 'launcher/assets/icon-scarlet.png']
 
 
 def repo_files():
@@ -38,7 +39,7 @@ def repo_files():
         names = json.loads(manifest.read_text(encoding='utf-8-sig'))
     excluded = ('launcher/', '.github/', '.staging/', '.githooks/docs/', '.githooks/licenses/',
                 'tools/xlate/bin/', 'tools/xlate/obj/')
-    return [n for n in names if not n.startswith(excluded) and (ROOT / n).is_file()]
+    return [n for n in names if not n.startswith(excluded) and (ROOT / n).is_file()] + GAME_ICONS
 
 
 def main():
@@ -51,6 +52,9 @@ def main():
     missing = [p for p in PREBUILT if not (ROOT / p).is_file()]
     if missing:
         sys.exit(f'missing: {", ".join(missing)} (run tools/build_xlate.py and tools/build_hactool.py)')
+    missing = [p for p in GAME_ICONS if not (ROOT / p).is_file()]
+    if missing:
+        sys.exit(f'missing launcher artwork: {", ".join(missing)}')
     if not (ROOT / 'launcher' / 'pins.json').is_file():
         sys.exit('launcher/pins.json is missing: run tools/launcher_pins.py')
     test_build = args.test or args.out is not None

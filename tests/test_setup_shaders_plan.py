@@ -26,6 +26,7 @@ INPUT_FILES = [
     'tools/extract_dlc.py', 'tools/data/ui_patch_violet_4.0.0.txt',
     'tools/fps_patches.py', 'tools/sv_host_targets.py', 'tools/data/violet_host_targets_v400.txt',
     'tools/game_icon.py', 'recomp/lift.py', 'tools/lift.py',
+    'launcher/assets/icon-violet.png', 'launcher/assets/icon-scarlet.png',
     'tools/build_game.py',
     'runtime/gfx_shader.c', 'runtime/gfx.h', 'runtime/shader_census.c',
     'runtime/vk_caps.c', 'runtime/vk_pipeline.c', 'runtime/unrelated.c',
@@ -36,7 +37,7 @@ OUTPUT_FILES = [
     'game/romfs/romfs.bin', 'game/romfs/index.json', 'game/ui_patch.txt',
     'build/fps_patches.txt', 'build/sv_host_targets.txt', 'build/svhost_supported.txt',
     'generated/layout.json', 'build/game/shader-prepared.bin',
-    'build/game/pokinative', 'build/game/pokinative.exe',
+    'build/game/pokinative', 'build/game/pokinative.exe', 'build/game/icon.ico',
 ]
 OUTPUT_DIRS = ['game/firmware/shared-fonts', 'game/dlc']
 
@@ -97,6 +98,22 @@ class ShadersPlanTests(unittest.TestCase):
         planned = self.planned()
         self.assertIn('build', planned)
         self.assertIn('selftest', planned)
+        self.assertNotIn('shaders', planned)
+
+    def test_icon_artwork_change_rebuilds_without_preparing_shaders(self):
+        self.change('launcher/assets/icon-violet.png', 'changed\n')
+        planned = self.planned()
+        self.assertIn('icon', planned)
+        self.assertIn('build', planned)
+        self.assertNotIn('shaders', planned)
+
+    def test_missing_windows_icon_rebuilds_even_without_old_icon_hash(self):
+        (self.project / 'build/game/icon.ico').unlink()
+        del self.state['hashes']['icon']
+        with mock.patch.object(setup_build, 'WIN', True):
+            planned = self.planned()
+        self.assertIn('icon', planned)
+        self.assertIn('build', planned)
         self.assertNotIn('shaders', planned)
 
     def test_shader_code_change_reruns_shaders(self):

@@ -469,7 +469,7 @@ def ninja_file(gen, out, mods, pool_depth, skip=(), prebuilt=False, runtime_lib=
         else:
             lines.append(f'build {ninja_path(o)}: cc_rt {ninja_path(src)}')
         rt.append(o)
-    icon = out / 'icon.ico'   # tools/game_icon.py: the player's own game icon (never in the repository)
+    icon = out / 'icon.ico'   # tools/game_icon.py prepares the executable icon in the ignored build directory
     if WIN and icon.is_file() and not make_lib:
         rc = out / 'icon.rc'
         # The name alone, found through the rule's -I: an absolute path here is opened in the system ANSI codepage and

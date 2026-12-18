@@ -25,6 +25,9 @@ The target folder contains:
 - a copy of **`PokiNative-Launcher.exe`** for settings, repair, and updates
 - the **`PokiNative`** folder containing the game and all of its data
 
+On Windows, a game built from a NUP uses the matching Scarlet or Violet launcher artwork as its executable icon.
+XCI and NSP builds use the icon from the player's game.
+
 You can close the launcher at any time or cancel the build with **Cancel**. The next **Build** continues from the same point.
 
 ## RecompLauncher (additional startup method)

@@ -190,7 +190,7 @@ def menu():
 
 
 def icon(py, env):
-    """The game's own icon for pokinative.exe (tools/game_icon.py); without it the exe just has none."""
+    """Prepare the Windows executable icon; a failure is reported without stopping the build."""
     try:
         run('icon', [py, 'tools/game_icon.py'], env)
     except StepError as e:
@@ -244,7 +244,7 @@ STEP_INPUTS = {
     'dlc': ['tools/extract_dlc.py', 'tools/nup.py'],
     'menu': ['tools/data/ui_patch_violet_4.0.0.txt'],
     'fps': ['tools/fps_patches.py', 'tools/sv_host_targets.py', 'tools/data/violet_host_targets_v400.txt'],
-    'icon': ['tools/game_icon.py'],
+    'icon': ['tools/game_icon.py', 'tools/nup.py', 'launcher/assets/icon-violet.png', 'launcher/assets/icon-scarlet.png'],
     'lift': ['recomp/**/*.py', 'tools/lift.py'],
     'build': ['runtime/**/*', 'tools/build_game.py', 'tools/romfs_index.py'],
     # Only what decides the seed, the translations and the prepared list: a rebuild of pokinative.exe for any other
@@ -294,6 +294,8 @@ def inputs_hash(step):
 
 
 def outputs_present(step):
+    if step == 'icon' and WIN:
+        return (ROOT / 'build' / 'game' / 'icon.ico').is_file()
     return all((ROOT / o).exists() for o in STEP_OUTPUTS.get(step, []))
 
 

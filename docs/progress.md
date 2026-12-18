@@ -1,5 +1,13 @@
 # Progress
 
+## Add Windows executable icons for NUP builds (2026-12-18)
+
+- NUP builds now select the existing Scarlet or Violet launcher artwork from the NUP title ID and embed it in `pokinative.exe`, without requiring keys. XCI and NSP builds still extract the player's game icon. The Windows launcher payload includes both artwork files, and repair schedules the icon and build steps when the icon is missing. Linux uses its existing launcher artwork and has no Windows executable resource.
+- Changed: `tools/game_icon.py`, `tools/build_game.py`, `tools/setup_build.py`, `tools/make_launcher.py`, `tests/test_game_icon.py`, `tests/test_setup_shaders_plan.py`, `docs/launcher.md`, and this entry.
+- Verification: `python -m unittest tests.test_game_icon tests.test_setup_shaders_plan` passed 15 tests, including actual Windows image conversion for both editions, the generated Ninja icon link input, and repair planning; `python tools/check_launcher.py`, `python tools/check_content.py`, and `git diff --check` passed.
+- Limitations: no real NUP or complete game build was available; the final executable and Windows Explorer icon were not checked. `python tools/check_compile.py` could not run because Clang is unavailable.
+- Next: update the Windows launcher, run Repair or rebuild a NUP installation, and confirm the edition icon appears on `pokinative.exe` in Explorer.
+
 ## Fix uppercase MSYS2 package pins (2026-12-18)
 
 - Fixed the Windows launcher toolchain downloader for glslang, Shaderc, and SPIRV-Tools. Their uppercase SHA-256 values in the package manifest are now compared case-insensitively, and the manifest values are stored lowercase to match the downloader's normal format.
