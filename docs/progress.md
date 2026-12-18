@@ -4,7 +4,7 @@
 
 - Fixed the Windows launcher toolchain downloader for glslang, Shaderc, and SPIRV-Tools. Their uppercase SHA-256 values in the package manifest are now compared case-insensitively, and the manifest values are stored lowercase to match the downloader's normal format.
 - Changed: `tools/toolchain_msys2.py`, `tools/data/toolchain_msys2.json`, `tests/test_toolchain_msys2.py`, and this entry.
-- Verification: `python -m unittest tests.test_toolchain_msys2` passed; `python tools/check_launcher.py` passed; `python -m compileall -q tools tests` passed; `git diff --check` passed.
+- Verification: `python -m unittest tests.test_toolchain_msys2` passed; `python tools/check_launcher.py` passed; `python -m compileall -q tools tests` passed; `git diff --check` passed. The SPIRV-Tools package was downloaded from both mirrors and matched the corrected pinned size and SHA-256.
 - Limitations: no player build or real game dump was available here.
 - Next: run the focused test and launcher/toolchain checks, then rebuild through the launcher and confirm toolchain download continues past glslang.
 
