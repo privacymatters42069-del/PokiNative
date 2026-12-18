@@ -2,7 +2,7 @@
 
 This separate Linux launcher uses Avalonia. The release uses one x86-64 AppImage, `PokiNative-Linux-Launcher.AppImage`, for desktop Linux and Steam Deck; there is no separate Deck binary. A local build also creates a complete folder archive for testing, but the release publishes only the AppImage and its SHA-256 file.
 
-The launcher builds and repairs the native Linux game from your own dumps, starts an existing installation, manages graphics settings and saves, and shows the build log. Home uses the existing edition artwork and logos. The interface includes separate Controls, Update, Saves, and Settings pages.
+The launcher builds and repairs the native Linux game from your own dumps, starts an existing installation, manages graphics settings and saves, and shows the build log. Home uses the existing edition artwork and logos, with **Set up now** before installation and **Play** afterward. The interface includes separate Controls, Update, Saves, and Settings pages.
 
 **Experimental:** Trees and other scenery can be missing on Steam Deck, and performance can vary. Home links to GitHub Issues and pull requests. Reports from people familiar with Linux and Vulkan are especially helpful when they include the device, graphics driver, and logs.
 

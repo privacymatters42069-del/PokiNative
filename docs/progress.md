@@ -1,5 +1,13 @@
 # Progress
 
+## Restore Linux Home Play button (#154) (2026-12-18)
+
+- Confirmed the 0.7.5 Linux Home page only created its primary button when the game was absent. The build-completion page had a separate Play button, explaining why Play appeared after a build but disappeared on Home. Home now shows Play for an existing executable and routes it through the existing game-start checks; Set up now remains available before installation.
+- Changed: `launcher-linux/MainWindow.cs`, `docs/launcher-linux.md`, `docs/docs/launcher-linux.md`, and this entry. The Windows launcher already has a persistent Play button and needs no matching change.
+- Verification: Linux launcher Release build on Windows passed with 0 warnings and errors; its UI smoke test passed with synthetic installation files for both Violet and Scarlet, checking setup, Play, the mod-operation guard, and a game removed after Home was shown. The launcher self-check passed 61 checks; `python tools/check_launcher.py` and `git diff --check` passed.
+- Limitations: no actual Linux or Steam Deck session, controller, AppImage, or game was available. `python tools/check_compile.py` could not run because Clang is unavailable. The launcher's separate rebuild-on-revision-change behavior was not changed.
+- Next: test the updated AppImage with an existing installation on Linux or Steam Deck, restart the launcher, and confirm Home's Play button starts the game without a rebuild.
+
 ## Use fixed release names for launchers (2026-12-18)
 
 - Replaced the Windows and Linux versioned download names with fixed release assets: `PokiNative-Launcher.exe` and `PokiNative-Linux-Launcher.AppImage`. The launcher versions remain embedded in project metadata and GitHub tags. The Linux updater keeps fallback recognition for older versioned AppImage names.

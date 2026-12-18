@@ -348,6 +348,7 @@ sealed partial class MainWindow : Window
         };
         if (smoke) Opened += async (_, _) =>
         {
+            await CheckHomeActions();
             foreach (var (name, show) in new (string, Action)[] { ("home", Home), ("setup", Setup),
                 ("settings", Settings), ("controls", Controls), ("update", UpdatePage), ("saves", Saves),
                 ("mods", Mods), ("tools", Tools),
@@ -361,6 +362,52 @@ sealed partial class MainWindow : Window
             }
             Close();
         };
+    }
+
+    async Task CheckHomeActions()
+    {
+        string previousTarget = state.Target;
+        string testRoot = Path.Combine(Path.GetTempPath(), "pokinative-home-check-" + Guid.NewGuid().ToString("N"));
+        string gameDirectory = Path.Combine(testRoot, "build", "game");
+        string game = Install.Game(testRoot);
+        try
+        {
+            state.Target = testRoot;
+            Home();
+            await Task.Delay(250);
+            Button setup = page.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Set up now"));
+            if (!setup.IsEffectivelyVisible || setup.Bounds.Height <= 0) throw new InvalidOperationException("Home setup action is not visible.");
+            setup.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (!inputs.ContainsKey("target")) throw new InvalidOperationException("Home setup action did not open Setup.");
+
+            Directory.CreateDirectory(gameDirectory);
+            File.WriteAllText(game, "");
+            Home();
+            await Task.Delay(250);
+            Button play = page.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Play"));
+            if (!play.IsEffectivelyVisible || play.Bounds.Height <= 0) throw new InvalidOperationException("Home Play action is not visible.");
+            modsBusy = true;
+            play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (status.Text != "Wait for mod changes to finish before starting the game.")
+                throw new InvalidOperationException("Home Play action did not use the game start checks.");
+            modsBusy = false;
+            File.Delete(game);
+            play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (status.Text != "Set up the game or select its installation folder first.")
+                throw new InvalidOperationException("Home Play action did not handle a missing game.");
+            Console.WriteLine("PASS Home setup and Play actions");
+        }
+        finally
+        {
+            modsBusy = false;
+            if (File.Exists(game)) File.Delete(game);
+            if (Directory.Exists(gameDirectory)) Directory.Delete(gameDirectory);
+            string buildDirectory = Path.Combine(testRoot, "build");
+            if (Directory.Exists(buildDirectory)) Directory.Delete(buildDirectory);
+            if (Directory.Exists(testRoot)) Directory.Delete(testRoot);
+            state.Target = previousTarget;
+            Home();
+        }
     }
 
     void Page(string eyebrow, string title, params Control[] children)
@@ -704,13 +751,10 @@ sealed partial class MainWindow : Window
             logo,
             Text(installed ? "Your next adventure\nstarts here." : "Build your PC version\nand play.", 22),
             Text(installed ? "Your game is built and ready. Jump back in, or manage your installation." : "Choose your own game files to get started.", 11, MutedText));
-        if (!installed)
-        {
-            var setupAction = Action("Set up now", () => { StartGame(); return Task.CompletedTask; }, true);
-            setupAction.HorizontalAlignment = HorizontalAlignment.Left;
-            setupAction.Margin = new Thickness(0, 0, 8, 8);
-            heroCopy.Children.Add(setupAction);
-        }
+        var homeAction = Action(installed ? "Play" : "Set up now", () => { StartGame(); return Task.CompletedTask; }, true);
+        homeAction.HorizontalAlignment = HorizontalAlignment.Left;
+        homeAction.Margin = new Thickness(0, 0, 8, 8);
+        heroCopy.Children.Add(homeAction);
         heroCopy.Spacing = 6;
         heroCopy.VerticalAlignment = VerticalAlignment.Center;
         var heroPanel = new Border
