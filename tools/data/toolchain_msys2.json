@@ -154,6 +154,21 @@
    "file": "mingw-w64-ucrt-x86_64-zlib-1.3.2-3-any.pkg.tar.zst",
    "size": 108848,
    "sha256": "130e6ef04c654fc2150a177600aa5ed0035087665a893479d2c85ba7485d5704"
+  },
+  {
+   "file": "mingw-w64-ucrt-x86_64-glslang-16.7.0-1-any.pkg.tar.zst",
+   "size": 4336682,
+   "sha256": "28AF68D03EB1464FD0C0B0CACC04526C23C20333C17D4EA27AA8B884DC07E891"
+  },
+  {
+   "file": "mingw-w64-ucrt-x86_64-shaderc-2026.5-1-any.pkg.tar.zst",
+   "size": 8027666,
+   "sha256": "44A4D187C4BC5040AB69E0750AF53ACF620EA783B71D67BF7D720D590BBC1979"
+  },
+  {
+   "file": "mingw-w64-ucrt-x86_64-spirv-tools-3~1.4.363.0-1-any.pkg.tar.zst",
+   "size": 3435292,
+   "sha256": "D31D67FE918AEEE21D1E930FD96360856A60146D23094E4AE8BAF071A4049AAA"
   }
  ]
 }

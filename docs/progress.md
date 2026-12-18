@@ -1,5 +1,13 @@
 # Progress
 
+## Restore shader compiler toolchain and stale SPIR-V headers (2026-12-18)
+
+- Fixed the Windows build failure caused by stale generated SPIR-V headers for `taa_compose` and `taa_mv`. Regenerated those headers from their shader sources and added glslang, Shaderc, and SPIRV-Tools to the pinned Windows launcher toolchain with `glslc.exe` and `spirv-val.exe` completeness checks.
+- Changed: `runtime/taa_compose_spv.h`, `runtime/taa_mv_spv.h`, `tools/toolchain_msys2.py`, `tools/data/toolchain_msys2.json`, `docs/setup-windows.md`, `docs/setup-windows.en.md`, their `docs/docs/` copies, and this entry.
+- Verification: `python tools/build_shaders.py --check` passed; `python tools/check_launcher.py` passed; `python -m compileall -q tools tests` passed; `git diff --check` passed.
+- Limitations: a full player build was not rerun here because the supplied game dump and generated build state are outside this repository. The generated SPIR-V header bytes were changed only where their source hashes changed.
+- Next: rebuild through the launcher or run `python tools/build_game.py`; the build should pass the shader-header check and continue from native linking.
+
 ## Fix lifter test NSO header after branding rename (2026-12-18)
 
 - Fixed the lifter fixture's NSO build ID to remain eight bytes. The longer branded value expanded a fixed-width `bytearray` slice by four bytes, shifting segment data while the stored file offsets remained unchanged and causing MOD0 parsing to fail.

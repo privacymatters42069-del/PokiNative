@@ -29,7 +29,7 @@ PREFIX = 'mingw-w64-ucrt-x86_64-'
 PACKAGES = ['clang', 'clang-libs', 'llvm-libs', 'lld', 'ninja', 'sdl3', 'opus', 'libvpx', 'zstd', 'vulkan-headers',
             'vulkan-loader', 'binutils', 'cc-libs', 'crt', 'headers', 'gcc', 'libgcc', 'libstdc++', 'gettext-runtime',
             'gmp', 'isl', 'libffi', 'libiconv', 'libwinpthread', 'libxml2', 'mpc', 'mpfr', 'tzdata',
-            'windows-default-manifest', 'winpthreads', 'zlib']
+            'windows-default-manifest', 'winpthreads', 'zlib', 'glslang', 'shaderc', 'spirv-tools']
 CACHE = Path(r'C:\msys64\var\cache\pacman\pkg')
 PACMAN = Path(r'C:\msys64\usr\bin\pacman.exe')
 
@@ -141,7 +141,7 @@ def unpack(archive, dest):
 # "ninja not found", with no way out through the launcher (issue #62).
 # tools/check_launcher.py checks this against the executables the build actually names, so the two cannot drift apart.
 # ld.lld is reached through clang's -fuse-ld=lld, so it is named nowhere and needed by every link.
-TOOLS = ('clang.exe', 'ninja.exe', 'ld.lld.exe', 'windres.exe')
+TOOLS = ('clang.exe', 'ninja.exe', 'ld.lld.exe', 'windres.exe', 'glslc.exe', 'spirv-val.exe')
 
 
 def missing(dest):
