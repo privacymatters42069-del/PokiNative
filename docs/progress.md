@@ -1,5 +1,13 @@
 # Progress
 
+## Fix lifter test NSO header after branding rename (2026-12-18)
+
+- Fixed the lifter fixture's NSO build ID to remain eight bytes. The longer branded value expanded a fixed-width `bytearray` slice by four bytes, shifting segment data while the stored file offsets remained unchanged and causing MOD0 parsing to fail.
+- Changed: `tests/lifter/build_guest.py` and this entry.
+- Verification: checked that the build ID is eight bytes and assigning it leaves the NSO header at 0x100 bytes; `git diff --check` passed.
+- Limitations: the Linux differential test could not run here because Clang and the AArch64 linker tools are unavailable on this Windows machine.
+- Next: rerun the `Lifter differential test` CI job.
+
 ## Rename paths and outputs to PokiNative (2026-12-18)
 
 - Renamed the game output to `pokinative.exe` on Windows and `pokinative` on Linux, settings to `pokinative.ini`, and game logs to `pokinative.log`. Windows launcher installs now use `PokiNative/build/game`; launcher executables, project names, runtime resources, environment variables, package paths, and tracked documentation use PokiNative branding.

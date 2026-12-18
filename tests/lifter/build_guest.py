@@ -66,7 +66,7 @@ def build(out):
         struct.pack_into('<I', hdr, 0x60 + i * 4, len(blob))
         file_off += len(blob)
     struct.pack_into('<I', hdr, 0x3C, bss)
-    hdr[0x40:0x48] = b'POKINATIVET\0'
+    hdr[0x40:0x48] = b'POKINAT\0'
     (out / 'exefs').mkdir(exist_ok=True)
     (out / 'exefs' / 'main').write_bytes(bytes(hdr) + b''.join(blobs))
     tests = {name: addr for name, addr in sym.items() if name.startswith('t_')}
