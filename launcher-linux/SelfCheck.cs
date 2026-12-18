@@ -51,8 +51,9 @@ static class SelfCheck
             if (payload != null)
             {
                 using var archive = ZipFile.OpenRead(payload);
-                Check(archive.GetEntry("tools/setup_build.py") != null && archive.GetEntry("runtime/platform/linux.c") != null,
-                    "packaged Linux build sources");
+                Check(archive.GetEntry("tools/setup_build.py") != null && archive.GetEntry("tools/mod_files.py") != null &&
+                    archive.GetEntry("runtime/platform/linux.c") != null,
+                    "packaged Linux build and mod-management sources");
                 Check(new[] { "tools/pack_nup.py", "tools/nup_writer.py" }.All(name => archive.GetEntry(name) != null),
                     "NUP packing sources in Linux payload");
                 foreach (string helper in new[] { "toolchain/python/bin/python3", "toolchain/hactool/hactool", "build/xlate/totk_xlate",

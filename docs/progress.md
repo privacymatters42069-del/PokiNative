@@ -1,5 +1,22 @@
 # Progress
 
+## Add a Mods tab to the Linux launcher (2026-12-18)
+
+- Added Linux mod management matching the existing Windows workflow: add a mod folder or import a ZIP, enable or remove mods, inspect replacement support, open the installation's mods folder, and apply the optional maximum-size and BNTX-only filters. The launcher checks mods with `tools/mod_files.py`, updates `game/mod_files.txt` and `karpur.ini`, and applies changes at the next game start. Mod-added files and code mods remain unsupported.
+- Changed: `launcher-linux/MainWindow.cs`, `launcher-linux/ModsPage.cs`, `launcher-linux/SelfCheck.cs`, `docs/launcher-linux.md`, and this entry. The Windows launcher already has mod management and was not changed.
+- Verification: Linux launcher Release build passed with 0 warnings and 0 errors; `tools/check_launcher.py` passed; Linux launcher self-check passed all 60 checks; the launcher smoke test rendered all 9 pages, including Mods; `git diff --check` passed.
+- Limitations: no installed game, mod archive, or Linux/Steam Deck session was available, so applying a real mod and its in-game result were not tested. Mod support remains experimental.
+- Next: on Linux or Steam Deck, test a representative supported replacement mod, confirm enable/disable and filters take effect after restart, then remove it and verify the game's original file is used.
+
+## Investigate intermittent startup failure (#117) (2026-12-18)
+
+- A player reports slow or stalled startup on Windows 10 with an RX 570 and Ryzen 5 PRO 2400G; repeated launches sometimes work. The supplied attachment is a log excerpt, not the full game log, and has no timing, crash, or thread-wait evidence identifying the cause. Another player on different hardware reported an exit with code `0xc0000409`; it is not established to have the same cause.
+- The excerpt shows fallback fonts loading, save recovery, game-script processing and missing localized audio-bank probes. These messages alone do not establish a failure; the save recovery discards the previous run's uncommitted working copy.
+- Changed: this entry only. No runtime or launcher behavior changed because a cause has not been established.
+- Verification: inspected issue #117, both players' supplied logs, save recovery and script-step code, and the historical audio-bank startup notes. No reproduction or player-machine test was available.
+- Limitations: the newer report lacks the full startup log, elapsed time, process activity and a successful-run comparison.
+- Next: obtain full game logs from a slow launch after waiting and from a successful launch, plus elapsed time, process status, CPU and disk activity, and storage type; compare the startup stages before choosing a fix.
+
 ## Add a 1280×800 16:10 render option (2026-12-17)
 
 - Added the experimental 1280×800 16:10 render choice to the runtime, in-game settings, and Windows and Linux launchers. It was already available as a window size but was not accepted as a rendered output, so Steam Deck users could not choose native 16:10 rendering.

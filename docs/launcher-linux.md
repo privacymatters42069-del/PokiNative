@@ -46,6 +46,12 @@ After a successful build, **Play** starts `build/game/karpur`. Setup prepares ab
 
 After installation, **Setup > Clean setup files** can remove the generated C, compiler/toolchain copies, and build-only source and intermediate files. It keeps the shader translator, executable and libraries, extracted game data, settings, saves, and shader caches. A later repair or update regenerates the removed build files and takes longer. The launcher package contains the build tools, so this can be done offline while that launcher is available; downloading the launcher again requires Internet access.
 
+## Mods (experimental)
+
+The **Mods** tab manages file-replacement mods for the selected installation. Add an existing mod folder or import a `.zip`; imported archives are unpacked under that installation's `mods` folder, while folders added directly remain in their original location. Enable or disable mods individually, remove them from the list, and open the mods folder. The launcher checks mods against the installed game and prepares the replacement list for the next game start. If multiple mods replace one file, the later mod in the list wins.
+
+Large texture packs can use the optional maximum-file-size and BNTX-only filters. These filters affect which replacements are selected, not the game's memory limits. Mods are experimental and may cause crashes or unexpected behavior. Only supported file replacements are used; added files and code mods (`exefs`) are not supported.
+
 ## Pack a NUP
 
 After **Install / update / repair** has prepared the installation files, choose **Tools > Pack NUP**. Select your base XCI or NSP, its update NSP, an optional DLC NSP, and an output path. The tool uses the `prod.keys` selected in Setup and optionally compresses the archive with zstd. It shows the current packing stage, elapsed time, and log without a percentage. Leave the launcher open until packing finishes.
@@ -116,7 +122,7 @@ python3 tools/make_appimage.py --out /mnt/c/Users/Admin/Downloads/PokiNative-0.4
 
 The script downloads pinned Python, SDL3, Zig, and AppImage components with SHA-256 verification, builds the native helper programs, and publishes the launcher with its .NET runtime. The AppImage, checksums, and complete folder package are written to `dist/linux` by default, or to the directory passed to `--out`. With `--out`, .NET intermediates also stay there. `--skip-self-check` avoids launching the built launcher or AppImage. The source package comes from the project's source file list. Game files, generated game code, and ordinary build outputs are excluded, except for explicitly required helper programs built for Linux.
 
-The same build works under WSL2. The Linux interface lives in `launcher-linux/` and reuses only the existing launcher's platform-independent INI reader. Controller navigation is supported in the launcher; mod management remains open work.
+The same build works under WSL2. The Linux interface lives in `launcher-linux/` and reuses only the existing launcher's platform-independent INI reader. Controller navigation and experimental file-replacement mod management are supported in the launcher.
 
 Before this work, the native Violet runtime had no confirmed full Linux playthrough. Launcher checks with synthetic data do not replace a real playthrough. Verified build results are recorded in `docs/progress.md`.
 

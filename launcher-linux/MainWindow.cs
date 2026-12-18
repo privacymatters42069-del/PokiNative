@@ -15,7 +15,7 @@ using KarPurLauncher;
 
 namespace KarPurLinux;
 
-sealed class MainWindow : Window
+sealed partial class MainWindow : Window
 {
     internal const string RequirementsUrl = "https://github.com/privacymatters42069-del/PokiNative#requirements";
     internal const string TroubleshootingUrl = "https://github.com/privacymatters42069-del/PokiNative#troubleshooting";
@@ -177,7 +177,8 @@ sealed class MainWindow : Window
         sidebar.Children.Add(new Border { Height = 2 });
         foreach (var (title, glyph, render) in new (string, string, Action)[] {
             ("Home", "⌂", Home), ("Setup", "⇣", Setup), ("Settings", "⚙", Settings), ("Controls", "⊞", Controls),
-            ("Saves", "▣", Saves), ("Update", "↻", UpdatePage), ("Logs", "≡", Logs), ("Tools", "⚒", Tools) })
+            ("Saves", "▣", Saves), ("Mods", "▦", Mods), ("Update", "↻", UpdatePage),
+            ("Logs", "≡", Logs), ("Tools", "⚒", Tools) })
         {
             int index = navigation.Count;
             var navContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12,
@@ -348,7 +349,8 @@ sealed class MainWindow : Window
         if (smoke) Opened += async (_, _) =>
         {
             foreach (var (name, show) in new (string, Action)[] { ("home", Home), ("setup", Setup),
-                ("settings", Settings), ("controls", Controls), ("update", UpdatePage), ("saves", Saves), ("tools", Tools),
+                ("settings", Settings), ("controls", Controls), ("update", UpdatePage), ("saves", Saves),
+                ("mods", Mods), ("tools", Tools),
                 ("complete", () => { buildComplete = true; progress.IsVisible = false; Logs(); }) })
             {
                 show();
@@ -899,6 +901,7 @@ sealed class MainWindow : Window
     void StartGame()
     {
         if (busy) return;
+        if (modsBusy) throw new IOException("Wait for mod changes to finish before starting the game.");
         if (!File.Exists(Install.Game(state.Target)))
         {
             Setup();
@@ -976,7 +979,7 @@ sealed class MainWindow : Window
 
     void Tools()
     {
-        SelectNavigation(7);
+        SelectNavigation(8);
         packFields.Clear();
         if (!packInitialized)
         {
@@ -1130,7 +1133,7 @@ sealed class MainWindow : Window
         yes.Click += (_, _) => dialog.Close(true);
         no.Click += (_, _) => dialog.Close(false);
         if (!await dialog.ShowDialog<bool>(this)) return;
-        if (busy) return;
+        if (busy || modsBusy) return;
         busy = true;
         foreach (Control c in operations) c.IsEnabled = false;
         try
@@ -1149,6 +1152,7 @@ sealed class MainWindow : Window
     async Task Build(bool fromSavedState)
     {
         if (busy) return;
+        if (modsBusy) throw new IOException("Wait for mod changes to finish before building or repairing.");
         buildComplete = false;
         if (!fromSavedState)
         {
@@ -1687,7 +1691,7 @@ sealed class MainWindow : Window
     }
     void Logs()
     {
-        SelectNavigation(6);
+        SelectNavigation(7);
         if (details.Parent is Border old) old.Child = null;
         if (buildComplete)
             Page("Logs", "Installation complete",
