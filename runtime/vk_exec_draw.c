@@ -32,6 +32,7 @@
 #include "vk.h"
 #include "vk_exec.h"
 #include "vk_lighting.h"
+#include "vk_mesh_probe.h"
 #include "vk_taa.h"
 #include "platform/platform.h"
 
@@ -2969,6 +2970,56 @@ static int shader_skipped(const GfxShader *sh, uint32_t *last) {
     return skip_on && id == skip_id;
 }
 
+static void mesh_probe_draw(const VkExec *ex, const GfxShader *vs, const GfxShader *fs) {
+    static int enabled = -1, warned;
+    static uint32_t shader;
+    static VkMeshProbe probe = {.selected = -1};
+    if (enabled < 0) {
+        enabled = rt_knob("SKIP_MESH", "0");
+        if (enabled) {
+            const char *mode = cfg_get("TOTK_SKIP_MODE");
+            const char *id = cfg_get("TOTK_SKIP_FS");
+            shader = id && *id ? (uint32_t)strtoul(id, NULL, 16) : 0;
+            if (!shader || !mode || strcmp(mode, "raster")) {
+                rt_log("mesh_probe: SKIP_MESH requires SKIP_FS and SKIP_MODE=raster; disabled");
+                enabled = 0;
+            } else {
+                rt_log("mesh_probe: F7 selects a vertex-buffer group, F9 hides or restores it; shader %08x", shader);
+            }
+        }
+    }
+    if (!enabled) return;
+    uint32_t id;
+    memcpy(&id, gfx_shader_input_id(fs), sizeof id);
+    if (id != shader) return;
+    if (ex->xfb_active || !ex->depth.image || !ex->color[3].image) {
+        skip_raster = 0;
+        return;
+    }
+    uint32_t attributes = gfx_shader_inputs(vs, NULL);
+    int stream_zero = 0;
+    for (int i = 0; i < 16; i++) {
+        if (!(attributes & (1u << i))) continue;
+        va_st a;
+        memcpy(&a, &ex->pipe.vattr[i], sizeof a);
+        if (a.fmt && a.stream == 0 && vk_vertex_format((int)a.fmt, NULL) != VK_FORMAT_UNDEFINED) stream_zero = 1;
+    }
+    uint64_t address = stream_zero && ex->vbuf[0].size ? ex->vbuf[0].address : 0;
+    int before = probe.count;
+    int index = vk_mesh_probe_add(&probe, address);
+    if (index >= 0 && probe.count != before)
+        rt_log("mesh_probe: group %d stream 0 address %#llx size %llu", index + 1,
+               (unsigned long long)address, (unsigned long long)ex->vbuf[0].size);
+    else if (index < 0 && address && !warned) {
+        warned = 1;
+        rt_log("mesh_probe: group limit reached; additional vertex buffers cannot be selected");
+    }
+    if (vk_mesh_probe_step(&probe, ikb_foreground() && ikb_down(KEY_F7)))
+        rt_log("mesh_probe: selected group %d of %d, stream 0 address %#llx",
+               probe.selected + 1, probe.count, (unsigned long long)probe.address[probe.selected]);
+    if (skip_raster && !vk_mesh_probe_selected(&probe, address)) skip_raster = 0;
+}
+
 // TOTK_SHADOW_RES=off (resolution.c): the sun shadow map is the one square depth target drawn with no colour
 // attachment, so dropping those draws leaves it at the value it was cleared to and nothing comes out shadowed. The
 // whole shadow pass is then work the GPU never does.
@@ -3036,6 +3087,7 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     }
     if (!vs || (has_fs && !fs)) return skip_note(SK_SHADER_FAIL);
     if (fs && shader_skipped(fs, &vk_exec_last_fs)) return 0;
+    if (fs) mesh_probe_draw(ex, vs, fs);
     vk_exec_hazard_draw(ex, vs, fs);   // barrier tracking: may restart the pass behind a full barrier
     if (cp_on()) cp_draw(ex, vs, fs);  // PokiNative TOTK_CAM_PROBE (diagnostic)
     if (((vk_taa_on() && vk_taa_need_scene()) || vk_lighting_need_scene()) &&

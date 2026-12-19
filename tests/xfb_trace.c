@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <stdint.h>
 
+#include "../runtime/vk_mesh_probe.h"
 #include "../runtime/vk_xfb_trace.h"
 
 int main(void) {
@@ -25,5 +26,28 @@ int main(void) {
     assert(vk_xfb_trace_tick(&capture, 13, 0) == 0);
     assert(vk_xfb_trace_tick(&capture, 13, 1) == XFB_TRACE_SCHEDULED && capture.first == 14);
     assert(vk_xfb_trace_tick(&capture, 16, 0) == (XFB_TRACE_FRAME | XFB_TRACE_FINISH) && !capture.active);
+
+    VkMeshProbe probe = {.selected = -1};
+    assert(!vk_mesh_probe_step(&probe, 1));
+    assert(vk_mesh_probe_add(&probe, 0) == -1);
+    assert(vk_mesh_probe_add(&probe, 100) == 0);
+    assert(vk_mesh_probe_add(&probe, 200) == 1);
+    assert(vk_mesh_probe_add(&probe, 100) == 0 && probe.count == 2);
+    assert(!vk_mesh_probe_selected(&probe, 100));
+    assert(!vk_mesh_probe_step(&probe, 1));
+    assert(!vk_mesh_probe_step(&probe, 0));
+    assert(vk_mesh_probe_step(&probe, 1));
+    assert(vk_mesh_probe_selected(&probe, 100));
+    assert(!vk_mesh_probe_selected(&probe, 200));
+    assert(!vk_mesh_probe_step(&probe, 1));
+    assert(!vk_mesh_probe_step(&probe, 0));
+    assert(vk_mesh_probe_step(&probe, 1));
+    assert(vk_mesh_probe_selected(&probe, 200));
+    assert(!vk_mesh_probe_step(&probe, 0));
+    assert(vk_mesh_probe_step(&probe, 1));
+    assert(vk_mesh_probe_selected(&probe, 100));
+    for (int i = 2; i < VK_MESH_PROBE_MAX; i++) assert(vk_mesh_probe_add(&probe, (uint64_t)i + 1000) == i);
+    assert(vk_mesh_probe_add(&probe, 9999) == -1);
+    assert(vk_mesh_probe_add(&probe, 100) == 0);
     return 0;
 }

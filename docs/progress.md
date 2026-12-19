@@ -1,5 +1,21 @@
 # Progress
 
+## Add per-buffer player-draw diagnostic (2026-12-19)
+
+- Added the opt-in `SKIP_MESH=1` diagnostic for the existing `SKIP_FS` and `SKIP_MODE=raster` settings. It groups matching scene draws with depth and a fourth color target by stream-0 vertex-buffer address. F7 cycles through groups and F9 hides or restores the selected group; no group is hidden until one is selected. The log records group addresses and selections, and reports the 256-group limit.
+- Changed: `runtime/cfg.c`, `runtime/vk_exec_draw.c`, `runtime/vk_mesh_probe.h`, `tests/xfb_trace.c`, and this entry. The diagnostic is shared by Windows and Linux and is off by default. It does not change FSR or add motion vectors.
+- Verification: focused native trace and group-selection tests passed with an isolated Zig C compiler; both modified runtime C files compiled with the repository's Windows syntax-check defines and available dependency headers. `python tools/check_content.py` and `git diff --check` passed. The repository-wide `python tools/check_compile.py` could not run because `clang` is not on PATH.
+- Limitations: no rebuilt game or GPU validation was available. A buffer group can contain several draws or objects, addresses can be reused or change between runs, and the diagnostic does not establish previous-frame correspondence. F7 can also operate other enabled diagnostics. No visual highlight, ghosting fix, or displayed-pacing measurement is provided.
+- Next: rebuild, set `SKIP_FS=a95d83ce`, `SKIP_MODE=raster`, and `SKIP_MESH=1` in the game ini, disable `XFB_TRACE`, then use F9 and F7 to find which group hides player parts; share the `mesh_probe:` log lines and observations. Remove those settings after testing.
+
+## Identify a candidate player shader for FSR 3 motion vectors (2026-12-19)
+
+- The maintainer captured two pairs of consecutive frames with the existing transform-feedback trace. Each pair retained the same recorded draw-stream keys and stream-0 addresses; neither capture dropped ranges or omitted lines. Using the existing F9 rasterization diagnostic with fragment shader `a95d83ce`, the maintainer reported that the player or parts of the player disappeared.
+- Changed: this entry only. No renderer or frame-generation behavior changed.
+- Verification: inspected the supplied trace and compared draw-stream metadata within each frame pair. The subsequent log confirms `SKIP_FS=a95d83ce`, `SKIP_MODE=raster`, and F9 toggles off and back on.
+- Limitations: a shared shader can affect multiple objects; this does not identify a particular player mesh or establish that buffer addresses and positions correspond across scene changes. The test did not measure displayed-frame pacing or prove the cause of ghosting.
+- Next: add and validate an opt-in diagnostic that isolates individual candidate meshes, then use it to identify player draws and verify previous-frame correspondence before implementing motion vectors.
+
 ## Restore Linux Home Play button (#154) (2026-12-18)
 
 - Confirmed the 0.7.5 Linux Home page only created its primary button when the game was absent. The build-completion page had a separate Play button, explaining why Play appeared after a build but disappeared on Home. Home now shows Play for an existing executable and routes it through the existing game-start checks; Set up now remains available before installation.
