@@ -2,6 +2,8 @@
 
 ![PokiNative](docs/images/pokinative-logo.png)
 
+# WARNING TO ALL PLAYERS! DO NOT RUN CODE IF YOU DONT UNDERSTAND ITS AFFECTS!!! You assume the risk of following or running code posted by strangers on Github issues postings, The contributors or maintainer may ask you to apply targeted fixes to your configuration .ini file but we will never ask you to download files or run powershell commands without building a rapport first, 99 percent of the time we will push fixes to the games code and ask you to either download a test version we made through github actions or a fresh release which you can verify on this projects page first, again we will not redirect you to external sites or ask you to run code on your machine!!! 
+
 # Read the following before install or if you have any questions, it may solve your issue and clarify the projects goals,limitations and its future
 ## Join the discussion on [github!](https://github.com/privacymatters42069-del/PokiNative/discussions) or post an issue [here](https://github.com/privacymatters42069-del/PokiNative/issues)
 
@@ -12,7 +14,7 @@
 
 **Quick start:** Use your own `.XCI`,`.NSP` or `.NUP`, the 4.0.0 update only (no other update works), and `prod.keys`; build with PokiNative's launcher or RecompLauncher.
 
-# Thank you all for 19,000+ downloads and 100 stars on Github, over 350 players in the last 90 days and 150 player reports on recomplauncher with 2.5k saves, Its so exciting and so fulfilling to know we all are enjoying Paldea, hopefully soon we can all enjoy it together! :) 
+# Thank you all for 20,000+ downloads and 100 stars on Github, over 400 players in the last 90 days and 185 player reports on recomplauncher with 2.5k+ saves, Its so exciting and so fulfilling to know we all are enjoying Paldea, hopefully soon we can all enjoy it together! :) 
 
 </div>
 
