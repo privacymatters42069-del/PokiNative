@@ -8,7 +8,7 @@
     <AssemblyTitle>PokiNative Launcher</AssemblyTitle>
     <Product>PokiNative Launcher</Product>
     <RootNamespace>PokiNativeLinux</RootNamespace>
-    <Version>0.7.5</Version>
+    <Version>0.7.7</Version>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
     <InvariantGlobalization>false</InvariantGlobalization>
