@@ -66,6 +66,8 @@ For a **new game**, leave Render scale at **1920×1080 through character creatio
 
 Settings has a separate **Keep hot memory active** compatibility switch. On writes `hot_cool = 0`; off restores the runtime's `hot_cool = 300` default. It is independent of the existing immediate GPU submission option. Keeping hot chunks active may reduce performance over longer play; Steam Deck gameplay has not been checked with this option.
 
+For black characters or scenery, the experimental Windows-reported **AMD black geometry workaround** is also available under **Settings > Compatibility** and **F1 > Advanced > Vulkan**. It is off by default and writes `vk_static_color = 1` when enabled. After updating and rebuilding, save the setting and restart; check the game log for `static blend and color write masks enabled`. Turn it off and restart to undo it. It may increase pipeline warm-up time; Linux and Steam Deck gameplay have not been tested with it.
+
 The launcher carries optional **AMD FSR 2** and a separate window-sized output switch. Its Vulkan implementation and shaders are in the source payload; no separate FSR download is needed. Steam Deck gameplay with FSR 2 still needs testing.
 
 Settings offers separate **Ambient occlusion** and **Indirect light** levels (0 off, 1–3 quality levels), both off by default. They add screen-space contact shadowing and a simple visible-colour bounce before the HUD, using host Vulkan images outside the game's unchanged pools. Linux gameplay and GPU performance remain untested.

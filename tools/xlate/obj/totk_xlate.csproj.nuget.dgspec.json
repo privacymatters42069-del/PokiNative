@@ -1,21 +1,21 @@
 {
   "format": 1,
   "restore": {
-    "/Users/harley/Downloads/PokiNative/tools/xlate/totk_xlate.csproj": {}
+    "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\xlate\\totk_xlate.csproj": {}
   },
   "projects": {
-    "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Common/Ryujinx.Common.csproj": {
+    "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Common\\Ryujinx.Common.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Common/Ryujinx.Common.csproj",
+        "projectUniqueName": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Common\\Ryujinx.Common.csproj",
         "projectName": "Ryujinx.Common",
-        "projectPath": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Common/Ryujinx.Common.csproj",
-        "packagesPath": "/Users/harley/.nuget/packages/",
-        "outputPath": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Common/obj/",
+        "projectPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Common\\Ryujinx.Common.csproj",
+        "packagesPath": "C:\\Users\\Admin\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Common\\obj\\",
         "projectStyle": "PackageReference",
         "centralPackageVersionsManagementEnabled": true,
         "configFilePaths": [
-          "/Users/harley/.nuget/NuGet/NuGet.Config"
+          "C:\\Users\\Admin\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net10.0"
@@ -40,7 +40,7 @@
           "auditLevel": "low",
           "auditMode": "all"
         },
-        "SdkAnalysisLevel": "11.0.100"
+        "SdkAnalysisLevel": "10.0.400"
       },
       "frameworks": {
         "net10.0": {
@@ -137,22 +137,12 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
-          "downloadDependencies": [
-            {
-              "name": "Microsoft.AspNetCore.App.Ref",
-              "version": "[10.0.15, 10.0.15]"
-            },
-            {
-              "name": "Microsoft.NETCore.App.Ref",
-              "version": "[10.0.15, 10.0.15]"
-            }
-          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/11.0.100/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.404/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.CSharp": "(,4.7.32767]",
             "Microsoft.VisualBasic": "(,10.4.32767]",
@@ -430,18 +420,18 @@
         }
       }
     },
-    "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Graphics.Shader/Ryujinx.Graphics.Shader.csproj": {
+    "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Graphics.Shader\\Ryujinx.Graphics.Shader.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Graphics.Shader/Ryujinx.Graphics.Shader.csproj",
+        "projectUniqueName": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Graphics.Shader\\Ryujinx.Graphics.Shader.csproj",
         "projectName": "Ryujinx.Graphics.Shader",
-        "projectPath": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Graphics.Shader/Ryujinx.Graphics.Shader.csproj",
-        "packagesPath": "/Users/harley/.nuget/packages/",
-        "outputPath": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Graphics.Shader/obj/",
+        "projectPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Graphics.Shader\\Ryujinx.Graphics.Shader.csproj",
+        "packagesPath": "C:\\Users\\Admin\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Graphics.Shader\\obj\\",
         "projectStyle": "PackageReference",
         "centralPackageVersionsManagementEnabled": true,
         "configFilePaths": [
-          "/Users/harley/.nuget/NuGet/NuGet.Config"
+          "C:\\Users\\Admin\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net10.0"
@@ -454,11 +444,11 @@
             "framework": "net10.0",
             "targetAlias": "net10.0",
             "projectReferences": {
-              "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Common/Ryujinx.Common.csproj": {
-                "projectPath": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Common/Ryujinx.Common.csproj"
+              "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Common\\Ryujinx.Common.csproj": {
+                "projectPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Common\\Ryujinx.Common.csproj"
               },
-              "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Spv.Generator/Spv.Generator.csproj": {
-                "projectPath": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Spv.Generator/Spv.Generator.csproj"
+              "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Spv.Generator\\Spv.Generator.csproj": {
+                "projectPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Spv.Generator\\Spv.Generator.csproj"
               }
             }
           }
@@ -473,7 +463,7 @@
           "auditLevel": "low",
           "auditMode": "all"
         },
-        "SdkAnalysisLevel": "11.0.100"
+        "SdkAnalysisLevel": "10.0.400"
       },
       "frameworks": {
         "net10.0": {
@@ -548,22 +538,12 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
-          "downloadDependencies": [
-            {
-              "name": "Microsoft.AspNetCore.App.Ref",
-              "version": "[10.0.15, 10.0.15]"
-            },
-            {
-              "name": "Microsoft.NETCore.App.Ref",
-              "version": "[10.0.15, 10.0.15]"
-            }
-          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/11.0.100/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.404/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.CSharp": "(,4.7.32767]",
             "Microsoft.VisualBasic": "(,10.4.32767]",
@@ -841,18 +821,18 @@
         }
       }
     },
-    "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Spv.Generator/Spv.Generator.csproj": {
+    "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Spv.Generator\\Spv.Generator.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Spv.Generator/Spv.Generator.csproj",
+        "projectUniqueName": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Spv.Generator\\Spv.Generator.csproj",
         "projectName": "Spv.Generator",
-        "projectPath": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Spv.Generator/Spv.Generator.csproj",
-        "packagesPath": "/Users/harley/.nuget/packages/",
-        "outputPath": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Spv.Generator/obj/",
+        "projectPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Spv.Generator\\Spv.Generator.csproj",
+        "packagesPath": "C:\\Users\\Admin\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Spv.Generator\\obj\\",
         "projectStyle": "PackageReference",
         "centralPackageVersionsManagementEnabled": true,
         "configFilePaths": [
-          "/Users/harley/.nuget/NuGet/NuGet.Config"
+          "C:\\Users\\Admin\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net10.0"
@@ -877,7 +857,7 @@
           "auditLevel": "low",
           "auditMode": "all"
         },
-        "SdkAnalysisLevel": "11.0.100"
+        "SdkAnalysisLevel": "10.0.400"
       },
       "frameworks": {
         "net10.0": {
@@ -952,22 +932,12 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
-          "downloadDependencies": [
-            {
-              "name": "Microsoft.AspNetCore.App.Ref",
-              "version": "[10.0.15, 10.0.15]"
-            },
-            {
-              "name": "Microsoft.NETCore.App.Ref",
-              "version": "[10.0.15, 10.0.15]"
-            }
-          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/11.0.100/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.404/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.CSharp": "(,4.7.32767]",
             "Microsoft.VisualBasic": "(,10.4.32767]",
@@ -1245,17 +1215,17 @@
         }
       }
     },
-    "/Users/harley/Downloads/PokiNative/tools/xlate/totk_xlate.csproj": {
+    "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\xlate\\totk_xlate.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/Users/harley/Downloads/PokiNative/tools/xlate/totk_xlate.csproj",
+        "projectUniqueName": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\xlate\\totk_xlate.csproj",
         "projectName": "totk_xlate",
-        "projectPath": "/Users/harley/Downloads/PokiNative/tools/xlate/totk_xlate.csproj",
-        "packagesPath": "/Users/harley/.nuget/packages/",
-        "outputPath": "/Users/harley/Downloads/PokiNative/tools/xlate/obj/",
+        "projectPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\xlate\\totk_xlate.csproj",
+        "packagesPath": "C:\\Users\\Admin\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\xlate\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "/Users/harley/.nuget/NuGet/NuGet.Config"
+          "C:\\Users\\Admin\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net10.0"
@@ -1268,11 +1238,11 @@
             "framework": "net10.0",
             "targetAlias": "net10.0",
             "projectReferences": {
-              "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Common/Ryujinx.Common.csproj": {
-                "projectPath": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Common/Ryujinx.Common.csproj"
+              "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Common\\Ryujinx.Common.csproj": {
+                "projectPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Common\\Ryujinx.Common.csproj"
               },
-              "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Graphics.Shader/Ryujinx.Graphics.Shader.csproj": {
-                "projectPath": "/Users/harley/Downloads/PokiNative/tools/vendor/ryujinx/src/Ryujinx.Graphics.Shader/Ryujinx.Graphics.Shader.csproj"
+              "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Graphics.Shader\\Ryujinx.Graphics.Shader.csproj": {
+                "projectPath": "C:\\Users\\Admin\\Documents\\GitHub\\PokiNative-git\\tools\\vendor\\ryujinx\\src\\Ryujinx.Graphics.Shader\\Ryujinx.Graphics.Shader.csproj"
               }
             }
           }
@@ -1287,7 +1257,7 @@
           "auditLevel": "low",
           "auditMode": "all"
         },
-        "SdkAnalysisLevel": "11.0.100"
+        "SdkAnalysisLevel": "10.0.400"
       },
       "frameworks": {
         "net10.0": {
@@ -1304,26 +1274,12 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
-          "downloadDependencies": [
-            {
-              "name": "Microsoft.AspNetCore.App.Ref",
-              "version": "[10.0.15, 10.0.15]"
-            },
-            {
-              "name": "Microsoft.NETCore.App.Host.osx-arm64",
-              "version": "[10.0.15, 10.0.15]"
-            },
-            {
-              "name": "Microsoft.NETCore.App.Ref",
-              "version": "[10.0.15, 10.0.15]"
-            }
-          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/11.0.100/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.404/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.CSharp": "(,4.7.32767]",
             "Microsoft.VisualBasic": "(,10.4.32767]",

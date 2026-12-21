@@ -41,6 +41,8 @@ partial class MainForm : Form
                                            Text = "Compatibility mode (try it if the game crashes after the character creation)" };
     readonly CheckBox keepHotMemory = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Card,
                                            Text = "Keep hot memory active (try if compatibility mode does not help)" };
+    readonly CheckBox staticColor = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Card,
+                                           Text = "AMD black geometry workaround" };
     readonly CheckBox noExclusives = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Card,
                                            Text = "No version exclusives (the other edition's wild Pokémon spawn here too)" };
     readonly CheckBox noTradeEvo = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Card,
@@ -73,6 +75,9 @@ partial class MainForm : Form
         9.5f, muted: true);
     readonly Label compatibilityNote = Theme.Label(
         "Keep hot memory active sets hot_cool = 0; turning it off restores 300. It may reduce performance over longer play.",
+        9.5f, muted: true);
+    readonly Label staticColorNote = Theme.Label(
+        "Fixes the all black gemotery pass, where the player and terrain is all black for AMD GPU users. Experimental; may not work on every GPU.",
         9.5f, muted: true);
     readonly Label resizableBarNote = Theme.Label(
         "Resizable BAR can improve PokiNative performance on supported PCs. In your motherboard's UEFI/BIOS, enable "
@@ -729,6 +734,10 @@ partial class MainForm : Form
         compatibilityNote.MaximumSize = new Size(560, 0);
         compatibilityNote.AutoSize = true;
         SettingRow(grid, "", compatibilityNote);
+        SettingRow(grid, "", staticColor);
+        staticColorNote.MaximumSize = new Size(560, 0);
+        staticColorNote.AutoSize = true;
+        SettingRow(grid, "", staticColorNote);
         resizableBarNote.MaximumSize = new Size(560, 0);
         resizableBarNote.AutoSize = true;
         SettingRow(grid, "Resizable BAR", resizableBarNote);
@@ -1592,10 +1601,11 @@ partial class MainForm : Form
         replayAsync.Checked = ((built ? ini.Get("replay_async") : null) ?? "0") == "1";
         safeSubmit.Checked = (built ? ini.Get("submit_defer") : null) == "0";
         keepHotMemory.Checked = (built ? ini.Get("hot_cool") : null) == "0";
+        staticColor.Checked = (built ? ini.Get("vk_static_color") : null) == "1";
         noExclusives.Checked = (built ? ini.Get("no_exclusives") : null) == "1";
         noTradeEvo.Checked = (built ? ini.Get("no_trade_evo") : null) == "1";
         sharpness.Value = int.TryParse(built ? ini.Get("sharpness") : null, out int s) ? Math.Clamp(s, 0, 100) : 80;
-        foreach (Control c in new Control[] { fullscreen, windowSize, fpsLimit, present, opMode, upscaler, antiAliasing, addDlss, dlssModel, frameGen, addStreamline, fsr3FrameGen, overlay, population, peopleShown, peopleDetail, pokemonDetail, ao, indirectLight, noExclusives, noTradeEvo, shadowRes, stutter, runAhead, replayAsync, safeSubmit, keepHotMemory, sharpness, performancePreset, applyPerformancePreset, saveSettings })
+        foreach (Control c in new Control[] { fullscreen, windowSize, fpsLimit, present, opMode, upscaler, antiAliasing, addDlss, dlssModel, frameGen, addStreamline, fsr3FrameGen, overlay, population, peopleShown, peopleDetail, pokemonDetail, ao, indirectLight, noExclusives, noTradeEvo, shadowRes, stutter, runAhead, replayAsync, safeSubmit, keepHotMemory, staticColor, sharpness, performancePreset, applyPerformancePreset, saveSettings })
             c.Enabled = built;
         defaultSettings.Enabled = built;
         UpdateAntiAliasingEnabled();
@@ -1641,6 +1651,7 @@ partial class MainForm : Form
         replayAsync.Checked = false;
         safeSubmit.Checked = false;
         keepHotMemory.Checked = false;
+        staticColor.Checked = false;
         Select(performancePreset, "Balanced", "Balanced");
         loadingGame = false;
 
@@ -1824,6 +1835,7 @@ partial class MainForm : Form
             ini.SetDefault("performance", "readback_guard", guard, guard == "0");
             ini.SetDefault("compatibility", "submit_defer", safeSubmit.Checked ? "0" : "1", safeSubmit.Checked);
             ini.SetDefault("compatibility", "hot_cool", keepHotMemory.Checked ? "0" : "300", keepHotMemory.Checked);
+            ini.SetDefault("compatibility", "vk_static_color", staticColor.Checked ? "1" : "0", staticColor.Checked);
             ini.SetDefault("performance", "run_ahead", Value(runAhead), Value(runAhead) != "0");
             ini.SetDefault("performance", "replay_async", replayAsync.Checked ? "1" : "0", replayAsync.Checked);
             string? warning = ini.SaveWithSettingsLog(Path.Combine(Builder.Root(targetBox.Text), "launcher.log"));

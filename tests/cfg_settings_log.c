@@ -53,12 +53,14 @@ int main(void) {
     _putenv_s("TOTK_OUTPUT_RES", "");
     _putenv_s("TOTK_VK_PRESENT", "");
     _putenv_s("TOTK_LOGGING", "");
+    _putenv_s("TOTK_VK_STATIC_COLOR", "");
 #else
     unsetenv("TOTK_FPS_LIMIT");
     unsetenv("TOTK_SHADOW_RES");
     unsetenv("TOTK_OUTPUT_RES");
     unsetenv("TOTK_VK_PRESENT");
     unsetenv("TOTK_LOGGING");
+    unsetenv("TOTK_VK_STATIC_COLOR");
 #endif
     profile = 0;
     settings_log_ready = 1;
@@ -66,6 +68,7 @@ int main(void) {
     CHECK(strstr(output, "FPS_LIMIT = 60 (default; matches default; default 60; live)"));
     CHECK(strstr(output, "SHADOW_RES = 0 (default; matches default; default 0; restart required"));
     CHECK(strstr(output, "OUTPUT_RES = 1920x1080 (default; matches default"));
+    CHECK(!cfg_bool("TOTK_VK_STATIC_COLOR"));
     used = 0; output[0] = 0;
     cfg_set("TOTK_SHADOW_RES", "2048");
     CHECK(strstr(output, "changed SHADOW_RES = 2048 (config/menu; differs from default; default 0; restart required"));
@@ -96,10 +99,30 @@ int main(void) {
     CHECK(cfg_reset(&key, 1) == 1);
     CHECK(strstr(output, "settings: startup/current configuration"));
 
-    ini_text = strdup("; pokinative_config_version = 0\n[display]\nvolume = 75\n");
+    ini_text = strdup("; pokinative_config_version = 0\n[compatibility]\nvk_static_color = 1\n[display]\nvolume = 75\n");
+    used = 0; output[0] = 0;
     CHECK(cfg_load("test.ini"));
+    CHECK(cfg_bool("TOTK_VK_STATIC_COLOR"));
+    CHECK(!strstr(output, "unknown key"));
+    log_setting("VK_STATIC_COLOR", "snapshot");
+    CHECK(strstr(output, "VK_STATIC_COLOR = 1 (config/menu; differs from default; default 0; restart required"));
+#ifdef _WIN32
+    _putenv_s("TOTK_VK_STATIC_COLOR", "0");
+#else
+    setenv("TOTK_VK_STATIC_COLOR", "0", 1);
+#endif
+    CHECK(!cfg_bool("TOTK_VK_STATIC_COLOR"));
+#ifdef _WIN32
+    _putenv_s("TOTK_VK_STATIC_COLOR", "");
+#else
+    unsetenv("TOTK_VK_STATIC_COLOR");
+#endif
+    CHECK(cfg_bool("TOTK_VK_STATIC_COLOR"));
+    cfg_set("TOTK_VK_STATIC_COLOR", "0");
+    CHECK(!cfg_bool("TOTK_VK_STATIC_COLOR"));
     cfg_set("TOTK_VOLUME", "80");
     CHECK(cfg_save_to("test.ini"));
+    CHECK(strstr(ini_text, "[compatibility]\nvk_static_color = 0\n"));
     CHECK(strstr(ini_text, "; pokinative_config_version = 1"));
     CHECK(!strstr(ini_text, "; pokinative_config_version = 0"));
     cfg_set("TOTK_VOLUME", "90");

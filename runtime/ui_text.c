@@ -349,6 +349,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_VK_DYN_A2C] = "Dynamic alpha to coverage",
     [UI_MENU_VK_DYN_A2C_DESC] = "Forces dynamic alpha to coverage on or off. Default: off on AMD's driver for RDNA 2 and "
                                 "older, which draws characters black with it, on elsewhere.",
+    [UI_MENU_VK_STATIC_COLOR] = "AMD black geometry workaround",
+    [UI_MENU_VK_STATIC_COLOR_DESC] = "Fixes the all black gemotery pass, where the player and terrain is all black for AMD GPU users. Experimental; may not work on every GPU.",
     [UI_MENU_VK_SUBGROUP_PIN] = "Pin subgroup size", [UI_MENU_VK_SUBGROUP_PIN_DESC] = "Fixes the shader subgroup size.",
     [UI_MENU_TRACE] = "Performance log", [UI_MENU_TRACE_DESC] = "Writes frame timings to a file.",
     [UI_MENU_FLIGHT] = "Flight recorder",
@@ -741,6 +743,8 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_VK_DYN_A2C_DESC] = "Принудительно включает или выключает динамический alpha to coverage. По умолчанию "
                                 "выключен на драйвере AMD для RDNA 2 и старше, где с ним персонажи чёрные, и включён "
                                 "на остальных.",
+    [UI_MENU_VK_STATIC_COLOR] = "Исправление чёрной геометрии AMD",
+    [UI_MENU_VK_STATIC_COLOR_DESC] = "Исправляет полностью чёрную геометрию, из-за которой персонаж и местность становятся чёрными на GPU AMD. Экспериментально; может помочь не на всех GPU.",
     [UI_MENU_VK_SUBGROUP_PIN] = "Фиксировать размер подгруппы",
     [UI_MENU_VK_SUBGROUP_PIN_DESC] = "Фиксирует размер подгруппы шейдера.",
     [UI_MENU_TRACE] = "Журнал производительности", [UI_MENU_TRACE_DESC] = "Пишет время кадров в файл.",

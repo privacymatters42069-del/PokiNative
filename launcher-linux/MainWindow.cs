@@ -1379,6 +1379,7 @@ sealed partial class MainWindow : Window
         var noTradeEvo = new CheckBox { Content = "Trade evolutions without trading", IsChecked = ini.Get("no_trade_evo") == "1" };
         var safeSubmit = new CheckBox { Content = "Submit GPU work immediately (compatibility)", IsChecked = ini.Get("submit_defer") == "0" };
         var keepHotMemory = new CheckBox { Content = "Keep hot memory active (compatibility)", IsChecked = ini.Get("hot_cool") == "0" };
+        var staticColor = new CheckBox { Content = "AMD black geometry workaround", IsChecked = ini.Get("vk_static_color") == "1" };
         bool fsr3Active = ini.Get("fsr3") == "1";
         var fsr2 = new CheckBox { Content = "AMD FSR 2 (temporal anti-aliasing)",
             IsChecked = ini.Get("fsr2") == "1" && !fsr3Active };
@@ -1417,6 +1418,7 @@ sealed partial class MainWindow : Window
             noTradeEvo.IsChecked = false;
             safeSubmit.IsChecked = false;
             keepHotMemory.IsChecked = false;
+            staticColor.IsChecked = false;
             fsr2.IsChecked = false;
             fsr2Window.IsChecked = false;
             fsr3.IsChecked = false;
@@ -1424,7 +1426,7 @@ sealed partial class MainWindow : Window
             fsr3FrameGen.SelectedIndex = 0;
             size.IsEnabled = true;
         }
-        foreach (var option in new[] { handheld, fullscreen, noExclusives, noTradeEvo, safeSubmit, keepHotMemory,
+        foreach (var option in new[] { handheld, fullscreen, noExclusives, noTradeEvo, safeSubmit, keepHotMemory, staticColor,
                      fsr2, fsr2Window, fsr3, fsr3Window })
             StyleOption(option);
         fsr2.IsCheckedChanged += (_, _) => fsr2Window.IsEnabled = fsr2.IsChecked == true;
@@ -1452,7 +1454,7 @@ sealed partial class MainWindow : Window
                     keepHotMemory.IsChecked == true, (string)renderScale.SelectedItem!,
                     (string)runAhead.SelectedItem!, replayAsync.IsChecked == true,
                     fsr3.IsChecked == true, fsr3Window.IsChecked == true,
-                    fsr3FrameGen: fsr3FrameGen.SelectedIndex == 1);
+                    fsr3FrameGen: fsr3FrameGen.SelectedIndex == 1, staticColor: staticColor.IsChecked == true);
             state.Colour = (string)colour.SelectedItem!;
             state.Save();
             ApplyEdition();
@@ -1498,8 +1500,10 @@ sealed partial class MainWindow : Window
             Text("Run-ahead", 14), runAhead,
             Text("Holds up to N GPU submissions in flight where the game waits for the display each frame; the game's Advanced tab changes it too.", 13, "#B9AECF"),
             replayAsync,
-            safeSubmit, keepHotMemory,
+            Text("Compatibility", 14), safeSubmit, keepHotMemory,
             Text("Keep hot memory active sets hot_cool = 0; turning it off restores 300. It may reduce performance over longer play.", 13, "#B9AECF"),
+            staticColor,
+            Text("Fixes the all black gemotery pass, where the player and terrain is all black for AMD GPU users. Experimental; may not work on every GPU.", 13, "#B9AECF"),
             noExclusives, noTradeEvo,
             Text("Launcher colour", 14), colour,
             settingsActions)));

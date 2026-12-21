@@ -1,5 +1,21 @@
 # Progress
 
+## Add AMD black geometry switches (#155) (2026-12-21)
+
+- Added **AMD black geometry workaround** under F1 **Advanced > Vulkan** and both launchers' **Settings > Compatibility**, with the requested explanation and an experimental warning. All three use `vk_static_color`, remain off by default, and require a game restart. Default settings disables it.
+- Changed: `runtime/ui/menu.cpp`, `runtime/ui_text.c`, `runtime/ui_text.h`, `launcher/MainForm.cs`, `launcher-linux/MainWindow.cs`, `launcher-linux/Services.cs`, `launcher-linux/SelfCheck.cs`, `docs/launcher.md`, `docs/launcher-linux.md`, `docs/docs/launcher-linux.md`, and this entry.
+- Verification: Windows and Linux launcher Release builds passed without warnings; the Linux self-check passed 63 checks including enabling and disabling this setting. An isolated Windows Forms test with a synthetic installation verified default, enable, reload and reset. The Linux launcher UI smoke test passed on Windows. The F1 menu and localized text compiled with Zig's C/C++ compiler; `python tools/check_launcher.py` and `python tools/check_content.py` passed.
+- Limitations: no rebuilt game, affected AMD GPU, real Linux or Steam Deck session, or in-game F1 visual test was available. The workaround remains experimental and may not fix every GPU or driver.
+- Next: update and rebuild, enable the switch in either launcher or F1, restart, and confirm whether colour returns on the affected RX 9060 XT.
+
+## Add opt-in static colour workaround (#155) (2026-12-21)
+
+- Added `vk_static_color = 1` as a restart-required compatibility setting. It moves blend enable, blend equations and colour write masks from dynamic state into existing graphics pipeline keys and creation state. The default remains off. An issue commenter reported this workaround restored colour on an RX 9070 XT; the original RX 9060 XT report has not yet confirmed it.
+- Changed: `runtime/cfg.c`, `runtime/vk_pipeline.c`, `tests/cfg_settings_log.c`, `docs/launcher.md`, `docs/launcher-linux.md`, `docs/docs/launcher-linux.md`, and this entry. The runtime setting is shared by Windows and Linux; neither launcher UI changed.
+- Verification: the native configuration test passed for the default, INI enable, environment override, logging and disabling/saving. Zig's C compiler compiled both changed runtime sources with the Windows build defines and available dependency headers. `python tools/check_launcher.py`, `python tools/check_content.py`, and targeted `git diff --check` passed. The repository-wide `python tools/check_compile.py` could not run because `clang` is not on PATH.
+- Limitations: no rebuilt game, affected GPU, Vulkan validation or gameplay was available. This is an opt-in workaround, not a confirmed root cause or guaranteed fix; extra pipeline variants may increase warm-up time or stutter. Linux and Steam Deck are untested.
+- Next: update and rebuild the game, set `vk_static_color = 1` under `[compatibility]` in `build/game/pokinative.ini`, restart, and check the log and whether colour returns on the affected RX 9060 XT. Set it to `0` and restart to undo the workaround.
+
 ## Add per-buffer player-draw diagnostic (2026-12-19)
 
 - Added the opt-in `SKIP_MESH=1` diagnostic for the existing `SKIP_FS` and `SKIP_MODE=raster` settings. It groups matching scene draws with depth and a fourth color target by stream-0 vertex-buffer address. F7 cycles through groups and F9 hides or restores the selected group; no group is hidden until one is selected. The log records group addresses and selections, and reports the 256-group limit.

@@ -369,6 +369,7 @@ static class SelfCheck
             Check(ini.Get("operation_mode") == "handheld" && ini.Get("vk_present") == "fifo" &&
                 ini.Get("perf_overlay") == "fps" && ini.Get("gpu_name") == "Synthetic GPU" &&
                 ini.Get("submit_defer") == "0" && ini.Get("hot_cool") == "0" &&
+                ini.Get("vk_static_color") == null &&
                 ini.Get("readback_guard") == null && ini.Get("fps_limit") == null &&
                 ini.Get("acquire_ahead") == null && ini.Get("core_lazy") == null &&
                 ini.Get("run_ahead") == null && ini.Get("replay_async") == null &&
@@ -385,6 +386,10 @@ static class SelfCheck
             Install.SaveSettings(install, "60", "1280x800", true, "fsr", "fifo", "fps",
                 gpu: "Synthetic GPU", safeSubmit: true, keepHotMemory: true, outputRes: "800x450");
             Check(File.ReadAllText(settingsLog) == firstSettingsLog, "unchanged settings do not add log entries");
+            Install.SaveSettings(install, "60", "1280x800", true, "fsr", "fifo", "fps", staticColor: true);
+            Check(new Ini(iniPath).Get("vk_static_color") == "1", "AMD black geometry workaround can be enabled");
+            Install.SaveSettings(install, "60", "1280x800", true, "fsr", "fifo", "fps");
+            Check(new Ini(iniPath).Get("vk_static_color") == "0", "AMD black geometry workaround can be disabled again");
             var logFailure = new Ini(iniPath);
             logFailure.Set("display", "shadow_res", "2048");
             string? warning = logFailure.SaveWithSettingsLog(install);
