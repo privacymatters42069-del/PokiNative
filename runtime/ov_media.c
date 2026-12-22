@@ -33,14 +33,36 @@ static int valid_format(int rate, int channels) {
            (channels == 1 || channels == 2);
 }
 
-// Returns the decoder with its use lock held.
+// Returns the decoder with its use lock held. An unknown decoder in a rerun (rewind_rerun) is recreated
+// as 48 kHz mono - the registry is host state and dies with the capturing process, and the captured
+// decoder object carries no recoverable parameters (run 62 died on the first decode after the rebirth;
+// the game's own re-inits that followed measured 48 kHz 1-channel, run 63's stereo guess made 95
+// buffer-too-small decodes, mono made none). A normal boot keeps the hard fatal: an unknown decoder
+// there is a real bug.
+static OpusDecoder *opus_new(int rate, int channels);
 static Decoder *acquire(uint64_t guest, const char *fn) {
     plat_mutex_lock_shared(&lock);
     Decoder *d = decoders;
     while (d && d->guest != guest) d = d->next;
     if (d) plat_mutex_lock(&d->use);
     plat_mutex_unlock_shared(&lock);
-    if (!d) rt_fatal("nn::codec::%s: unknown hardware Opus decoder %#llx", fn, (unsigned long long)guest);
+    if (!d) {
+        if (!rewind_rerun() && !rewind_replaying())
+            rt_fatal("nn::codec::%s: unknown hardware Opus decoder %#llx", fn, (unsigned long long)guest);
+        rt_log("nn::codec::%s: unknown hardware Opus decoder %#llx in a rerun - recreated as 48 kHz mono",
+               fn, (unsigned long long)guest);
+        d = calloc(1, sizeof *d);
+        if (!d) rt_fatal("nn::codec: decoder allocation");
+        plat_mutex_init(&d->use);
+        d->guest = guest;
+        d->dec = opus_new(48000, 1);
+        d->rate = 48000;
+        d->channels = 1;
+        plat_mutex_lock(&lock);
+        d->next = decoders;
+        decoders = d;
+        plat_mutex_unlock(&lock);
+    }
     return d;
 }
 
@@ -103,7 +125,16 @@ static void ov_finalize(Cpu *c) {
     plat_mutex_lock(&lock);
     Decoder **p = &decoders;
     while (*p && (*p)->guest != guest) p = &(*p)->next;
-    if (!*p) rt_fatal("nn::codec::FinalizeHardwareOpusDecoder: unknown decoder %#llx", (unsigned long long)guest);
+    if (!*p) {
+        if (rewind_rerun() || rewind_replaying()) {   // the registry is host state: a rerun's Finalize of a
+                                                      // decoder the capture process owned is expected (log and go)
+            plat_mutex_unlock(&lock);
+            rt_log("nn::codec::FinalizeHardwareOpusDecoder: unknown decoder %#llx in a rerun - ignored",
+                   (unsigned long long)guest);
+            return;
+        }
+        rt_fatal("nn::codec::FinalizeHardwareOpusDecoder: unknown decoder %#llx", (unsigned long long)guest);
+    }
     Decoder *d = *p;
     plat_mutex_lock(&d->use);   // a decode in flight finishes first; the registry lock keeps new ones out
     *p = d->next;

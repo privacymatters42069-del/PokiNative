@@ -139,3 +139,39 @@ void sha256(const void *data, size_t n, uint8_t out[32]) {
     sha256_update(&s, data, n);
     sha256_final(&s, out);
 }
+
+// CRC-32/ISO-HDLC. Row k includes the effect of k trailing zero bytes.
+static uint32_t crc_table[8][256];
+static int crc_table_ready;
+
+static void crc_table_init(void) {
+    int expected = 0;
+    if (!__atomic_compare_exchange_n(&crc_table_ready, &expected, 1, 0,
+                                     __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
+        while (__atomic_load_n(&crc_table_ready, __ATOMIC_ACQUIRE) != 2) {}
+        return;
+    }
+    for (uint32_t i = 0; i < 256; i++) {
+        uint32_t c = i;
+        for (int row = 0; row < 8; ++row) {
+            for (int k = 0; k < 8; k++) c = (c & 1) ? 0xedb88320u ^ (c >> 1) : c >> 1;
+            crc_table[row][i] = c;
+        }
+    }
+    __atomic_store_n(&crc_table_ready, 2, __ATOMIC_RELEASE);
+}
+
+uint32_t rt_crc32(const void *p, uint64_t n, uint32_t crc) {
+    if (__atomic_load_n(&crc_table_ready, __ATOMIC_ACQUIRE) != 2) crc_table_init();
+    crc = ~crc;
+    const uint8_t *b = p;
+    while (n >= 8) {
+        crc = crc_table[7][(uint8_t)crc ^ b[0]] ^ crc_table[6][(uint8_t)(crc >> 8) ^ b[1]] ^
+              crc_table[5][(uint8_t)(crc >> 16) ^ b[2]] ^ crc_table[4][(crc >> 24) ^ b[3]] ^
+              crc_table[3][b[4]] ^ crc_table[2][b[5]] ^ crc_table[1][b[6]] ^ crc_table[0][b[7]];
+        b += 8;
+        n -= 8;
+    }
+    for (uint64_t i = 0; i < n; i++) crc = crc_table[0][(crc ^ b[i]) & 0xff] ^ (crc >> 8);
+    return ~crc;
+}

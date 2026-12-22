@@ -34,6 +34,7 @@ void menu_open_controls(void);            // opens the Controls page, locked or 
 void menu_open_saves(void);               // opens the Saves page (TOTK_SAVE_SLOTS=1)
                                           // row (lua_mod.c open_controls)
 void menu_perf_cycle(void);               // F10: the performance overlay off, fps, full
+void menu_toast(const char *text);        // a top-center note for a few seconds (rewind status), any thread
 
 // ---- events from the window adapter, used only while the menu is open. key: an ImGuiKey; coordinates in pixels of the
 // window's client area, which is the swapchain image.

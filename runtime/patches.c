@@ -69,6 +69,9 @@ void rt_patches_init(void) {
     rt_log("patches: %s (page %#llx)", list, RT_PATCH_PAGE);
     frame_dt_init();   // frame_dt.c: the frame time word of set fps_dt before the game first reads it
     lod_init();        // lod.c: the LOD bias of set lod_bias
+    cmd_trace_init();  // cmd_trace.c: the command registrar dump of set cmd_trace (before hostfn_seal)
+    rewind_init();     // rewind.c: the storm-window savestate of set rewind (after cmd_trace_init: needs
+                       // the storm guard's knob decision)
     data_watch_init(); // data_watch.c: the host entry of set data_watch (before hostfn_seal)
     lua_mod_init();    // lua_mod.c: the host entry of set lua_mod (before hostfn_seal)
     sv_move_arrival_init();

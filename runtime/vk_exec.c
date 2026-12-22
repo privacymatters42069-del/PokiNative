@@ -507,6 +507,12 @@ static void state_reset(VkExec *ex) {
     ex->barrier_at = -1;
 }
 
+// Render target descriptors persist across submissions and borrow the pin
+// table's texture pointers. The queue is drained before the table changes.
+void vk_exec_forget_targets(void) {
+    if (x_ready) state_reset(&X);
+}
+
 // ---- render targets
 
 static uint32_t level_extent(uint32_t v, uint32_t level) {

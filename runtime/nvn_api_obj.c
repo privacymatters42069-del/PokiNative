@@ -322,7 +322,10 @@ NVN_API(nvnTextureInitialize) {
 // void nvnTextureFinalize(NVNtexture *t)
 NVN_API(nvnTextureFinalize) {
     tex_t *o = arg_p(c, 0);
-    if (o->magic == NVN_TEX_MAGIC && o->serial) tex_release(o);
+    if (o->magic == NVN_TEX_MAGIC && o->serial) {
+        tex_release(o);
+        vk_tex_watch_finalize(c->x[30], o->L.size);   // the destroyer detector: caller + size, storm windows only
+    }
     o->magic = 0;
 }
 #define CTX(c) ((const tex_t *)arg_p(c, 0))
@@ -830,6 +833,32 @@ NVN_API(nvnWindowAcquireTexture) {
     ret_x(c, NVN_WINDOW_ACQUIRE_TEXTURE_RESULT_SUCCESS);
 }
 
+// bar325: TOTK_REWIND_PRESENT_LOG - the present path probe. Run324's write watch proved thread 0x5c
+// re-enters nvnQueuePresentTexture after the restore (its presents++ write fired) yet the counted
+// present hook at the tail never logs - the call dies somewhere between the write and rewind_present.
+// The probe brackets the stages of the path (entry, queued, blit, hooks, tail) so the run names the
+// exact stage that swallows the reborn world's first present. Bar326's verdict: nothing does - on
+// the one real post-restore wake the path ran entry to tail and present #1 counted (the first since
+// 317a); run324's uncounted pass was the wake-starved shape, and the stages stay named so the next
+// half-run present says where it stops. Volume is only ever the reborn world's own presents, but cap
+// it anyway: a live world presents every 16 ms.
+static void present_probe(const char *stage, uint64_t presents) {
+    static int cap;
+    if (cap >= 256) return;
+    cap++;
+    uint64_t gid = 0;
+    uint32_t htid = 0;
+    kern_rewind_self_ids(&gid, &htid);
+    rt_log("nvn: the present probe: thread guest %#llx stage %s at present %llu",
+           (unsigned long long)gid, stage, (unsigned long long)presents);
+}
+
+static int present_log_on(void) {
+    static int on = -1;
+    if (on < 0) on = rt_knob("REWIND_PRESENT_LOG", "0");
+    return on;
+}
+
 // void nvnQueuePresentTexture(NVNqueue *q, NVNwindow *w, int index): queues the copy and returns at once. The display
 // time comes from the pacer: the back end's present thread holds the host present until then (back-edge pacing, as the
 // Switch's display flips at vblank), so the present cadence does not follow the replay time; one period later the
@@ -837,15 +866,18 @@ NVN_API(nvnWindowAcquireTexture) {
 NVN_API(nvnQueuePresentTexture) {
     win_t *o = arg_p(c, 1);
     int idx = (int)arg_x(c, 2);
+    if (present_log_on() && rewind_replaying()) present_probe("entry", o->presents);   // bar325: the path probe
     movie_tick(c);   // ov_movie.c: hand over decoded movie frames that are due; needs the core, so before the wait
     NVN_BLOCKING();
     if (o->magic != NVN_WIN_MAGIC || idx < 0 || idx >= o->ntex || idx >= 4 || !o->tex[idx])
         rt_fatal("nvn: QueuePresentTexture of image %d on window %p", idx, (void *)o);
     o->presents++;
+    if (present_log_on() && rewind_replaying()) present_probe("written", o->presents);   // bar325: the path probe
     const tex_t *t = (const tex_t *)o->tex[idx];
     uint64_t period = present_period(o), now = kern_now_ns();
     uint64_t slot = now + pace(&o->pace, now, period);
     gfx_backend()->present(t, o->crop, slot);
+    if (present_log_on() && rewind_replaying()) present_probe("blit", o->presents);   // bar325: the path probe
     o->ticket[idx] = o->presents;
     // TOTK_ACQUIRE_AHEAD=1: the image may be acquired again from its own display time (slot) instead of one period
     // later. The present is a copy queued in submit order, so the image is free once it is queued; without
@@ -862,5 +894,10 @@ NVN_API(nvnQueuePresentTexture) {
     rbw_present(o->presents);                // PokiNative readback_watch.c: TOTK_READBACK_WATCH
     frame_dt_present();                      // PokiNative frame_dt.c: the measured frame time for set fps_dt
     sv_detail_present();                     // Violet: people and Pokemon model detail after field reloads
+    lod_freeze_present(o->presents);         // Violet: skip the LOD-selection calls in the throw window (lod.c)
+    cmd_cam_height_present(o->presents);     // TOTK_CAM_HEIGHT: sample the camera candidates in the window
     rt_frame_presented(t, o->presents);
+    if (present_log_on() && rewind_replaying()) present_probe("tail", o->presents);   // bar325: the path probe
+    rewind_present(c, o->presents);   // --rewind-replay: at TOTK_REPLAY_AT restore the captured world and
+                                      // re-run the window's Play (rewind.c, boot-then-restore)
 }

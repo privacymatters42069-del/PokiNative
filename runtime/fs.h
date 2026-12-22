@@ -60,6 +60,7 @@ void team_on_save(void);                                   // team.c: a save was
 typedef struct { int used, active; int64_t saved; char name[FS_SLOT_NAME]; } FsSlotInfo;   // saved: unix s, 0 unknown
 int fs_slots_enabled(void);                                // TOTK_SAVE_SLOTS was on at the first storage use
 int fs_slot_active(void);                                  // the slot this process loads and saves (1 without slots)
+int fs_savestate_dir(char *out, size_t cap);
 int fs_slot_info(int n, FsSlotInfo *out);                  // 0 when slots are off or n is out of range
 int fs_slot_rename(int n, const char *name);               // 0 on success
 int fs_slot_copy(int n);                                   // this slot's newest save to slot n; 0 on success

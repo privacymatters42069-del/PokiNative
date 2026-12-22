@@ -1358,6 +1358,62 @@ static void gpu_written_locked(Tex *e) {
     }
 }
 
+// ---- The destroyer detector (v23): while a storm window is open, count the game's TextureFinalize
+// calls and remember each caller's guest return address. The user's race model says some throws free
+// content before its replacement is ready (the vanish + the coarse-LOD repopulate); the window-close
+// report names who did the freeing. Races between the finalize threads lose an occasional table
+// update - the totals still sum (atomics), the table is diagnostic.
+enum { TEX_WATCH_CALLERS = 16 };
+static volatile int tex_watch_on;
+static volatile uint64_t tex_watch_releases, tex_watch_bytes;
+static struct { uint64_t caller, n, bytes; } tex_watch_callers[TEX_WATCH_CALLERS];
+
+void vk_tex_watch_reset(void) {
+    tex_watch_releases = 0;
+    tex_watch_bytes = 0;
+    memset(tex_watch_callers, 0, sizeof tex_watch_callers);
+    __atomic_store_n(&tex_watch_on, 1, __ATOMIC_SEQ_CST);
+}
+
+void vk_tex_watch_finalize(uint64_t caller, uint64_t bytes) {
+    if (!__atomic_load_n(&tex_watch_on, __ATOMIC_SEQ_CST)) return;
+    __atomic_add_fetch(&tex_watch_releases, 1, __ATOMIC_RELAXED);
+    __atomic_add_fetch(&tex_watch_bytes, bytes, __ATOMIC_RELAXED);
+    for (int i = 0; i < TEX_WATCH_CALLERS; i++) {
+        if (!tex_watch_callers[i].caller) {
+            tex_watch_callers[i].caller = caller;
+            tex_watch_callers[i].n = 1;
+            tex_watch_callers[i].bytes = bytes;
+            return;
+        }
+        if (tex_watch_callers[i].caller == caller) {
+            tex_watch_callers[i].n++;
+            tex_watch_callers[i].bytes += bytes;
+            return;
+        }
+    }   // the table is full: the totals still count every release, the tail callers stay unnamed
+}
+
+void vk_tex_watch_report(void) {
+    __atomic_store_n(&tex_watch_on, 0, __ATOMIC_SEQ_CST);
+    uint64_t n = __atomic_exchange_n(&tex_watch_releases, 0, __ATOMIC_SEQ_CST);
+    uint64_t bytes = __atomic_exchange_n(&tex_watch_bytes, 0, __ATOMIC_SEQ_CST);
+    if (!n) return;
+    rt_log("tex watch: %llu TextureFinalize calls (%.1f MiB) inside the storm window:",
+           (unsigned long long)n, bytes / 1048576.0);
+    for (int i = 0; i < TEX_WATCH_CALLERS; i++)   // insertion sort by count, the biggest first
+        for (int j = i; j && tex_watch_callers[j].n > tex_watch_callers[j - 1].n; j--) {
+            typeof(tex_watch_callers[0]) t = tex_watch_callers[j];
+            tex_watch_callers[j] = tex_watch_callers[j - 1];
+            tex_watch_callers[j - 1] = t;
+        }
+    for (int i = 0; i < TEX_WATCH_CALLERS && tex_watch_callers[i].caller; i++) {
+        char d[96];
+        rt_log("  %10llu x  %s  (%.1f MiB)", (unsigned long long)tex_watch_callers[i].n,
+               ldr_describe(tex_watch_callers[i].caller, d, sizeof d), tex_watch_callers[i].bytes / 1048576.0);
+    }
+}
+
 void vk_texture_release(const tex_t *t) {
     if (!t || !t->mem) return;
     TexKey k;

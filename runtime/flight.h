@@ -15,6 +15,11 @@ void flight_init(void);   // prof_start calls it
 void flight_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const uint64_t blocked_ns[],
                   uint64_t replay_ns, const volatile int64_t counts[]);
 
+// cmd_trace.c's storm guard (any game thread): request a dump for a named event. The request is consumed on the
+// next present, which arms the dump FLIGHT_POST frames later - the SD writes start after the event's own frames,
+// and the ring still holds the event whole. why must be a static string.
+void flight_event(const char *why);
+
 // gfx_present.c: the present thread blits every presented frame into a host-visible ring of n thumbnails.
 void vk_thumbs_enable(int n);            // before the first present; n slots of FLIGHT_THUMB_W x FLIGHT_THUMB_H
 void vk_thumbs_frame(uint64_t frame);    // the present thread names the frame of the vk_present_image call that follows

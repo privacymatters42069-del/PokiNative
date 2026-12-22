@@ -14,3 +14,6 @@ void sha256_init(Sha256 *s);
 void sha256_update(Sha256 *s, const void *data, size_t n);
 void sha256_final(Sha256 *s, uint8_t out[32]);
 void sha256(const void *data, size_t n, uint8_t out[32]);   // the three above in one call
+
+// CRC-32 (ISO-HDLC): the capture files' integrity footer. crc carries the running value (0 at start).
+uint32_t rt_crc32(const void *p, uint64_t n, uint32_t crc);

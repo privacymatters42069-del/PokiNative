@@ -190,6 +190,34 @@ void rbw_arm_range(uint64_t addr, uint64_t size, uint64_t fence);   // readback_
 void rbw_cpu_synced(uint64_t fence);                       // readback_watch.c: the game waited for this fence
 void rbw_present(uint64_t frame);                          // readback_watch.c: summary every 600 presents
 void rbw_exit(void);                                       // readback_watch.c: summary at the end of the run
+// PokiNative rewind snapshot (rewind.c drives it, TOTK_REWIND)
+int mem_rbw_armed(void);                                   // the readback watch has armed pages (the rewind refuses)
+int mem_rewind_snapshot(uint64_t *out_runs, uint64_t *out_bytes);   // snapshot the guest memory, 1 taken
+int mem_rewind_restore(uint64_t *out_runs, uint64_t *out_bytes);    // put it back, 1 restored (consumes it)
+// The restored run list for the rerun's object sanitize (rewind.c): which guest ranges the restore
+// actually put back. A foreign snapshot (the replay's file view) keeps its run list; a live capture
+// consumes it - the Deck's in-session rewind needs no scan (its pointers stay valid in-process).
+int mem_rewind_runs(void (*cb)(uint64_t addr, uint64_t size, void *ctx), void *ctx);
+void mem_rewind_drop(void);                                // forget a pending snapshot
+int mem_rewind_captured(uint64_t addr, uint64_t *out);     // P1: the capture's value at addr (0 uncovered)
+void mem_rewind_release(void);                             // v27m.6: decommit the snapshot buffer after a restore
+void mem_rewind_capture_hold(int on);                      // TOTK_REWIND_EVIDENCE: keep the capture bytes committed
+int mem_rewind_capture_read(uint64_t addr, void *out, uint32_t len);   // read capture bytes at a guest address
+int mem_rewind_stream(const char *path);                   // capture: write the live snapshot buffer to path
+int mem_rewind_stream_extra(const char *path, const void *extra, size_t bytes);
+const void *mem_rewind_extra(const void *buf, size_t size, size_t *bytes);
+void *nvn_recordings_save(size_t *size);
+void nvn_recordings_drain(void);
+int nvn_recordings_load(const void *src, size_t size, int install);
+void nvn_rewind_bindings(void);
+int mem_rewind_load(const void *buf, uint64_t size);       // replay: point the snapshot machinery at a loaded
+void *mem_rewind_buffer(void);                             // the machinery's own buffer (the pre-load rollback)
+void mem_rewind_point(void *buf);                          // re-point at a self-snapshotted buffer (rollback)
+                                                           // capture file (the magic is checked here)
+uint64_t gfx_frames_for_meta(void);                        // the present counter (the capture meta's provenance)
+int mem_rewind_test(void);                                 // selftest round-trip, 0 ok
+int mem_stack_test(void);                                  // selftest: the withheld-span contract, 0 ok
+int kern_sync_test(void);                                  // selftest: the sync-wake contracts, 0 ok
 void mem_kernel_free(void *p, uint64_t size);              // TLR/TLS reuse after thread exit
 void *mem_spare_near(uint64_t after, uint64_t size);       // PokiNative: guest-visible memory the game never uses, within
                                                            // 2 GiB after `after` (size <= 64 KiB); NULL if none;
@@ -209,7 +237,59 @@ int plugin_svc(Cpu *c, uint32_t imm);                        // 1 if imm is a pr
 void plugin_init_done(const RtLoaded *m);                    // after a plugin module's DT_INIT returned
 void plugin_inits_done(void);                                // after all module inits
 void lod_init(void);                                       // PokiNative lod.c: from rt_patches_init
+void cmd_trace_init(void);                                 // PokiNative cmd_trace.c: from rt_patches_init
+int cmd_storm_guard_mode(void);                            // 0 off, 1 log, 2 skip (TOTK_LOD_STORM_GUARD)
+void cmd_cam_height_present(uint64_t frame);               // TOTK_CAM_HEIGHT: log candidate objects' float
+                                                           // triples while a storm window is open (nvn_api_obj.c)
+int cmd_storm_guard(void);                                 // 1 while a camera-animation storm window is open
+                                                           // (watchdog-checked; cmd_trace.c owns the state)
+int cmd_storm_guard_peek(void);                            // the same, read-only: no watchdog side effects
+void cmd_storm_rebase(void);                               // restart the window's watchdog caps (the deferred arm)
+// PokiNative rewind (rewind.c, TOTK_REWIND): the storm window is snapshotted at CameraAnimation/Play and re-run at
+// its closing teardown - one throw becomes an A/B experiment (variant 0 replays the window, 3 suppresses the
+// rerun's Play so the watchdog closes the rerun's window).
+int rewind_requested(void);
+void rewind_init(void);                                    // from rt_patches_init, after cmd_trace_init
+int rewind_rerun(void);                                   // 1 while a rerun window runs (the restored world)
+int rewind_replaying(void);                               // 1 while the replay's reborn world runs at all (past the close too)
+int rewind_break_continue(void);                          // the rerun's SDK Break logs and resumes (the knob)
+int rewind_no_nudge(void);                                // bar311: hold the consumers in their captured waits (the knob)
+int rewind_stagger(void);                                 // bar332: the ranked release (option A) - the knob
+void rewind_break_lock_dump(const Cpu *c);                // P1: the dtor registry's lock words at the Break
+int rewind_gpu_mute(void);                                 // v27n.9: submits are skipped while a rerun window runs
+int rewind_flight_ok(void);                                // may an automatic flight dump trigger now (the
+                                                           // rerun suppresses them unless TOTK_REWIND_FLIGHT)
+int rewind_rewound(void);                                  // 1 since the last restore: the window's memory is
+                                                           // the arm-time world, the LOD clamps stand down
+int rewind_swallow(void);                                  // 1 while the rewind owns the animation's teardown
+                                                           // pair: the aux host swallows the residue member
+int rewind_play(Cpu *c, uint64_t play_host);               // at the window's open: -1 suppress the Play (the
+                                                           // caller returns x0 = 0), 1 armed (the caller rebases
+                                                           // the watchdog cap), 0 nothing
+int rewind_close(Cpu *c, uint64_t flow);                   // at the teardown close: 1 = the caller returns
+                                                           // without dispatching (the rerun was re-dispatched)
+void rewind_watchdog_closed(void);                         // the watchdog closed the window
+void rewind_input_hook(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry);
+                                                           // input_poll: record in the base window, replay in the rerun
+int rewind_replay_active(void);                            // --rewind-replay: the local replay mode is on
+int rewind_fault_skip_active(void);                        // TOTK_REWIND_FAULT_CONTINUE while a rerun runs
+int rewind_nvn_swallow(void);                              // TOTK_REWIND_NVN_SWALLOW: the null-handle submit gap
+int rewind_nvn_fresh(void);                                // TOTK_REWIND_NVN_FRESH: the GPU restarts, not restores
+int rewind_hotkey(int key);                                // F5 arms a capture, F7 loads TOTK_REWIND_DIR
+int mem_rewind_file_check(const void *buf, uint64_t size); // the snapshot's P0 CRC footer: 1 ok, 0 absent, -1 bad
+int rewind_presents_stalled(uint64_t ns);                  // the frame kick's gate: no reborn present in ns
+void rewind_present(Cpu *c, uint64_t presents);            // the present hook: at TOTK_REPLAY_AT restore the
+                                                           // captured world and re-run the window's Play
+uint64_t cmd_play_host(void);                              // the absolutized CameraAnimation/Play page host
+void lod_release_report(void);                             // window close: the refcount clamp's audit summary
+void lod_dtor_report(void);                                // window close: the dtor clamp's audit summary
+void vk_tex_watch_reset(void);                             // storm window open: zero the destroyer detector
+void vk_tex_watch_report(void);                            // storm window close: the releases and their guest callers
+void vk_tex_watch_finalize(uint64_t caller, uint64_t bytes); // TextureFinalize: count + caller while a window is open
+void vk_cam_ubo_note(uint64_t addr);                       // ch_draw: the render camera UBO's guest address per frame
+int vk_cam_ubo_match(uint64_t dst, uint64_t n);            // UpdateUniformBuffer: dst covers the camera block?
 void sv_detail_present(void);                              // Violet model detail thresholds, once per presented frame
+void lod_freeze_present(uint64_t frame);                   // Violet: skip the LOD-selection calls in the throw window
 void data_patch_init(void);                                // PokiNative data_patch.c: from romfs.c init
 void data_patch_read(uint64_t off, void *buf, uint64_t n);  // PokiNative data_patch.c: after each RomFS image read
 int data_patch_script_step_enabled(void);                  // SCRIPT_STEP is cached at the first file read
@@ -232,6 +312,8 @@ void coverage_exit(void);                                  // coverage.c: write 
 int coverage_gpu_counters(uint64_t *v, const char **names); // vk_exec.c: replay totals (v) and their names; returns the
                                                            // count; either pointer may be NULL
 void value_scan_present(uint64_t frame);                   // PokiNative value_scan.c: before each present
+int value_scan_watch_active(void);                         // value_scan.c: a write-watch set is armed; the camera-UBO
+                                                           // probe stays off while it is (plat_write_watch replaces the set)
 uint64_t ldr_symbol(const char *name);                     // exported definition, 0 if none
 uint64_t ldr_plt_stub(const char *module, const char *name); // PLT stub whose GOT slot holds name, 0 if none
 const char *ldr_describe(uint64_t a, char *buf, int n);    // "main+0x1234 (symbol+0x10)", "host <name>", or the address
@@ -260,6 +342,10 @@ extern const char rt_port_build_type[];                    // Test or Developmen
 typedef struct RtThread RtThread;
 uint64_t rt_lifted_function(uintptr_t rip);              // main.c: guest address of the lifted function holding rip, 0
 Cpu *kern_cpu(void);                                       // current guest thread's Cpu, NULL on host threads
+uint32_t kern_thread_debug_id(void);                       // the calling guest thread's id, 0 on host threads
+uint64_t kern_stack_live_probe(uint64_t a, uint64_t n, uint64_t self_id);
+uint64_t kern_stack_page_probe(uint64_t a);   // bar340: does the word sit in a live thread's stack span? the stack-commit cure's probe
+                                                            // 0, or the id of a live thread whose saved guest frames rest in [a, a+n) (run 164)
 uint32_t kern_main_thread(Cpu **cpu);                      // main thread object and Cpu for the calling host thread
                                                            // (main.npdm: 1 MiB stack at the top of the stack region,
                                                            // priority 44, core 0); on the main thread: its handle
@@ -270,6 +356,186 @@ void kern_run_on_guest_main(void (*fn)(Cpu *c));           // start the guest ma
 int kern_core_away(void);                                  // give the virtual core up around a blocking host wait
 void kern_core_back(int *away);
 void kern_checkpoint(void);                                // preemption point, at every SVC and indirect call
+// PokiNative rewind (rewind.c, TOTK_REWIND): the storm-window savestate parks the guest threads at their safe points
+// while memory.c snapshots or restores. The phase (kernel.c's rw_phase) is odd while they stand still; the
+// controller, the thread driving the rewind, never parks. Thread objects are void* here: RtThread is kernel.c's.
+extern volatile int32_t rw_phase;
+void *kern_rewind_self(void);                              // the calling guest thread's object, NULL on host threads
+void kern_rewind_watch_report(uint64_t addr, int target);   // the write watch's guest-context report (kernel.c)
+int mem_watch_rearm(void);                                 // re-arm the watched page (1 = it saw writes, keep it)
+void mem_watch_queue(uint64_t addr);                       // TOTK_REWIND_WATCH_ALL: queue a page for the sweep
+int mem_watch_armed(uint64_t addr);                        // the page is watch-armed read-only: a write is
+                                                           // legal through the thaw (the kick's guard ORs it)
+void mem_watch_rotate(void);                               // arm the next queued page when the current one is idle
+void mem_watch_arm(uint64_t addr);                         // arm the corruption family's page read-only (memory.c)
+void mem_watch_arm_keep(uint64_t addr);                     // bar370: arm WITHOUT re-seeding the poll shadow - the
+                                                            // first-present re-arm must not swallow the restore
+                                                            // burst's transitions (the fold-value question)
+void mem_watch_poll(void);                                 // log the watched window's value changes per round (bar310)
+void mem_watch_pulse(void);                                // re-protect the env target page at the pop-fault event (bar338)
+void mem_watch_trace(int on);                              // bar367: the word-precise watch (TOTK_REWIND_WATCH_TRACE)
+int kern_rewind_am_controller(void);                       // 1 when the calling thread drives the rewind
+void kern_rewind_set_controller(void *t);                  // the rewind's driver, or NULL between phases
+void kern_rewind_park_current(void);                       // the calling thread parks while the phase is odd
+int kern_rewind_roster(void **out, uint64_t *ids, int max); // started, not-yet-exited threads + their ids
+void kern_rewind_park_request(void **roster, const uint64_t *ids, int n);   // preempt=1 on all but the controller
+int kern_rewind_poll(void **roster, const uint64_t *ids, int n, uint32_t ms);   // 1 settled (parked/blocked/gone)
+int kern_rewind_roster_check(void **roster, const uint64_t *ids, int n);        // nonzero: fail the rewind open
+void kern_rewind_phase(int32_t phase);                     // store; an even phase also wakes the parked threads
+int kern_rewind_begin_park(int32_t phase, uint32_t timeout_ms);
+void kern_rewind_phase_ranked(int32_t phase, const uint64_t *ids, int n, int visa_ms);
+                                                            // bar332 (option A, L1): the listed ids signal in
+                                                            // rank order with a visa between the steps; the
+                                                            // remainder keeps the plain phase broadcast
+int kern_rewind_save_cpus(void **roster, const uint64_t *ids, int n, void *self, Cpu *out, void **curs);
+                                                           // v27m.4: the parked threads' checkpoint Cpus at the arm
+int kern_rewind_restore_cpus(void **roster, const uint64_t *ids, int n, void *self, const Cpu *in, void **curs);
+                                                           // ...and the write-back at the close, before the release
+
+// v27n.3 thread capture (threads.bin, rewind.c): the arm-time state a reborn thread needs beyond the memory
+// snapshot - its checkpoint Cpu, its TLS and TLR blocks (kernel-region, outside the snapshot) and, for the
+// main thread, the live stack span (the snapshot's runs exclude the stack region; the moved stacks ride the
+// snapshot's stack maps). Recorded at the arm's phase-1 park: every roster thread parked or blocked.
+#define RW_THREADS_MAGIC 0x0000000052575431ull   // 'RWT1', the threads.bin layout version 1
+#define RW_FIBERS_MAGIC 0x0000000052574631ull    // 'RWF1', the fiber section at the end of threads.bin (v4)
+#define RW_KERNELS_MAGIC 0x0000000052574b31ull   // 'RWK1', the kernel-object section after the fibers (P1 v2)
+#define RW_SNAP_FOOT_MAGIC 0x0000000052574352ull // 'RWCR', snapshot.bin's P0 integrity footer
+#define RW_THREADS_FOOT_MAGIC 0x0000000052575452ull // 'RWTR', threads.bin's P0 integrity footer
+#define RW_META_FOOT_MAGIC 0x0000000052574d52ull // 'RWMR', meta.bin's P0 integrity footer
+#define RW_META_EXT_MAGIC 0x0000000052574d58ull  // 'RWMX', meta.bin's P0 extension block (the build fingerprint)
+#define TLS_SIZE 0x2000                          // the per-thread TLS block (kernel.c's allocation)
+#define TLR_SIZE 0x200                           // the TLR block; the thread object rides at +TLR_SIZE
+#define THREAD_OBJ_SIZE 0x400                    // "current thread object" pointer at TLR+0x1F8
+typedef struct {
+    uint64_t magic, count;
+} RwThreadsHead;
+
+typedef struct {
+    uint64_t id, handle, cur;   // cur: the host Cpu the checkpoint context lives in (a fiber switch between
+                                // the arm and the replay invalidates the record)
+    int64_t prio, core;
+    uint64_t mask, is_main;
+    uint64_t sp, stack_top;     // every member's live stack span [sp, stack_top) follows the TLR block
+    uint64_t cpu_bytes, tls_bytes, tlr_bytes, stack_bytes;
+} RwThreadRec;
+
+uint64_t kern_rewind_capture_threads(void **roster, const uint64_t *ids, int n, void *buf, uint64_t cap);
+                                                           // buf NULL queries the size; 0 on overflow/no threads
+// P1 v2: the kernel-object section ('RWK1' after the fibers) - the SVC-visible kernel state the memory
+// snapshot does not carry. Events' signaled flags and user sessions' request bookkeeping are applied at the
+// rebirth (the reborn threads re-enter their SVC waits themselves - the objects' state must match the
+// captured world's); host-service sessions and transfer memories ride as report-only records.
+typedef struct {
+    uint64_t kind, h1, h2;   // kind 1 = EVENT (h1 writable end, h2 readable end, a = signaled, b = refs);
+                             // kind 2 = USER_SESSION (h1, a = server_open, b = client_open, c = pending,
+                             // d = taken | replied << 32); kind 3 = host-service session, kind 4 = tmem
+                             // (report-only); h2 = 0 when unused
+    uint64_t a, b, c, d, pad;
+} RwKernelRec;
+#define RW_WAITS_MAGIC 0x52575731   // the wait-state section in threads.bin ('RWW1'); see below
+// P1 (A): the kernel wait-state section ('RWW1' after the kernel section) - the per-thread wait state
+// the object records imply but do not carry. At the arm every blocked thread's wait kind, key/address,
+// tag and registration order are live under the kernel lock; serializing them lets the restore replay
+// the wakeups the capture consumed EXACTLY (the keyed svc-0x1D/0x35 shapes) instead of blanket-nudging
+// every condvar. parent rides along (P1 (C)): the family tree names the join/exit chains.
+typedef struct {
+    uint64_t id, wkind;      // wkind: W_NONE/W_LOCK/W_CONDVAR/W_ADDRESS/W_SYNC (kernel.c's enum)
+    uint64_t waddr, wkey;    // the wait's address and key (wobj == wkey for a CV, == waddr for an address)
+    uint64_t wtag_wres;      // wtag | wres << 32 (the lock_acquire_for tag; the wres a late wake would carry)
+    uint64_t wseq, wobj, parent;   // registration order, the wait object, the creator's id (0 = none)
+} RwWaitRec;
+uint64_t kern_rewind_replay_waits(const void *buf, uint64_t bytes);
+void kern_rewind_bind_waits(const void *buf, uint64_t bytes);
+int kern_rewind_supported_stack(const Cpu *c, const uint8_t *end, uint64_t top, uint64_t size);
+void kern_rewind_main_dispatch(Cpu *c);
+void kern_rewind_cv_return(Cpu *c);
+                                                           // replays the captured wakeups; the count woken
+int kern_rewind_restore_kernel(const void *buf, uint64_t bytes);
+                                                           // the RWK1 kernel-object reconcile at restore
+uint64_t kern_rewind_write_tlr(void *t, const void *buf, uint64_t bytes);
+                                                           // v27n.3 rebirth: the captured TLR over the local one
+uint64_t kern_rewind_tlr(void *t);                         // the thread's TLR block address, 0 without a thread
+int kern_rewind_lock_free(void);                           // 1 when the kernel lock can be taken without blocking
+int kern_rewind_wait_table(uint64_t *out, int max);        // the stall sampler: 9 u64 per thread (id prio parked st
+                                                           // wobj st_since pc sp wkind), the count
+uint64_t kern_rewind_spin_word(uint64_t id);               // the lock word a thread stuck in an sdk sync spin holds (0 = not)
+void kern_rewind_spin_init(void);                          // seed the spin watch's pc windows
+// The guest frame chain of a thread's live Cpu (the crash report's walk, sampler edition): up to max
+// return addresses read from [fp+8] along the x29 chain of the thread with the debug id. The count
+// written, 0 for an unknown id or an unreadable chain. The heartbeat names the aged CV waiters' call
+// chains - the predicate's owner is whoever should signal them.
+int kern_rewind_thread_frames(uint64_t id, uint64_t *out, int max);
+int kern_rewind_owner_is_running(uint32_t owner);          // the lock word's owner (sdk internal tid) resolves through the identity chain
+uint32_t kern_rewind_internal_tid(uint64_t id);            // a kernel id's sdk internal tid (the spinner-is-owner diagnostic)
+void kern_rewind_pump_request(void *p);                    // the matched main enters the pump at its next park release
+int kern_rewind_pump_pending(uint64_t id);                 // 1 when the main's pump request is pending or its pump is active
+int kern_rewind_core_sweep(void);                          // audit + fix the core ownership: reclaim exited owners, grant free cores (the heartbeat)
+uint64_t kern_rewind_force_exit_joins(void);               // P4 (logs164): an aged W_SYNC join on a reborn target presents the target as exited
+void kern_rewind_family_dump(void);                        // log every live thread's creator once (the family tree, read after a rebirth)
+int kern_rewind_ap_nudge(uint64_t id, int force);          // force an AP-style interruption of a running thread (the pump's entry; force=1 hands the core over)
+uint64_t kern_rewind_klock_holder(void);                   // the kernel id of G's holder (the wedge diagnostic)
+int kern_rewind_pump_main_dead(uint64_t *id);              // the run220 signature: the pump main parked with its
+                                                           // request consumed - the heartbeat names the wedge
+int kern_rewind_klock_force_release(uint64_t id);          // run 134: force-release a kernel lock wedged past 30 s (the heartbeat's last net)
+const char *kern_sched_state_name(int st);                 // S_RUN/S_HOST/... for the sampler's log lines
+int kern_rewind_nudge_condvars(int deliver);               // P1 run 69: replay svc 0x1D per condvar key;
+                                                           // deliver=1 (the restore) hands each waiter
+                                                           // its lock first; deliver=0 (the heartbeat) is
+                                                           // contract-honest without lock-word writes:
+                                                           // finite waiters get R_TIMEOUT (their
+                                                           // TimedWait re-locks natively), infinite ones
+                                                           // stay asleep, and a drained key's word is
+                                                           // cleared guarded (the review #14 F2)
+int kern_rewind_frame_kick(void);                          // the pump's terminal park: hand every infinite
+                                                           // condvar waiter group its mutex once (the honest
+                                                           // deliver=1 shape, live-owner guarded) - the frame
+                                                           // driver is leaving, the presenters' predicates get
+                                                           // one honest re-check
+extern volatile uint64_t rt_fault_addr;                    // the last fault's access address (crash_handler
+                                                           // stashes it before the fault skip's longjmp; the
+                                                           // pump's pop-fault line reads it)
+extern volatile int rt_fault_access;                       // 1 write / 8 exec / else read; -1 none yet
+int kern_rewind_nudge_addresses(void);                     // P1 run 132: replay the lost light-event wakes
+int kern_rewind_release_light_locks(void);                 // P1 run 134: clear a stale light-lock claim above a free tag
+int kern_rewind_release_light_locks_all(void);             // P1 run 136: the restore-time release - every registered address waiter counts (run 141: + the counter replay 1->2)
+void kern_rewind_tid_census(void);                         // run 138: the one-time identity census - every live thread's kernel id -> sdk internal tid
+void kern_rewind_self_ids(uint64_t *guest, uint32_t *host_tid);   // run 157/162: the present-hook instrument's ids
+int kern_rewind_release_locks(void);                       // P1 run 70: zero locks with waiters aged >= 15 s
+void *kern_rewind_birth(int64_t prio, int64_t core, uint64_t mask, uint64_t stack_top, int is_main,
+                        uint64_t *id_out);                 // the multi-thread rebirth: a born thread, parked at
+                                                           // birth, that dispatches the Cpu the replay loads
+int kern_rewind_poll_parked(void **roster, const uint64_t *ids, int n, uint32_t ms);
+                                                           // the birth gate: parked only (blocked does not count)
+void kern_rewind_write_cpu(void *t, const Cpu *c, uint64_t stack_top);   // the reborn Cpu over the live context
+void kern_rewind_sanitize_cpu(const Cpu *c);   // the recycled-event state clamp (see kernel.c)
+int kern_rewind_fault_recover(Cpu *c);         // the rerun's fault skip: redo or fabricate + longjmp; 0 = no guard
+int kern_rewind_guard_arm(void);               // the nested-dispatch fault guard: 1 = run the dispatch, 0 = a fault was recovered
+void kern_rewind_guard_disarm(void);
+void kern_rewind_main_loop_pump(int on);       // the replay's main-loop pump: a completed main continuation re-runs its slice
+void kern_rewind_pump_reset(void);             // per restore: the pump's once-per-world counters back to 0 (the head-zero gate)
+const Cpu *rewind_record_cpu(void *rec);       // the record's captured Cpu (the pump's chain-walk fallback)
+void kern_rewind_redo_hook(int (*fn)(void *t));   // rewind.c registers the record-redo for fault skips
+void kern_rewind_note_record(void *t, void *rec);  // the thread's rebirth record, for the fault redo
+void kern_rewind_main_entry_hook(uint64_t fn);     // the main's nnMain: the fault pump's entry for the main
+int kern_rewind_launch_gate(const Cpu *c);         // bar378: the dispatch target is the thread-start launch machinery
+void kern_rewind_launch_park(Cpu *c);              // bar378: park at that boundary (the initial frame is one-shot)
+void kern_rewind_shape(void *t, int64_t *prio, int64_t *core, uint64_t *mask);   // P0: the boot-shape assert
+uint32_t kern_rewind_handle(void *t);                      // P1 (C): the member's kernel handle (the match-time handle assert)
+uint32_t kern_rewind_conform_handle(void *t, uint64_t want); // C2 (bar362): move the member's table slot to its
+                                                            // record's captured handle so restored owner tokens resolve; 0 = refused
+uint64_t kern_rewind_stability_digest(void);   // P0: the parked world's identity before/after the snapshot
+int kern_rewind_stability_table(uint64_t *out, int max);
+                                                            // the digest's inputs, 5 words per live thread
+uint64_t kern_rewind_thread_id(const void *t);             // the live thread's kernel id (0 unknown)
+uint64_t kern_rewind_place_tlr(void *t, uint64_t addr, const void *buf, uint64_t bytes);
+                                                           // the captured TLR block at the captured address
+void kern_rewind_hold(void *t, int on);                    // keep a thread parked across the release (no record)
+uint64_t kern_rewind_capture_fibers(void *buf, uint64_t cap);
+                                                           // capture v4: the fibers' saved Cpus (threads.bin tail)
+int kern_rewind_restore_fibers(const void *buf, uint64_t bytes);
+                                                           // ...and their write-back before the release
+void mem_kernel_bump_past(uint64_t addr);                  // keep the allocator off the placed TLR range
+
 // A preempt request is pending for the thread (Cpu.thread): its RtThread starts with the flag (kernel.c).
 static inline int kern_preempt_pending(const void *thread) { return __atomic_load_n((const int *)thread, __ATOMIC_RELAXED); }
 // Set once before guest threads start (TOTK_CORE_DIAG, TOTK_ASYNC_PREEMPT): host calls (hostfn.c) and SVCs (svc.c) count their depth in

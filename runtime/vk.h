@@ -94,6 +94,10 @@ void vk_crumbs_report(void);         // logs the two codes and what they name
 // the blit). All its writes must be submitted to gfx_queue before the call (queue order does the rest). Starts the
 // window on first use. A minimised window or a lost swapchain skips the frame. Calls serialise on an internal lock.
 void vk_present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int h, const int crop[4]);
+// The rewind OSD: presents a 1x1 black host canvas (created lazily) so the overlay toast stays
+// visible while the game's frame pump is parked - the capture arm, the restore, a stalled reborn
+// world. Null-GPU safe (no swapchain: a no-op).
+void vk_present_osd(void);
 // vk_present_image split in two: vk_present_blit submits the blit and leaves the present waiting, vk_present_flip
 // queues it. The next blit or a swapchain rebuild queues a waiting present first.
 void vk_present_blit(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int h, const int crop[4]);

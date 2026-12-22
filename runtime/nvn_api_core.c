@@ -39,9 +39,15 @@ void nvn_called(uint8_t *seen, const char *name) {
     NVN_LOG("first call %llu: %s", (unsigned long long)n, name);
 }
 
+static uint64_t object_serial;
+uint64_t nvn_serial_current(void) { return __atomic_load_n(&object_serial, __ATOMIC_RELAXED); }
+void nvn_serial_advance(uint64_t captured) {
+    uint64_t current = nvn_serial_current();
+    while (current < captured && !__atomic_compare_exchange_n(&object_serial, &current, captured, 0,
+                                                              __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
+}
 uint64_t nvn_new_serial(void) {
-    static uint64_t n;
-    return __atomic_add_fetch(&n, 1, __ATOMIC_RELAXED);
+    return __atomic_add_fetch(&object_serial, 1, __ATOMIC_RELAXED);
 }
 
 static uint64_t last_fence;
@@ -65,7 +71,9 @@ static void ov_memcpy(Cpu *c) {
 }
 HOST_OVERRIDE("memcpy", ov_memcpy);
 
-__attribute__((weak)) void nvn_submit_prepare(const uint64_t *handles, int n) { (void)handles, (void)n; }
+__attribute__((weak)) void nvn_submit_prepare(const uint64_t *handles, uint64_t *out, int n) {
+    if (n) memcpy(out, handles, sizeof *out * (size_t)n);
+}
 __attribute__((weak)) void nvn_submit_prepare_async(const uint64_t *handles, uint64_t *out, int n) {
     memcpy(out, handles, sizeof *out * (size_t)n);
 }
@@ -165,6 +173,104 @@ static int pool_place(pool_t *o) {
 }
 
 static int pool_gpu_visible(const pool_t *o) { return !(o->flags & NVN_MEMORY_POOL_FLAGS_GPU_NO_ACCESS); }
+
+// Recording archives predate a directory of host graphics bindings. Rebuild
+// ordinary pool imports and unambiguous guest descriptor records while all
+// workers are parked. Never follow pointers outside the restored runs.
+typedef struct { uintptr_t addr; uint64_t size; int found; } BindingSpan;
+
+static void check_binding_span(uint64_t addr, uint64_t size, void *ctx) {
+    BindingSpan *s = ctx;
+    if (s->addr >= addr && s->size <= size && s->addr - addr <= size - s->size) s->found = 1;
+}
+
+static int binding_covered(uintptr_t addr, uint64_t size) {
+    if (!addr || !size || addr > UINTPTR_MAX - size) return 0;
+    BindingSpan span = {addr, size, 0};
+    mem_rewind_runs(check_binding_span, &span);
+    return span.found;
+}
+
+typedef struct {
+    struct { const tex_t *tex; const view_t *view; int conflict; } textures[16384];
+    struct { const samp_t *sampler; int conflict; } samplers[4096];
+    int pools;
+    uint64_t bytes;
+} BindingRestore;
+
+static void restore_pool(BindingRestore *b, pool_t *p) {
+    uintptr_t lo = (uintptr_t)p->mem;
+    if (p->mem != p->game_mem || p->host || p->span || ((lo | p->size) & 4095) ||
+        p->size > (512ull << 20) || b->pools >= 8192 || b->bytes + p->size > (1536ull << 20)) return;
+    switch (p->flags) {
+    case 0x12: case 0x21: case 0x22: case 0x24: case 0x61: case 0xa1: break;
+    default: return;
+    }
+    if (!binding_covered(lo, p->size)) return;
+    plat_mutex_lock_shared(&pool_lock);
+    int overlap = pidx_overlaps(&pool_index, lo, lo + p->size);
+    for (int i = 0; !overlap && i < pool_index.n; ++i) overlap = pool_index.e[i].key == p;
+    plat_mutex_unlock_shared(&pool_lock);
+    if (overlap || !gfx_backend()->pool_init(p)) return;
+    index_add(p);
+    ++b->pools;
+    b->bytes += p->size;
+}
+
+static void collect_bindings(uint64_t addr, uint64_t size, void *ctx) {
+    BindingRestore *b = ctx;
+    const uint64_t *words = (const uint64_t *)addr;
+    for (size_t j = 0; j < size / 8; ++j) {
+        uint64_t tag = words[j];
+        unsigned id = (uint32_t)tag;
+        if (id == NVN_POOL_MAGIC && size - j * 8 >= sizeof(pool_t))
+            restore_pool(b, (pool_t *)(addr + j * 8));
+        // The guest's texture record ends in (slot, -1), with texture and
+        // optional embedded view pointers 72 and 40 bytes before the tag.
+        if (j >= 9 && tag >> 32 == UINT32_MAX && id >= 256 && id < 16384) {
+            uintptr_t a = words[j - 9], v = words[j - 5];
+            if ((a & 7) || !binding_covered(a, sizeof(tex_t)) ||
+                (v && ((v != a + 264 && v != a + 224) || !binding_covered(v, sizeof(view_t))))) continue;
+            const tex_t *t = (const tex_t *)a;
+            const view_t *view = (const view_t *)v;
+            if (t->magic != NVN_TEX_MAGIC || !t->d.width || t->d.width > 16384 ||
+                !t->d.height || t->d.height > 16384 || !binding_covered((uintptr_t)t->mem, t->L.size)) continue;
+            if (b->textures[id].tex && (b->textures[id].tex != t || b->textures[id].view != view))
+                b->textures[id].conflict = 1;
+            b->textures[id].tex = t;
+            b->textures[id].view = view;
+        }
+        // Sampler records carry the object size and alignment before (slot, 1).
+        if (j >= 13 && tag >> 32 == 1 && id >= 256 && id < 4096 &&
+            words[j - 11] == 64 && words[j - 10] == 8) {
+            uintptr_t a = words[j - 13];
+            if ((a & 7) || !binding_covered(a, sizeof(samp_t))) continue;
+            const samp_t *s = (const samp_t *)a;
+            if (s->magic != NVN_SAMP_MAGIC) continue;
+            if (b->samplers[id].sampler && b->samplers[id].sampler != s) b->samplers[id].conflict = 1;
+            b->samplers[id].sampler = s;
+        }
+    }
+}
+
+void nvn_rewind_bindings(void) {
+    BindingRestore *b = calloc(1, sizeof *b);
+    if (!b) rt_fatal("rewind: out of memory recovering graphics bindings");
+    mem_rewind_runs(collect_bindings, b);
+    int textures = 0, samplers = 0;
+    for (int i = 256; i < 16384; ++i) {
+        if (!b->textures[i].tex || b->textures[i].conflict) continue;
+        gfx_backend()->texture_register(i, b->textures[i].tex, b->textures[i].view);
+        ++textures;
+    }
+    for (int i = 256; i < 4096; ++i) {
+        if (!b->samplers[i].sampler || b->samplers[i].conflict) continue;
+        gfx_backend()->sampler_register(i, &b->samplers[i].sampler->p);
+        ++samplers;
+    }
+    rt_log("rewind: recovered %d pools, %d textures and %d samplers", b->pools, textures, samplers);
+    free(b);
+}
 
 // ---------- Device
 static const int devinfo[] = {   // Tegra X1 values (nnheaders nvn_DeviceConstantsNX.h, measured on SMO)
@@ -711,6 +817,14 @@ NVN_API(nvnQueueSubmitCommands) {
     const uint64_t *h = arg_p(c, 2);
     if (n < 0 || (n && !h)) rt_fatal("nvn: QueueSubmitCommands with %d handles at %p", n, (const void *)h);
     NVN_BLOCKING();
+    // v27n.9: while a rerun window runs, skip the submit entirely - the restored world's command handles
+    // are stale against the host's released recordings (logs147: 'not a live recording'), and the teardown
+    // is logic-driven, so the animation reaches it without rendering a frame.
+    if (rewind_gpu_mute()) {
+        q->submits++;
+        __atomic_add_fetch(&lod_entered, 1, __ATOMIC_SEQ_CST);
+        return;
+    }
     uint64_t no = __atomic_add_fetch(&lod_entered, 1, __ATOMIC_SEQ_CST);
     q->submits++;
     uint64_t f;
@@ -732,9 +846,12 @@ NVN_API(nvnQueueSubmitCommands) {
         if (hs != local) free(hs);
     } else {
         uint64_t t0 = kern_now_ns();
-        nvn_submit_prepare(h, n);
+        uint64_t local[32], *hs = n <= 32 ? local : malloc(sizeof *hs * (size_t)n);
+        if (!hs) rt_fatal("nvn: out of memory (submit of %d handles)", n);
+        nvn_submit_prepare(h, hs, n);
         uint64_t t1 = kern_now_ns();
-        f = gfx_backend()->submit(h, n);
+        f = gfx_backend()->submit(hs, n);
+        if (hs != local) free(hs);
         __atomic_fetch_add(&g_submit_prepare_ns, t1 - t0, __ATOMIC_RELAXED);
         __atomic_fetch_add(&g_submit_backend_ns, kern_now_ns() - t1, __ATOMIC_RELAXED);
         __atomic_fetch_add(&g_submit_prepare_all_ns, t1 - t0, __ATOMIC_RELAXED);

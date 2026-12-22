@@ -123,7 +123,12 @@ static void host_oodle(Cpu *c) {
 
 void data_watch_init(void) {
     int set = rt_patch_set("data_watch");
-    if (set < 0 || !rt_patch_page()) return;
+    if (set < 0 || !rt_patch_page()) {
+        rt_log("data watch: patch set data_watch %s - the instrumentation stays INERT (no Oodle page host: "
+               "generated/patches.h does not match the lift's patch table)",
+               set < 0 ? "is missing" : "has no patch page");
+        return;
+    }
     // The entry exists whenever the set does: with the set off the sites keep their original call and never come here.
     rt_register_host((uint64_t)(uintptr_t)rt_patch_page() + PAGE_HOST, host_oodle);
     guest_decoder = ldr_module(0)->base + OODLE_DECOMPRESS;

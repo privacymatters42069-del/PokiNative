@@ -835,6 +835,16 @@ static void ready(void) {
     plat_once(&once, storage_init, NULL);
 }
 
+// Keep snapshots beside the account directory, outside the tree swapped
+// by save commits. Use the same slot and mod-pack choice as the mount.
+int fs_savestate_dir(char *out, size_t cap) {
+    ready();
+    char slot[120];
+    slot_dir_name(slot_active, slot, sizeof slot);
+    int n = snprintf(out, cap, "%s/%s/PokiNative-savestate", profile, slot);
+    return n >= 0 && (size_t)n < cap;
+}
+
 int fs_profile_dir(char *out, size_t cap) { return profile[0] && snprintf(out, cap, "%s", profile) < (int)cap; }
 
 void fs_host_set_profile(const char *dir) {

@@ -588,7 +588,8 @@ void gfx_fit_rect(int cw, int ch, int dw, int dh, int out[4]) {
     out[0] = (dw - out[2]) / 2, out[1] = (dh - out[3]) / 2;
 }
 
-static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int h, const int crop[4], int defer) {
+static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int h, const int crop[4],
+                          int defer, int osd_only) {
     int general = layout == VK_IMAGE_LAYOUT_GENERAL;
     gfx_window_start();
     VkCtx *c = vk_ctx();
@@ -641,7 +642,8 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
     MenuTarget mt = {c->instance, c->phys, c->device, c->gfx_family, c->gfx_queue, g_sc_fmt, g_sc_ext.width,
                      g_sc_ext.height, cw, ch, g_scaler};
     int overlay = g_sc_view[idx] &&
-                  menu_overlay_frame(__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), !repeat, &mt, &menu_shot);
+                  menu_overlay_frame(__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED),
+                                     !repeat && !osd_only, &mt, &menu_shot);
     int cap = (g_capture || menu_shot) && ensure_capture_buffer();
     int thumb = g_th_n && ensure_thumbs();
 
@@ -653,7 +655,7 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
     uint64_t crumb = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
     vk_crumb(cb, VK_CRUMB_PRESENT, crumb);
     int composed = 0;
-    if (!repeat) {   // PokiNative DLSS upscaling (vk_taa.c): DLSS's picture with the game's HUD over it takes the game image's place
+    if (!repeat && !osd_only) {   // Keep the progress canvas independent of the last game's upscaled image.
         VkImage up;
         int uw, uh;
         composed = general && vk_taa_compose(cb, slot, src, fmt, w, h, &up, &uw, &uh);
@@ -795,11 +797,112 @@ out:
 }
 
 void vk_present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int h, const int crop[4]) {
-    present_image(src, layout, fmt, w, h, crop, 0);
+    present_image(src, layout, fmt, w, h, crop, 0, 0);
+}
+
+// The rewind OSD's canvas (the user's freeze-blindness: the Deck UI never updates during save/load,
+// so "still working" and "dead" look identical). A 1x1 black host image the rewind's OSD thread
+// presents while the game's frame pump is parked - the overlay path draws the status toast over it
+// (menu_toast is thread-safe). The game's own presents take over the moment they run again. Null-GPU
+// safe: present_image early-outs without a swapchain.
+static VkImage g_osd_img;
+static VmaAllocation g_osd_alloc;
+static VkCommandPool g_osd_pool;
+static VkCommandBuffer g_osd_cb;
+static VkFence g_osd_fence;
+
+// Creates the 1x1 canvas and clears it once to black, left in TRANSFER_SRC_OPTIMAL for the blit.
+// Returns 0 on any failure after destroying everything (a half-initialized canvas would poison
+// every later call: an UNDEFINED-layout image presented as TRANSFER_SRC_OPTIMAL). The review's F1
+// (samples must be explicit - the zero-init is 0, not a legal sample count) and F2 (result
+// discipline) applied.
+static int osd_canvas_init(VkCtx *c) {
+    VkImageCreateInfo ii = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+                            .imageType = VK_IMAGE_TYPE_2D,
+                            .format = VK_FORMAT_R8G8B8A8_UNORM,
+                            .extent = {1, 1, 1},
+                            .mipLevels = 1,
+                            .arrayLayers = 1,
+                            .samples = VK_SAMPLE_COUNT_1_BIT,
+                            .usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT};
+    VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+    if (vmaCreateImage(c->vma, &ii, &ai, &g_osd_img, &g_osd_alloc, NULL) != VK_SUCCESS) {
+        g_osd_img = VK_NULL_HANDLE;
+        g_osd_alloc = VK_NULL_HANDLE;
+        return 0;
+    }
+    VkCommandPoolCreateInfo pi = {.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+                                  .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
+                                  .queueFamilyIndex = c->gfx_family};
+    VkFenceCreateInfo fi = {.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    if (vkCreateCommandPool(c->device, &pi, NULL, &g_osd_pool) != VK_SUCCESS) goto die;
+    if (vkAllocateCommandBuffers(c->device, &(VkCommandBufferAllocateInfo){
+                                                    .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+                                                    .commandPool = g_osd_pool,
+                                                    .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+                                                    .commandBufferCount = 1},
+                                 &g_osd_cb) != VK_SUCCESS)
+        goto die;
+    if (vkCreateFence(c->device, &fi, NULL, &g_osd_fence) != VK_SUCCESS) goto die;
+    VkCommandBufferBeginInfo bi = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+                                   .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    if (vkBeginCommandBuffer(g_osd_cb, &bi) != VK_SUCCESS) goto die;
+    VkImageMemoryBarrier2 bar = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+                          .dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                          .dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                          .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                          .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                          .image = g_osd_img,
+                          .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &bar};
+    vkCmdPipelineBarrier2(g_osd_cb, &di);
+    vkCmdClearColorImage(g_osd_cb, g_osd_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                         &(VkClearColorValue){.float32 = {0, 0, 0, 1}}, 1, &bar.subresourceRange);
+    // leave the canvas in TRANSFER_SRC_OPTIMAL for the blit into the swapchain
+    VkImageMemoryBarrier2 bar2 = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+                          .srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                          .srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                          .dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                          .dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT,
+                          .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                          .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                          .image = g_osd_img,
+                          .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    VkDependencyInfo di2 = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &bar2};
+    vkCmdPipelineBarrier2(g_osd_cb, &di2);
+    if (vkEndCommandBuffer(g_osd_cb) != VK_SUCCESS) goto die;
+    VkCommandBufferSubmitInfo cbi = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = g_osd_cb};
+    VkSubmitInfo2 si = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2, .commandBufferInfoCount = 1, .pCommandBufferInfos = &cbi};
+    vk_queue_lock();
+    VkResult r = vkQueueSubmit2(c->gfx_queue, 1, &si, g_osd_fence);
+    vk_queue_unlock();
+    if (r != VK_SUCCESS) goto die;
+    if (vkWaitForFences(c->device, 1, &g_osd_fence, VK_TRUE, 5000000000ull) != VK_SUCCESS) goto die;
+    vkResetFences(c->device, 1, &g_osd_fence);
+    rt_log("rewind: the osd canvas is up (1x1 black, R8G8B8A8) - the status toast presents from here");
+    return 1;
+die:
+    if (g_osd_fence) vkDestroyFence(c->device, g_osd_fence, NULL);
+    g_osd_fence = VK_NULL_HANDLE;
+    if (g_osd_pool) vkDestroyCommandPool(c->device, g_osd_pool, NULL);
+    g_osd_pool = VK_NULL_HANDLE;
+    g_osd_cb = VK_NULL_HANDLE;
+    if (g_osd_img) vmaDestroyImage(c->vma, g_osd_img, g_osd_alloc);
+    g_osd_img = VK_NULL_HANDLE;
+    g_osd_alloc = VK_NULL_HANDLE;
+    rt_log("rewind: the osd canvas FAILED to init - the status toast will not draw");
+    return 0;
+}
+
+void vk_present_osd(void) {
+    VkCtx *c = vk_ctx();
+    if (!c) return;
+    if (!g_osd_img && !osd_canvas_init(c)) return;
+    present_image(g_osd_img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_FORMAT_R8G8B8A8_UNORM, 1, 1, NULL, 0, 1);
 }
 
 void vk_present_blit(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int h, const int crop[4]) {
-    present_image(src, layout, fmt, w, h, crop, 1);
+    present_image(src, layout, fmt, w, h, crop, 1, 0);
 }
 
 void gfx_present_extent(uint32_t *w, uint32_t *h) { *w = g_sc_ext.width, *h = g_sc_ext.height; }   // racy read: a hint

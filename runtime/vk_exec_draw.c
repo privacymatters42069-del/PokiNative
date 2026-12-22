@@ -1165,6 +1165,685 @@ static void cp_draw(const VkExec *ex, const GfxShader *vs, const GfxShader *fs) 
     }
 }
 
+// ---- PokiNative TOTK_CAM_HEIGHT=1 (diagnostic, default off): the camera's eye point and view direction per frame,
+// read from the scene camera's uniform block the same way TOTK_CAM_PROBE locates it (the G-buffer pass's vertex
+// block c5: the view-projection at +0, the projection at +0x80). The dip-fix arc (issue #60 follow-up) needs the
+// camera's height through the throw. No game-object reads: the block the game hands the vertex shaders is read
+// instead, crash-proof by construction.
+// logs119 WITHDREW the P^-1 x VP decomposition: its "positions" leaked the projection's far-plane row (ch_vz(N+1)
+// = -ch_w(N) held for frames) and contradicted the ground truth (f3200: the raw matrix jumps while the "position"
+// barely moves). v21 logs convention-free candidates instead: the eye point is the null space of the view-
+// projection - the point that projects to the origin - so E = column 3 resp. row 3 of VP^-1 divided by the shared
+// element (one inverse gives both storage interpretations at once: inv(M)^T = inv(M^T)); the view direction is
+// the camera's z axis, the third row resp. third column of the same inverse, negated. Which candidate is the real
+// camera reads from the ground truth (thumbnails + the user's frame labels), not from a self-check.
+// Per frame while a storm-guard window is open: eyeA/eyeB/dirA/dirB; the full 16-float matrix at the window's
+// open edge and on any raw jump (>30% on any element vs the previous frame, tagged "jump"); a baseline every
+// 600th frame. The same 20 floats feed the flight recorder (frames.tsv ch_r3x..ch_w, ch_eax..ch_dbz).
+#define CH_N 20
+float vk_cam_height_log[CH_N];
+static float ch_vp[16], ch_vp_prev[16];
+static int ch_have, ch_was_in, ch_prev_valid, ch_hold = -1, ch_holds, ch_pending_frame;
+
+// v27f probe A support: the render camera UBO's guest address, noted per frame by ch_draw and matched in
+// nvnCommandBufferUpdateUniformBuffer. The matrix reaches the UBO as INLINE update data (no guest staging
+// buffer exists), so the producer to name is that API call's caller. Range-based: an update covering any
+// byte of the 64-byte block matches.
+#define CH_UBO_RING 16
+static struct { uint64_t lo, hi; } ch_ubo_ring[CH_UBO_RING];
+static int ch_ubo_pos;
+
+void vk_cam_ubo_note(uint64_t addr) {
+    if (!addr) return;
+    ch_ubo_ring[ch_ubo_pos++ % CH_UBO_RING] = (typeof(ch_ubo_ring[0])){addr, addr + 64};
+}
+
+int vk_cam_ubo_match(uint64_t dst, uint64_t n) {
+    for (int i = 0; i < CH_UBO_RING; i++)
+        if (ch_ubo_ring[i].lo && dst < ch_ubo_ring[i].hi && dst + n > ch_ubo_ring[i].lo) return 1;
+    return 0;
+}
+
+// v27h: who writes the render camera UBO (rides TOTK_CAM_HEIGHT=1, no new knob). The matrix reaches the block by
+// direct CPU writes to the mapped memory (logs132: 8/8 discriminator reads found no inline update), so the producer
+// is found by watching the UBO's pages (plat_write_watch) while a storm window is open: every write names the lifted
+// function and the return address it wrote from. Host writes (the runtime's inline updates, the CAM_HEIGHT hold's
+// write-back) count apart: no lifted function and no guest thread. The value scan owns the platform's one watch set
+// when it arms (the bisect's word, TOTK_WATCH_ADDR), so the probe stays off while that is active, and it leaves the
+// set alone at close when the value scan took over mid-window.
+// v27i: logs133 named the delivery: a 544-byte copy from the camera object's own data block at +0x7c into the mapped
+// UBO (f_700262da4c's call through the pool Map import, guest return main+0x262dab8), fired exactly at the artifact
+// frame. The copy runs in a host import (fn 0), and the Cpu holds the call's arguments while it runs: x0 the UBO
+// side, x1 the source block, x2 the size. The capture below records x1, and the next drain watches the source
+// block's pages in turn (the four-page set has room) - the lifted code that writes the block is the pose producer.
+#define CH_WW_MAX 24
+#define CH_WW_COPY 0x220ull   // the UBO copy's size; only that call shape reveals a source
+static struct { uint64_t fn, lr, addr; int64_t n; int said, src; } ch_ww_tab[CH_WW_MAX];
+static int ch_ww_n, ch_ww_on, ch_ww_skipped, ch_ww_flood;
+static volatile int ch_ww_lock;
+static volatile int64_t ch_ww_host, ch_ww_lost, ch_ww_frame;
+static volatile uint64_t ch_ww_src[2];   // the copy's source blocks, first-seen first
+static volatile int ch_ww_src_n, ch_ww_src_np;
+static int ch_ww_src_said[2], ch_ww_src_armed;
+static volatile uint64_t ch_ww_src_pg[2];
+
+// v27j: the source-side hold (TOTK_CAM_HOLD=1). The copy's fault fires before its first store retries, and the
+// copy reads its blocks forward, so the handler can rewrite the source block with the last whole block that did
+// not teleport the eye: the held pose then reaches the UBO through the game's own copy, and every consumer
+// reading the camera object sees it too - not only the GPU. v27k holds the full 544 bytes the copy reads
+// (logs135: a VP-only hold left the block's orientation fresh and the glitchy window still tore down 535
+// textures) and treats a pose whose inverse fails (f3099: a singular float32 matrix reached the UBO) as
+// teleport-class. Whether that keeps the window's teardown small is the next run's experiment; the dtor audit
+// (TOTK_DTOR_CLAMP=2) names what still tears down. Two sources are tracked separately (the double-buffered
+// pair), each with its own held block.
+static uint8_t ch_src_blk[2][CH_WW_COPY];
+static int ch_src_valid[2], ch_src_said;
+static volatile int64_t ch_src_holds;
+static volatile struct { float dist, from[3], to[3]; int bad; } ch_src_last;
+static _Thread_local int ch_src_in_hold;
+// v28a: the pose trace (TOTK_CAM_POSE_TRACE=1): the source block's pose is snapshotted at every
+// in-window copy (the eye extracts logged), so a one-frame teleport names the producer - the copy
+// happens right before the draw consumes the UBO, and the trace covers the copy-time pose. The
+// trace fires inside the first ch_tp_ms of each window (the teleport lands early) under a line cap.
+static int ch_tp_on;
+static uint64_t ch_tp_ms;
+static uint64_t ch_tp_ns;   // the current window's trace end bound (armed at the window's first copy)
+static uint32_t ch_tp_n;    // the window's line counter
+
+static int ch_inv(float *out, const float *m);   // general 4x4 inverse, defined below
+
+// One trace line: the source block's pose as the eye/dir extracts (the same candidates the hold's
+// classifier uses). Runs on the writing thread inside the exception handler - plat_mem_read and the
+// logging only, no dispatch, no locks the hold path could deadlock on.
+static void ch_tp_pose(uint64_t src, int slot, const float *m) {
+    if (!ch_tp_on || !cmd_storm_guard_peek()) return;
+    uint64_t now = plat_now_ns();
+    if (now > ch_tp_ns) return;
+    if (ch_tp_n >= 64) return;
+    ch_tp_n++;
+    float inv[16];
+    if (!ch_inv(inv, m)) {
+        rt_log("cam pose trace: src %016llx slot %d: no inverse (a degenerate matrix reached the source)",
+               (unsigned long long)src, slot);
+        return;
+    }
+    float eyea[3], eyeb[3], dira[3], dirb[3];
+    eyea[0] = fabsf(inv[14]) > 1e-9f ? inv[2] / inv[14] : 0;
+    eyea[1] = fabsf(inv[14]) > 1e-9f ? inv[6] / inv[14] : 0;
+    eyea[2] = fabsf(inv[14]) > 1e-9f ? inv[10] / inv[14] : 0;
+    eyeb[0] = fabsf(inv[11]) > 1e-9f ? inv[8] / inv[11] : 0;
+    eyeb[1] = fabsf(inv[11]) > 1e-9f ? inv[9] / inv[11] : 0;
+    eyeb[2] = fabsf(inv[11]) > 1e-9f ? inv[10] / inv[11] : 0;
+    float nx = m[12], ny = m[13], nz = m[14], l = sqrtf(nx * nx + ny * ny + nz * nz);
+    if (l > 1e-9f) dira[0] = nx / l, dira[1] = ny / l, dira[2] = nz / l;
+    nx = m[3], ny = m[7], nz = m[11], l = sqrtf(nx * nx + ny * ny + nz * nz);
+    if (l > 1e-9f) dirb[0] = nx / l, dirb[1] = ny / l, dirb[2] = nz / l;
+    rt_log("cam pose trace: src %016llx slot %d eyeA %.1f,%.1f,%.1f eyeB %.1f,%.1f,%.1f "
+           "dirA %.3f,%.3f,%.3f dirB %.3f,%.3f,%.3f",
+           (unsigned long long)src, slot, (double)eyea[0], (double)eyea[1], (double)eyea[2],
+           (double)eyeb[0], (double)eyeb[1], (double)eyeb[2], (double)dira[0], (double)dira[1],
+           (double)dira[2], (double)dirb[0], (double)dirb[1], (double)dirb[2]);
+}
+
+static void ch_ww_hit(uint64_t a, uintptr_t rip, int write) {   // the writing thread, inside the exception handler
+    (void)write;
+    if (ch_src_in_hold) return;   // the hold's own store: not a game write, and it must not hold again
+    plat_inc64(&ch_ww_frame);
+    uint64_t fn = rt_lifted_function(rip);
+    Cpu *c = kern_cpu();
+    if (!fn && !c) { plat_inc64(&ch_ww_host); return; }
+    uint64_t lr = c ? c->x[30] : 0;
+    // a host call from lifted code: the Cpu holds the call's arguments, so a copy into the UBO names its source -
+    // and (v27j) is the point where the fresh pose can be held back
+    if (!fn && c) {
+        uint64_t dst = c->x[0], n = c->x[2];
+        if (n == CH_WW_COPY && dst <= a && a - dst < n) {
+            uint64_t s = c->x[1];
+            int slot = -1;
+            for (int k = 0; k < ch_ww_src_n && k < 2; k++)
+                if (__atomic_load_n(&ch_ww_src[k], __ATOMIC_RELAXED) == s) slot = k;
+            for (;;) {   // claim a slot; two sources are kept, more are dropped
+                int sn = __atomic_load_n(&ch_ww_src_n, __ATOMIC_RELAXED);
+                if (slot >= 0 || sn >= 2) break;
+                if (__atomic_compare_exchange_n(&ch_ww_src_n, &sn, sn + 1, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
+                    __atomic_store_n(&ch_ww_src[sn], s, __ATOMIC_RELAXED);
+                    slot = sn;
+                    break;
+                }
+            }
+            if (ch_tp_on && cmd_storm_guard_peek()) {   // v28a: the window's first trace call arms the bound
+                uint64_t now = plat_now_ns();
+                if (now > ch_tp_ns) ch_tp_ns = now + ch_tp_ms, ch_tp_n = 0;
+            }
+            if (ch_hold && !ch_src_in_hold && slot >= 0) {
+                uint8_t fresh[CH_WW_COPY];   // 544 bytes of handler stack
+                if (!ch_src_valid[slot]) {   // first view: the whole block becomes the held pose
+                    if (plat_mem_read(s, ch_src_blk[slot], CH_WW_COPY)) ch_src_valid[slot] = 1;
+                } else if (plat_mem_read(s, fresh, CH_WW_COPY)) {
+                    float inv[16], invp[16];
+                    // A pose without an inverse is teleport-class (f3099: the producer emitted a singular
+                    // float32 matrix, the holds' ch_inv failed and the garbage reached the UBO).
+                    int ok = ch_inv(inv, (const float *)fresh) && inv[11] != 0.0f && isfinite(inv[11]) &&
+                             fabsf(inv[11]) > 1e-20f;
+                    int okp = ch_inv(invp, (const float *)ch_src_blk[slot]) && invp[11] != 0.0f &&
+                              isfinite(invp[11]) && fabsf(invp[11]) > 1e-20f;
+                    float eye[3] = {0}, peye[3] = {0}, d[3], dist = 0;
+                    int teleport = !ok || !okp;
+                    if (ok && okp) {
+                        eye[0] = inv[8] / inv[11], eye[1] = inv[9] / inv[11], eye[2] = inv[10] / inv[11];
+                        peye[0] = invp[8] / invp[11], peye[1] = invp[9] / invp[11], peye[2] = invp[10] / invp[11];
+                        for (int k = 0; k < 3; k++) d[k] = eye[k] - peye[k];
+                        dist = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+                        // 32: the UBO-side hold's threshold - four times the largest legitimate eye movement
+                        // measured inside the windows, forty times below the smallest anomaly. The write faults
+                        // into ww_claim, which opens the page and lets the store retry; ch_src_in_hold keeps the
+                        // re-entered hit from holding again. 8 holds: the same cap the UBO-side hold uses.
+                        teleport = dist > 32.0f && isfinite(dist);
+                    }
+                    if (teleport && ch_src_holds < 8) {
+                        ch_src_in_hold = 1;
+                        memcpy((void *)(uintptr_t)s, ch_src_blk[slot], CH_WW_COPY);
+                        ch_src_in_hold = 0;
+                        ch_src_last.dist = dist, ch_src_last.bad = !(ok && okp);
+                        for (int k = 0; k < 3; k++) ch_src_last.from[k] = peye[k], ch_src_last.to[k] = eye[k];
+                        plat_inc64(&ch_src_holds);
+                    } else if (!teleport) {
+                        memcpy(ch_src_blk[slot], fresh, CH_WW_COPY);   // legitimate: becomes the held block
+                    }
+                }
+                if (ch_tp_on && slot >= 0 && cmd_storm_guard_peek()) {   // v28a: the copy-time pose,
+                    uint8_t tf[64];                                      // independent of the hold (the
+                    if (plat_mem_read(s, tf, 64))                        // trace fires with CAM_HOLD=0 too
+                        ch_tp_pose(s, slot, (const float *)tf);          // - the teleport frames are the
+                }                                                        // readout, not the hold's side effect)
+            }
+        }
+    }
+    int is_src = 0;   // writes to the source block's pages (armed by the drain) are the pose producer's
+    for (int k = 0; k < ch_ww_src_np; k++) is_src |= (a & ~0xFFFull) == ch_ww_src_pg[k];
+    while (__atomic_exchange_n(&ch_ww_lock, 1, __ATOMIC_ACQUIRE)) {}
+    int i = 0;
+    while (i < ch_ww_n && !(ch_ww_tab[i].fn == fn && ch_ww_tab[i].lr == lr && ch_ww_tab[i].src == is_src)) i++;
+    if (i == ch_ww_n && ch_ww_n < CH_WW_MAX) ch_ww_tab[ch_ww_n++] = (typeof(ch_ww_tab[0])){fn, lr, a, 0, 0, is_src};
+    if (i < ch_ww_n) ch_ww_tab[i].n++;
+    else plat_inc64(&ch_ww_lost);
+    __atomic_store_n(&ch_ww_lock, 0, __ATOMIC_RELEASE);
+}
+
+static void ch_ww_flush(uint64_t frame) {   // the entries not reported yet; the log runs outside the spinlock
+    int idx[CH_WW_MAX], ni = 0;
+    while (__atomic_exchange_n(&ch_ww_lock, 1, __ATOMIC_ACQUIRE)) {}
+    for (int i = 0; i < ch_ww_n; i++)
+        if (ch_ww_tab[i].n && !ch_ww_tab[i].said) ch_ww_tab[i].said = 1, idx[ni++] = i;
+    __atomic_store_n(&ch_ww_lock, 0, __ATOMIC_RELEASE);
+    for (int k = 0; k < ni; k++) {
+        char a[96], b[96];
+        typeof(ch_ww_tab[0]) *e = &ch_ww_tab[idx[k]];
+        if (e->src)
+            rt_log("cam height: the UBO copy's source block written by f_%llx = %s, returns to %s (%lld x)",
+                   (unsigned long long)e->fn, ldr_describe(e->fn, a, sizeof a), ldr_describe(e->lr, b, sizeof b),
+                   (long long)e->n);
+        else
+            rt_log("cam height: the camera UBO written by f_%llx = %s, returns to %s (%lld x)",
+                   (unsigned long long)e->fn, ldr_describe(e->fn, a, sizeof a), ldr_describe(e->lr, b, sizeof b),
+                   (long long)e->n);
+    }
+    if (ch_src_holds != ch_src_said) {
+        ch_src_said = (int)ch_src_holds;
+        if (ch_src_last.bad)
+            rt_log("cam height: f %llu source hold: the copy's fresh pose has no inverse (a degenerate matrix); "
+                   "the previous block sits back in the source (%lld hold%s)",
+                   (unsigned long long)frame, (long long)ch_src_holds, ch_src_holds == 1 ? "" : "s");
+        else
+            rt_log("cam height: f %llu source hold: the copy's fresh pose teleports the eye %.0f units "
+                   "((%.1f,%.1f,%.1f) -> (%.1f,%.1f,%.1f)); the previous block sits back in the source (%lld hold%s)",
+                   (unsigned long long)frame, (double)ch_src_last.dist, (double)ch_src_last.from[0],
+                   (double)ch_src_last.from[1], (double)ch_src_last.from[2], (double)ch_src_last.to[0],
+                   (double)ch_src_last.to[1], (double)ch_src_last.to[2], (long long)ch_src_holds,
+                   ch_src_holds == 1 ? "" : "s");
+    }
+}
+
+static void ch_ww_close(uint64_t frame, const char *why) {
+    if (!ch_ww_on) return;
+    ch_ww_on = 0;
+    if (!value_scan_watch_active()) plat_write_watch(0, 0, NULL);   // the set is the value scan's if it took over
+    ch_ww_flush(frame);
+    rt_log("cam height: the camera UBO write watch off at f %llu (%s): %lld host writes, %d writers in lifted code%s",
+           (unsigned long long)frame, why, (long long)ch_ww_host, ch_ww_n, ch_ww_lost ? ", table full" : "");
+}
+
+static void ch_ww_arm(void) {
+    if (ch_ww_on || ch_ww_flood) return;
+    if (value_scan_watch_active()) {
+        if (!ch_ww_skipped)
+            ch_ww_skipped = 1,
+            rt_log("cam height: the camera UBO write watch stays off while the value scan watches a word");
+        return;
+    }
+    // The ring holds the recent UBOs, the current one last: both pages of each block (a 544-byte block can cross a
+    // page boundary), current first, then the older blocks (the double-buffered alternation), until the platform's
+    // four-page cap stops the adds.
+    uint64_t pages[2 * CH_UBO_RING];
+    int np = 0;
+    for (int k = 0; k < CH_UBO_RING; k++) {
+        typeof(ch_ubo_ring[0]) *e = &ch_ubo_ring[(ch_ubo_pos - 1 - k + 2 * CH_UBO_RING) % CH_UBO_RING];
+        if (!e->lo) continue;
+        uint64_t pg[2] = {e->lo & ~0xFFFull, (e->hi - 1) & ~0xFFFull};
+        for (int w = 0; w < 2; w++) {
+            int dup = 0;
+            for (int j = 0; j < np; j++) dup |= pages[j] == pg[w];
+            if (!dup) pages[np++] = pg[w];
+        }
+    }
+    if (!np) {
+        rt_log("cam height: no camera UBO address seen yet, the write watch stays off this window");
+        return;
+    }
+    rt_lifted_function(0);   // builds its table here, not inside the exception handler
+    memset(ch_ww_tab, 0, sizeof ch_ww_tab);
+    ch_ww_n = 0, ch_ww_host = 0, ch_ww_lost = 0, ch_ww_frame = 0;
+    for (int k = 0; k < 2; k++) __atomic_store_n(&ch_ww_src[k], 0, __ATOMIC_RELAXED), ch_ww_src_said[k] = 0;
+    ch_ww_src_n = 0, ch_ww_src_armed = 0, ch_ww_src_np = 0;
+    for (int k = 0; k < 2; k++) ch_src_valid[k] = 0;
+    ch_src_holds = 0, ch_src_said = 0;
+    int armed = plat_write_watch(pages[0], 0, ch_ww_hit) ? 1 : 0;
+    while (armed && armed < np && plat_write_watch_add(pages[armed])) armed++;
+    ch_ww_on = armed > 0;
+    rt_log("cam height: watching writes to %d of the %d camera UBO pages seen", armed, np);
+}
+
+static void ch_ww_drain(uint64_t frame) {   // before each present while the window is open
+    if (!ch_ww_on) return;
+    if (ch_ww_frame > 256) {   // a flood is not a camera update, and each write costs a fault: the watch comes off.
+                               // 256: the pose producer writes the source block field by field, several faults a frame
+        ch_ww_flood = 1;
+        ch_ww_close(frame, "the writes flood");
+        return;
+    }
+    ch_ww_flush(frame);
+    // the copy's source blocks: name each once, then watch the first one's pages - its writer is the pose producer
+    for (int k = 0; k < ch_ww_src_n && k < 2; k++) {
+        uint64_t s = __atomic_load_n(&ch_ww_src[k], __ATOMIC_RELAXED);
+        if (!s || ch_ww_src_said[k]) continue;
+        ch_ww_src_said[k] = 1;
+        char d[96];
+        rt_log("cam height: the UBO copy (%llu bytes) reads %s", (unsigned long long)CH_WW_COPY,
+               ldr_describe(s, d, sizeof d));
+    }
+    if (!ch_ww_src_armed && ch_ww_src_n && !value_scan_watch_active()) {
+        uint64_t s = __atomic_load_n(&ch_ww_src[0], __ATOMIC_RELAXED);
+        // the block's pages (the whole 544 bytes the copy reads): what the producer overwrites and the only pages
+        // the hold's restore writes - a store into an unwatched page would fall through to the crash path
+        uint64_t pg[2] = {s & ~0xFFFull, (s + CH_WW_COPY - 1) & ~0xFFFull};
+        for (int k = 0; k < 2 && ch_ww_src_np < 2; k++) {
+            if (k && pg[k] == pg[0]) continue;
+            ch_ww_src_pg[ch_ww_src_np] = pg[k];   // recorded before the arm: a fault can only follow it
+            if (plat_write_watch_add(pg[k])) ch_ww_src_np++;
+        }
+        ch_ww_src_armed = ch_ww_src_np > 0;
+        if (ch_ww_src_armed)
+            rt_log("cam height: watching writes to the copy's source block (%d page%s): its writer is the pose producer",
+                   ch_ww_src_np, ch_ww_src_np > 1 ? "s" : "");
+        else
+            rt_log("cam height: no free watch slot for the copy's source block at %#llx", (unsigned long long)s);
+    }
+    ch_ww_frame = 0;
+}
+
+static int ch_on(void) {
+    static int on = -1;
+    if (on < 0) {
+        on = rt_knob("CAM_HEIGHT", "0");
+        if (on) rt_log("cam height: reading the scene camera's view-projection per frame (TOTK_CAM_HEIGHT=1)");
+        const char *h = cfg_get("TOTK_CAM_HOLD");   // lenient: not a settings-table row
+        ch_hold = h && *h && strcmp(h, "0") ? 1 : 0;
+        if (ch_hold) rt_log("cam height: holding the previous pose when the eye teleports in a storm window, in the "
+                            "UBO and in the camera object the copy reads (TOTK_CAM_HOLD=1)");
+        const char *tp = cfg_get("TOTK_CAM_POSE_TRACE");   // lenient: not a settings-table row
+        ch_tp_on = tp && *tp && strcmp(tp, "0") ? 1 : 0;
+        const char *tpm = cfg_get("TOTK_CAM_POSE_TRACE_MS");
+        ch_tp_ms = tpm && *tpm ? strtoull(tpm, NULL, 10) : 3000;
+        if (ch_tp_on)
+            rt_log("cam pose trace: snapshotting the copy's source block's pose at every in-window copy "
+                   "for the first %llu ms of each window (TOTK_CAM_POSE_TRACE=1)",
+                   (unsigned long long)ch_tp_ms);
+    }
+    return on;
+}
+
+static int ch_inv(float *out, const float *m);   // general 4x4 inverse, defined below
+
+static void ch_draw(const VkExec *ex) {
+    if (ch_have) return;                     // the frame's first G-buffer pass decides (as cam_probe's cam0 gate)
+    int nc = 0;
+    for (int i = 0; i < 8; i++) nc += ex->color[i].image != VK_NULL_HANDLE;
+    if (nc < 4 || !ex->depth.image) return;   // the scene camera's G-buffer pass, as cam_probe and the TAA path gate it
+    const p_bind_buf *u = &ex->ubo[NVN_STAGE_VS][2];
+    VkMemSpan sp;
+    if (!u->addr || u->size < 64) return;
+    int from_update = upd_read(ex, u->addr, ch_vp, 64);
+    if (!from_update) {
+        if (!vk_mem_resolve(u->addr, 64, &sp)) return;
+        memcpy(ch_vp, (const void *)(uintptr_t)u->addr, 64);
+    }
+    // v27g: which path supplied the matrix - the inline update (then probe A names the producer) or a direct
+    // CPU write to the mapped memory (then the producer hunt moves to the write-watch/heap route). Capped,
+    // in-window only.
+    static int ch_reads;
+    if (ch_reads < 8 && cmd_storm_guard_peek()) {
+        ch_reads++;
+        rt_log("cam height: matrix read from the %s (ubo %#llx, read %d)",
+               from_update ? "inline update" : "mapped memory", (unsigned long long)u->addr, ch_reads);
+    }
+    for (int i = 0; i < 16; i++)
+        if (!isfinite(ch_vp[i]) || fabsf(ch_vp[i]) > 1e12f) {
+            ch_have = 0;
+            return;
+        }
+    ch_have = 1;
+    vk_cam_ubo_note(u->addr);
+    if (cmd_storm_guard_peek()) {
+        static uint64_t ubo_logged;
+        if (ubo_logged != u->addr) {
+            ubo_logged = u->addr;
+            char d[96];
+            ldr_describe(u->addr, d, sizeof d);
+            rt_log("cam height: the render camera UBO at %s (binding size %llu)",
+                   d, (unsigned long long)u->size);
+        }
+    }
+    // The hold (TOTK_CAM_HOLD=1, inside the storm window only): the throw's camera cut produced ONE frame whose
+    // view-projection sits ~1300 units from every neighbor (logs120 f3203: eye 4323/122/2220 between 3236/62/-981
+    // and 3228/62/-981, then back - the game's own bad matrix, mirrored to the GPU here). Legitimate cuts rotate
+    // in place (the eye moved at most 8 units across every measured cut); the anomaly is an eye teleport. When the
+    // eye jumps past 32 units between frames inside the window, the previous frame's matrix is written back into
+    // the uniform block BEFORE the draw consumes it: the GPU renders the old camera for that one frame (a 1-frame
+    // lag during a cut is invisible), and the garbage viewpoint never reaches the screen. The storm the game's
+    // CPU already scheduled is not affected - this removes the visual artifact, the combine hold removes the cost.
+    if (ch_hold && cmd_storm_guard_peek() && ch_prev_valid) {
+        float inv[16], invp[16], eye[3] = {0}, peye[3] = {0};
+        // A matrix without an inverse is teleport-class (v27k, f3099: the producer emitted a singular float32
+        // matrix, the inverse failed, no hold fired and the garbage reached the UBO).
+        int ok = ch_inv(inv, ch_vp) && inv[11] != 0.0f && isfinite(inv[11]) && fabsf(inv[11]) > 1e-20f;
+        int okp = ch_inv(invp, ch_vp_prev) && invp[11] != 0.0f && isfinite(invp[11]) && fabsf(invp[11]) > 1e-20f;
+        float dist = 0;
+        int teleport = !ok || !okp;
+        if (ok && okp) {
+            eye[0] = inv[8] / inv[11], eye[1] = inv[9] / inv[11], eye[2] = inv[10] / inv[11];
+            peye[0] = invp[8] / invp[11], peye[1] = invp[9] / invp[11], peye[2] = invp[10] / invp[11];
+            float d[3];
+            for (int k = 0; k < 3; k++) d[k] = eye[k] - peye[k];
+            dist = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            // 32: four times the largest legitimate eye movement measured inside the windows (8.3 units),
+            // forty times below the smallest anomaly (1100). The guard runs before the GPU reads the block.
+            teleport = dist > 32.0f && isfinite(dist);
+        }
+        if (teleport && ch_holds < 8) {
+            memcpy(ch_vp, ch_vp_prev, sizeof ch_vp);   // the GPU renders the previous camera this frame
+            memcpy((void *)(uintptr_t)u->addr, ch_vp, 64);
+            memcpy(vk_cam_height_log + 0, ch_vp + 12, 12);
+            vk_cam_height_log[3] = ch_vp[3], vk_cam_height_log[4] = ch_vp[7], vk_cam_height_log[5] = ch_vp[11];
+            vk_cam_height_log[6] = ch_vp[15];
+            ch_holds++;
+            if (ok && okp)
+                rt_log("cam height: f %llu hold: eye jumped %.0f units ((%.1f,%.1f,%.1f) -> (%.1f,%.1f,%.1f)); "
+                       "the previous frame's matrix is rendered instead",
+                       (unsigned long long)ch_pending_frame, (double)dist, (double)peye[0], (double)peye[1],
+                       (double)peye[2], (double)eye[0], (double)eye[1], (double)eye[2]);
+            else
+                rt_log("cam height: f %llu hold: the fresh matrix has no inverse (a degenerate matrix); "
+                       "the previous frame's matrix is rendered instead",
+                       (unsigned long long)ch_pending_frame);
+        }
+    }
+    memcpy(vk_cam_height_log + 0, ch_vp + 12, 12);   // row 3 xyz as read
+    vk_cam_height_log[3] = ch_vp[3];                 // column 3 x
+    vk_cam_height_log[4] = ch_vp[7];                 // column 3 y
+    vk_cam_height_log[5] = ch_vp[11];                // column 3 z
+    vk_cam_height_log[6] = ch_vp[15];                // the shared w
+}
+
+// One inverse of the view-projection carries both storage interpretations (inv(M)^T = inv(M^T)):
+// - eyeA (column-vector convention, clip = M x): the eye maps to the view origin, so (e,1) = M^-1 P (0,0,0,1);
+//   P's last column is (0,0,c,0) up to scale, and the homogeneous divide removes that scale: e = column 3 of
+//   VP^-1 divided by its last element (inv[2], inv[6], inv[10] / inv[14]).
+// - eyeB (row-vector convention, clip = x M, stored matrix = math transpose): the same reading transposed:
+//   e = row 3 of VP^-1 divided by its last element (inv[8], inv[9], inv[10] / inv[11]).
+// - dirA/dirB: the view direction is the near-plane normal - row 4 resp. column 4 of VP as read (the r3/c3
+//   triples), normalized. Which candidate is the real camera reads from the ground truth (thumbnails and the
+//   user's frame labels), not from a self-check; slot 19 says whether the inverse existed at all.
+static int ch_inv(float *out, const float *m);   // general 4x4 inverse, defined below
+static void ch_nullvec(void) {
+    float inv[16];
+    if (!ch_inv(inv, ch_vp)) {
+        vk_cam_height_log[19] = 0;
+        return;
+    }
+    float da = inv[14], db = inv[11];
+    vk_cam_height_log[7] = fabsf(da) > 1e-9f ? inv[2] / da : 0;
+    vk_cam_height_log[8] = fabsf(da) > 1e-9f ? inv[6] / da : 0;
+    vk_cam_height_log[9] = fabsf(da) > 1e-9f ? inv[10] / da : 0;
+    vk_cam_height_log[10] = fabsf(db) > 1e-9f ? inv[8] / db : 0;
+    vk_cam_height_log[11] = fabsf(db) > 1e-9f ? inv[9] / db : 0;
+    vk_cam_height_log[12] = fabsf(db) > 1e-9f ? inv[10] / db : 0;
+    float nx = ch_vp[12], ny = ch_vp[13], nz = ch_vp[14], l = sqrtf(nx * nx + ny * ny + nz * nz);
+    if (l > 1e-9f) {
+        vk_cam_height_log[13] = nx / l, vk_cam_height_log[14] = ny / l, vk_cam_height_log[15] = nz / l;
+    }
+    nx = ch_vp[3], ny = ch_vp[7], nz = ch_vp[11], l = sqrtf(nx * nx + ny * ny + nz * nz);
+    if (l > 1e-9f) {
+        vk_cam_height_log[16] = nx / l, vk_cam_height_log[17] = ny / l, vk_cam_height_log[18] = nz / l;
+    }
+    vk_cam_height_log[19] = 1;
+}
+
+// General 4x4 inverse (cofactor method); 0 when singular.
+static int ch_inv(float *out, const float *m) {
+    float inv[16], det;
+    inv[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15] + m[9] * m[7] * m[14] + m[13] * m[6] * m[11] - m[13] * m[7] * m[10];
+    inv[4] = -m[4] * m[10] * m[15] + m[4] * m[11] * m[14] + m[8] * m[6] * m[15] - m[8] * m[7] * m[14] - m[12] * m[6] * m[11] + m[12] * m[7] * m[10];
+    inv[8] = m[4] * m[9] * m[15] - m[4] * m[11] * m[13] - m[8] * m[5] * m[15] + m[8] * m[7] * m[13] + m[12] * m[5] * m[11] - m[12] * m[7] * m[9];
+    inv[12] = -m[4] * m[9] * m[14] + m[4] * m[10] * m[13] + m[8] * m[5] * m[14] - m[8] * m[6] * m[13] - m[12] * m[5] * m[10] + m[12] * m[6] * m[9];
+    inv[1] = -m[1] * m[10] * m[15] + m[1] * m[11] * m[14] + m[9] * m[2] * m[15] - m[9] * m[3] * m[14] - m[13] * m[2] * m[11] + m[13] * m[3] * m[10];
+    inv[5] = m[0] * m[10] * m[15] - m[0] * m[11] * m[14] - m[8] * m[2] * m[15] + m[8] * m[3] * m[14] + m[12] * m[2] * m[11] - m[12] * m[3] * m[10];
+    inv[9] = -m[0] * m[9] * m[15] + m[0] * m[11] * m[13] + m[8] * m[1] * m[15] - m[8] * m[3] * m[13] - m[12] * m[1] * m[11] + m[12] * m[3] * m[9];
+    inv[13] = m[0] * m[9] * m[14] - m[0] * m[10] * m[13] - m[8] * m[1] * m[14] + m[8] * m[2] * m[13] + m[12] * m[1] * m[10] - m[12] * m[2] * m[9];
+    inv[2] = m[1] * m[6] * m[15] - m[1] * m[7] * m[14] - m[5] * m[2] * m[15] + m[5] * m[3] * m[14] + m[13] * m[2] * m[7] - m[13] * m[3] * m[6];
+    inv[6] = -m[0] * m[6] * m[15] + m[0] * m[7] * m[14] + m[4] * m[2] * m[15] - m[4] * m[3] * m[14] - m[12] * m[2] * m[7] + m[12] * m[3] * m[6];
+    inv[10] = m[0] * m[5] * m[15] - m[0] * m[7] * m[13] - m[4] * m[1] * m[15] + m[4] * m[3] * m[13] + m[12] * m[1] * m[7] - m[12] * m[3] * m[5];
+    inv[14] = -m[0] * m[5] * m[14] + m[0] * m[6] * m[13] + m[4] * m[1] * m[14] - m[4] * m[2] * m[13] - m[12] * m[1] * m[6] + m[12] * m[2] * m[5];
+    inv[3] = -m[1] * m[6] * m[11] + m[1] * m[7] * m[10] + m[5] * m[2] * m[11] - m[5] * m[3] * m[10] - m[9] * m[2] * m[7] + m[9] * m[3] * m[6];
+    inv[7] = m[0] * m[6] * m[11] - m[0] * m[7] * m[10] - m[4] * m[2] * m[11] + m[4] * m[3] * m[10] + m[8] * m[2] * m[7] - m[8] * m[3] * m[6];
+    inv[11] = -m[0] * m[5] * m[11] + m[0] * m[7] * m[9] + m[4] * m[1] * m[11] - m[4] * m[3] * m[9] - m[8] * m[1] * m[7] + m[8] * m[3] * m[5];
+    inv[15] = m[0] * m[5] * m[10] - m[0] * m[6] * m[9] - m[4] * m[1] * m[10] + m[4] * m[2] * m[9] + m[8] * m[1] * m[6] - m[8] * m[2] * m[5];
+    det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
+    if (fabsf(det) < 1e-10f) return 0;
+    float s = 1.0f / det;
+    for (int i = 0; i < 16; i++) out[i] = inv[i] * s;
+    return 1;
+}
+
+static void ch_line(const char *what, uint64_t frame) {
+    rt_log("cam height: f %llu %s: r3 %.2f %.2f %.2f | c3 %.2f %.2f %.2f | w %.4g | eyeA %.1f %.1f %.1f | "
+           "eyeB %.1f %.1f %.1f | dirA %.3f %.3f %.3f | dirB %.3f %.3f %.3f | inv %g",
+           (unsigned long long)frame, what,
+           vk_cam_height_log[0], vk_cam_height_log[1], vk_cam_height_log[2],
+           vk_cam_height_log[3], vk_cam_height_log[4], vk_cam_height_log[5], vk_cam_height_log[6],
+           vk_cam_height_log[7], vk_cam_height_log[8], vk_cam_height_log[9],
+           vk_cam_height_log[10], vk_cam_height_log[11], vk_cam_height_log[12],
+           vk_cam_height_log[13], vk_cam_height_log[14], vk_cam_height_log[15],
+           vk_cam_height_log[16], vk_cam_height_log[17], vk_cam_height_log[18], vk_cam_height_log[19]);
+}
+
+static void ch_matrix_line(const char *what, uint64_t frame) {
+    char m[256];
+    char *p = m, *e = m + sizeof m;
+    for (int i = 0; i < 16 && p < e; i++) p += snprintf(p, (size_t)(e - p), "%s%.9g", i ? " " : "", ch_vp[i]);
+    rt_log("cam height: f %llu %s, vp = %s", (unsigned long long)frame, what, m);
+}
+
+// Any element that moved by more than 30% of its own magnitude (with an absolute floor tied to the matrix's
+// scale, so subnoise elements cannot trigger): the cut-like discontinuities the storm frames aligned with.
+static int ch_jump(void) {
+    float mx = 0;
+    for (int i = 0; i < 16; i++) {
+        float a = fabsf(ch_vp[i]);
+        if (a > mx) mx = a;
+    }
+    if (mx < 1e-6f) return 0;
+    for (int i = 0; i < 16; i++) {
+        float a = ch_vp[i], b = ch_vp_prev[i];
+        float s = fabsf(a) > fabsf(b) ? fabsf(a) : fabsf(b);
+        if (fabsf(a - b) > 0.30f * (s > mx * 1e-4f ? s : mx * 1e-4f)) return 1;
+    }
+    return 0;
+}
+
+// ---- v27d probe 2: the camera-position census (TOTK_CAM_HEIGHT=1). At each storm-window open, scan main's
+// data+bss and the LOD-manager object for float triples matching the frame's eye (the static globals a
+// distance comparison would read); per window frame re-check them: the field that tracks the one-frame
+// teleport (moves > 32 units) is the logic-camera the v27b clamp targets.
+#define CH_CENSUS_MAX 64
+static struct { uint64_t addr; float v[3]; } ch_census[CH_CENSUS_MAX];
+static int ch_census_n, ch_census_moves;
+static uint64_t ch_census_base;
+
+static int ch_rd64(uint64_t a, uint64_t *out) {
+    RtMemoryInfo info;
+    if (!a || a >= RT_ADDRESS_LIMIT || mem_query(a, &info) || !(info.perm & 1) ||
+        a - info.base > info.size - 8)
+        return 0;
+    memcpy(out, (const void *)(uintptr_t)a, 8);
+    return 1;
+}
+
+static int ch_plausible(float f) {
+    return f > -1000000.0f && f < 1000000.0f;   // NaN fails both compares
+}
+
+static void ch_census_add(uint64_t addr, const float *p) {
+    if (ch_census_n >= CH_CENSUS_MAX) return;
+    ch_census[ch_census_n].addr = addr;
+    ch_census[ch_census_n].v[0] = p[0], ch_census[ch_census_n].v[1] = p[1], ch_census[ch_census_n].v[2] = p[2];
+    ch_census_n++;
+}
+
+static void ch_census_scan(uint64_t frame) {
+    ch_census_n = 0, ch_census_moves = 0;
+    const RtLoaded *main = ldr_module(0);
+    if (!main || main->size < 0x343fd00) return;
+    ch_census_base = main->base;
+    const float *eye = &vk_cam_height_log[10];
+    int overflow = 0;
+    // main is mapped as several separate VMAs (text/rodata/data), so one mem_query never covers the image
+    // (logs128: the single-query gate zeroed every scan before it started). Walk VMA by VMA and scan each
+    // readable intersection; the perm check keeps every deref on mapped, readable memory.
+    uint64_t lo = main->base + 0x343fc90, hi = main->base + main->size, a = lo;
+    while (a < hi) {
+        RtMemoryInfo info;
+        if (mem_query(a, &info) || info.base > a) break;
+        uint64_t vend = info.base + info.size;
+        if (vend <= a) break;
+        if (info.perm & 1) {
+            // Per-page validation inside the VMA: a decommitted page inside an approved VMA is the prime
+            // suspect for logs129's page-aligned fault inside this range (the session died before the census
+            // could print). Validate each 4 KiB page before its floats are read; straddling triples are
+            // skipped (census granularity tolerates it).
+            uint64_t cur = a > lo ? a : lo, iend = vend < hi ? vend : hi;
+            while (cur < iend) {
+                uint64_t page = cur & ~0xfffull, pend = page + 0x1000 < iend ? page + 0x1000 : iend;
+                RtMemoryInfo pinfo;
+                if (mem_query(page, &pinfo) && pinfo.base <= page && page + 0x1000 <= pinfo.base + pinfo.size &&
+                    (pinfo.perm & 1)) {
+                    const float *p0 = (const float *)(uintptr_t)cur;
+                    const float *p1 = (const float *)(uintptr_t)pend;
+                    for (const float *p = p0; p + 3 <= p1; p++) {
+                        if (!ch_plausible(p[0]) || !ch_plausible(p[1]) || !ch_plausible(p[2]) ||
+                            fabsf(p[0] - eye[0]) > 2.0f || fabsf(p[1] - eye[1]) > 2.0f || fabsf(p[2] - eye[2]) > 2.0f)
+                            continue;
+                        if (ch_census_n < CH_CENSUS_MAX)
+                            ch_census_add(main->base + (uint64_t)((uintptr_t)p - (uintptr_t)main->base), p);
+                        else
+                            overflow++;
+                    }
+                }
+                cur = pend;
+            }
+        }
+        a = vend;
+    }
+    // The LOD-manager object (sv_detail's chain): a manager-embedded camera position would not be a static.
+    // (`a` from the VMA walk above is reused; it is dead by this point.) The whole 0x400 window must sit in
+    // one readable region before the direct float reads.
+    uint64_t m = 0;
+    if (ch_rd64(main->base + 0x46d4e00, &a) && ch_rd64(a, &a) && ch_rd64(a + 0x38, &a) &&
+        ch_rd64(a + 0x50, &m) && ch_rd64(m, &a) && a == main->base + 0x44a00b8) {
+        RtMemoryInfo minfo;
+        if (mem_query(m, &minfo) && minfo.base <= m && m + 0x400 <= minfo.base + minfo.size && (minfo.perm & 1)) {
+            for (uint64_t off = 0; off + 12 <= 0x400; off += 4) {
+                const float *p = (const float *)(uintptr_t)(m + off);
+                if (!ch_plausible(p[0]) || !ch_plausible(p[1]) || !ch_plausible(p[2]) ||
+                    fabsf(p[0] - eye[0]) > 2.0f || fabsf(p[1] - eye[1]) > 2.0f || fabsf(p[2] - eye[2]) > 2.0f)
+                    continue;
+                if (ch_census_n < CH_CENSUS_MAX)
+                    ch_census_add(m + off, p);
+                else
+                    overflow++;
+            }
+        }
+    }
+    rt_log("cam height: census: %d candidates within 2 units of the eye at the window open f %llu%s",
+           ch_census_n, (unsigned long long)frame, overflow ? " (cap reached, more exist)" : "");
+}
+
+static void ch_census_check(uint64_t frame) {
+    if (!ch_census_n || !ch_census_base) return;
+    for (int i = 0; i < ch_census_n; i++) {
+        const float *p = (const float *)(uintptr_t)ch_census[i].addr;
+        if (fabsf(p[0] - ch_census[i].v[0]) <= 32.0f && fabsf(p[1] - ch_census[i].v[1]) <= 32.0f &&
+            fabsf(p[2] - ch_census[i].v[2]) <= 32.0f)
+            continue;
+        if (ch_census_moves < 40)
+            rt_log("cam height: census: f %llu main+0x%llx moved %.1f %.1f %.1f -> %.1f %.1f %.1f",
+                   (unsigned long long)frame,
+                   (unsigned long long)(ch_census[i].addr - ch_census_base), ch_census[i].v[0],
+                   ch_census[i].v[1], ch_census[i].v[2], (double)p[0], (double)p[1], (double)p[2]);
+        ch_census_moves++;
+        ch_census[i].v[0] = p[0], ch_census[i].v[1] = p[1], ch_census[i].v[2] = p[2];
+    }
+}
+
+void vk_cam_height_frame(const tex_t *shown, uint64_t frame) {
+    (void)shown;
+    ch_pending_frame = (int)frame;   // the hold lines name the frame the matrix they held against arrived in
+    if (!ch_on()) return;
+    if (ch_have) {
+        int in = cmd_storm_guard_peek();
+        if (in || frame % 600 == 0) {
+            ch_nullvec();
+            if (in && !ch_was_in) {
+                ch_census_scan(frame);
+                ch_matrix_line("window open", frame);
+                ch_ww_arm();
+            } else if (in) {
+                ch_census_check(frame);
+                if (ch_prev_valid && ch_jump())
+                    ch_matrix_line("jump", frame);
+                else
+                    ch_line("window", frame);
+                ch_ww_drain(frame);
+            } else
+                ch_line("baseline", frame);
+        }
+        if (!in && ch_was_in) ch_ww_close(frame, "the window closed");
+        ch_was_in = in;
+        memcpy(ch_vp_prev, ch_vp, sizeof ch_vp_prev);
+        ch_prev_valid = 1;
+    }
+    ch_have = 0;
+}
+
 static void fc_desc(char *b, size_t cap, const VkTexImage *t) {
     if (t) snprintf(b, cap, "%ux%u format %d, %u levels", t->width, t->height, (int)t->format, t->levels);
     else snprintf(b, cap, "nothing");
@@ -3090,6 +3769,7 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     if (fs) mesh_probe_draw(ex, vs, fs);
     vk_exec_hazard_draw(ex, vs, fs);   // barrier tracking: may restart the pass behind a full barrier
     if (cp_on()) cp_draw(ex, vs, fs);  // PokiNative TOTK_CAM_PROBE (diagnostic)
+    if (ch_on()) ch_draw(ex);          // PokiNative TOTK_CAM_HEIGHT (diagnostic)
     if (((vk_taa_on() && vk_taa_need_scene()) || vk_lighting_need_scene()) &&
         ex->depth.image && ex->color[3].image) {   // scene camera for temporal AA and optional screen-space lighting
         const p_bind_buf *u = &ex->ubo[NVN_STAGE_VS][2];   // c5: the view-projection at +0, the projection at +0x80

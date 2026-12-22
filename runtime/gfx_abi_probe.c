@@ -37,6 +37,15 @@ _Static_assert(sizeof(NVNtextureView) == 16, "NVNtextureView is 16 bytes in TOTK
 _Static_assert(offsetof(cmd_t, inline_cur) == 0x20 && offsetof(cmd_t, inline_end) == 0x28, "cmd_t inline fields");
 _Static_assert(RT_GPU_VA_BASE >= RT_ADDRESS_LIMIT, "GPU address window overlaps the guest address space");
 
+// The fault-based watch (plat_write_watch): every write into a watched page is reported once, with the faulting
+// address, the writing instruction and the access direction.
+static uint64_t ww_addr[8], ww_rip[8];
+static int ww_access_n, ww_write[8];
+static void ww_hit(uint64_t a, uintptr_t rip, int write) {
+    if (ww_access_n < 8) ww_addr[ww_access_n] = a, ww_rip[ww_access_n] = (uint64_t)rip, ww_write[ww_access_n] = write;
+    ww_access_n++;
+}
+
 // Write watch: a committed heap page and an alias page, written once, are reported once.
 static void check_write_watch(void) {
     const RtGuestLayout *g = mem_layout();
@@ -95,6 +104,31 @@ static void check_write_watch(void) {
     CHECK(plat_mem_state(a + 0x4000, a + 0x4001, &end) == PLAT_MEM_RESERVED, "a hole got committed");
     printf("write-watch: region with reserved holes frozen and thawed by a write\n");
     CHECK(mem_unmap_physical(a, 0x4000) == 0, "UnmapPhysicalMemory");
+
+    // The fault-based watch on two heap pages: three writes, each reported once with the faulting address, the page
+    // protected again between writes (the third write is reported too), then a write after the watch ended goes
+    // unreported. No state can be asserted here: the watch's protection change bypasses the runtime's page-state
+    // bookkeeping, so the reports themselves are the evidence. Last: its writes land after every soft-dirty check.
+    uint64_t wp[2] = {heap + 0x18000, heap + 0x19000};
+    ww_access_n = 0;
+    CHECK(plat_write_watch(wp[0], 0, ww_hit) && plat_write_watch_add(wp[1]), "the fault-based write watch did not arm");
+    p[0x18000] = 11;
+    p[0x19000] = 12;
+    p[0x18000] = 13;
+    CHECK(ww_access_n == 3, "the watched writes reported %d times (want 3)", ww_access_n);
+    CHECK(ww_access_n == 3 && ww_write[0] && ww_write[1] && ww_write[2] && ww_addr[0] == wp[0] && ww_addr[1] == wp[1] &&
+          ww_addr[2] == wp[0] && ww_rip[0] && ww_rip[1] && ww_rip[2],
+          "the reports do not name the faulting address and the writer: %#llx %#llx %#llx rip %#llx %#llx %#llx",
+          (unsigned long long)ww_addr[0], (unsigned long long)ww_addr[1], (unsigned long long)ww_addr[2],
+          (unsigned long long)ww_rip[0], (unsigned long long)ww_rip[1], (unsigned long long)ww_rip[2]);
+    printf("write-watch: fault watch: 3 writes reported at %#llx, %#llx, %#llx\n", (unsigned long long)ww_addr[0],
+           (unsigned long long)ww_addr[1], (unsigned long long)ww_addr[2]);
+    plat_write_watch(0, 0, NULL);
+    int reported = ww_access_n;
+    p[0x18000] = 14;
+    p[0x19000] = 15;
+    CHECK(ww_access_n == reported, "a write after the watch ended was reported");
+    printf("write-watch: fault watch disarmed, further writes unreported\n");
     CHECK(mem_written_pages(RT_KERNEL_BASE, 0x1000, pages, 8) == UINT64_MAX, "kernel region is not write-watched");
     CHECK(mem_set_heap_size(0, &heap) == 0, "SetHeapSize 0");
     printf("write-watch: alias page written once: reported once, then not\n");

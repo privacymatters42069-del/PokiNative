@@ -352,7 +352,8 @@ void hostfn_report(void) {
     for (int i = 0; i < n; i++)
         if (timed) rt_log("  %10llu  %9.1f ms  %s", (unsigned long long)order[i]->calls, order[i]->ns / 1e6,
                           order[i]->name);
-        else rt_log("  %10llu  %s", (unsigned long long)order[i]->calls, order[i]->name);
+        else rt_log("  %10llu  %s @ %#llx", (unsigned long long)order[i]->calls, order[i]->name,
+                    (unsigned long long)(RT_HOSTFN_BASE + 16ull * (order[i] - slots)));
 }
 
 uint64_t rt_call(Cpu *c, uint64_t fn, int n, ...) {
@@ -379,7 +380,8 @@ uint64_t rt_original(Cpu *c) {
     uint64_t lr = c->x[30], pc = c->pc;
     c->x[30] = RT_RET_HOST;
     c->pc = slots[i].original;
-    rt_dispatch(c);
+    if (c->pc == 0x700165cad0ull) kern_rewind_main_dispatch(c);
+    else rt_dispatch(c);
     c->x[30] = lr;
     c->pc = pc;
     return c->x[0];

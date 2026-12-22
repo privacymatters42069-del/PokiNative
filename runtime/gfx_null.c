@@ -12,6 +12,10 @@
 
 GfxStats gfx_counters;
 
+// The present counter for provenance (the capture meta's capture_presents; rewind.c) - the same
+// atomic the frame hook ticks.
+uint64_t gfx_frames_for_meta(void) { return __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED); }
+
 GfxStats gfx_stats(void) {
     GfxStats s;
     s.frames = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
