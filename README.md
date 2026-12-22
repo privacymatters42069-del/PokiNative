@@ -196,7 +196,7 @@ On Windows, savestates are stored in the `windows` subfolder and cannot be share
 
 ## Getting started
 
-1. **Download** `PokiNative-Launcher.exe` for Windows or `PokiNative-Linux-Launcher.AppImage` for Linux from the [0.7.7 release notes](docs/releases/0.7.7.md) · [releases page](https://github.com/privacymatters42069-del/PokiNative/releases). Windows may warn that the file is unknown, because it is not signed: choose *More info* → *Run anyway*. Linux instructions are in the [AppImage guide](docs/launcher-linux.md).
+1. **Download** `PokiNative-Launcher.exe` for Windows or `PokiNative-Linux-Launcher.AppImage` for Linux from the [0.7.9 release notes](docs/releases/0.7.9.md) · [releases page](https://github.com/privacymatters42069-del/PokiNative/releases). Windows may warn that the file is unknown, because it is not signed: choose *More info* → *Run anyway*. Linux instructions are in the [AppImage guide](docs/launcher-linux.md).
 2. **Choose your files** in the *Setup* tab:
    - the base game (`.xci`, an eShop `.nsp` or a `.nup`; for `.nsp` and `.nup` optionally your console's firmware as a folder or a `.zip`, for the console's own fonts with the button icons)
    - the update and DLC (`.nsp`)
