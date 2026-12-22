@@ -1,5 +1,13 @@
 # Progress
 
+## Register camera trace setting (2026-12-22)
+
+- Added `CAMERA_TRACE` to the known settings and settings table with tracing off by default. This preserves the camera diagnostic while preventing a fatal missing-default error when it is unset.
+- Changed: `runtime/cfg.c`, `tests/cfg_settings_log.c`, and this entry. The runtime setting is shared by Windows and Linux.
+- Verification: `python -B tools/check_launcher.py` passed every check. The native settings test passed for the unset default, INI enable, and environment override.
+- Limitations: `python -B tools/check_compile.py` could not run because Clang is not on PATH; no rebuilt game was tested.
+- Next: rerun CI and test the diagnostic in a rebuilt game when needed.
+
 ## Document experimental savestates (2026-12-22)
 
 - `README.md` covers Linux and Steam Deck hotkeys, overwrite behaviour, storage and recovery. No runtime changes.

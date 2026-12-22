@@ -33,7 +33,7 @@ static int settings_log_ready;
 // Every name the runtime reads (and the patch sets in generated/), without the prefix. A file key outside this list is
 // logged as unknown. A new variable goes here too, or its ini key logs a harmless "unknown key" line.
 static const char *const known[] = {
-    "PROCESS_PRIORITY", "LOCK_SPIN_US", "HIDE_CONSOLE", "SKIP_MESH",
+    "PROCESS_PRIORITY", "LOCK_SPIN_US", "HIDE_CONSOLE", "SKIP_MESH", "CAMERA_TRACE",
     "LIGHTING_HALF", "SHADOW_SOFT",
     "AB", "ACQUIRE_AHEAD", "AO", "INDIRECT_LIGHT", "CAM_PROBE", "SHADOW_PROBE", "LIGHTING_TIME", "SHADOW_RES", "RES_PROBE", "DLAA", "DLAA_AT", "DLAA_DEPTH_INV", "DLAA_JITTER_BIAS", "DLAA_JX", "DLAA_JY", "DLAA_PRESET",     "FSR2", "FSR2_OUT", "FSR3", "FSR3_FG", "FSR3_OUT", "CAMERA_INVERT_X", "CAMERA_INVERT_Y", "SHADER_CENSUS", "STICK_SWAP", "DLSS_CONVERT", "DLSS_DEBUG", "FRAMEGEN", "FRAMEGEN_FEATURES", "FRAMEGEN_MODE", "FRAMEGEN_OBS", "FRAMEGEN_VERBOSE", "DLSS_HUD_DIFF", "DLSS_OUT", "APP_POOL", "ASPECT", "ASPECT_PATCH", "ASSUME_FOCUS", "ASTC", "ASTC_BC", "ASTC_TIME", "ASYNC_PREEMPT", "AUDIO", "AUDIO_DRIVER", "AUDIO_OFF", "AUDIO_PREFILL_MS",
     "BACKGROUND_WINDOW", "BIND_A", "BIND_B", "BIND_DOWN", "BIND_L", "BIND_LCLICK", "BIND_LEFT", "BIND_LSTICK_DOWN", "BIND_LSTICK_LEFT",
@@ -187,7 +187,7 @@ static const CfgMeta metas[] = {
     {"VK_VALIDATION", "0", "0|1", RESTART}, {"DYN_DELTA", "0", "0|1", LIVE}, {"VK_DYN_VERTEX", "", "0|1", RESTART},
     {"VK_DYN_A2C", "", "0|1", RESTART}, {"VK_STATIC_COLOR", "0", "0|1", RESTART}, {"VK_SUBGROUP_PIN", "1", "0|1", RESTART},
     // diagnostics
-    {"LOGGING", "1", "0|1", LIVE},
+    {"LOGGING", "1", "0|1", LIVE}, {"CAMERA_TRACE", "0", "0|1", RESTART},
 #ifdef _WIN32
     {"HIDE_CONSOLE", "1", "0|1", LIVE},
 #endif
