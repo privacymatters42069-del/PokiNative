@@ -671,10 +671,14 @@ class Emitter:
                 if pc not in CV_RETURNS or insns[i].kind not in ('bl', 'blr') or pc - 4 in self.patched:
                     continue
                 cut = prologue + j + 1
-                out += ['#ifdef __linux__', f'static void resume_{pc:x}(Cpu *c) {{',
+                out += ['#if defined(__linux__) || defined(_WIN32)', f'static void resume_{pc:x}(Cpu *c) {{',
                         *normal[1:prologue], '    goto resumed;', *normal[prologue:cut],
                         'resumed:;', *normal[cut:],
+                        '#ifdef _WIN32',
+                        '__attribute__((used, section(".rewind$m"), aligned(8)))',
+                        '#else',
                         '__attribute__((used, section("rewind_returns"), aligned(8)))',
+                        '#endif',
                         f'static const RewindReturn ret_{pc:x} = {{ {hx(pc)}, resume_{pc:x} }};',
                         '#endif']
         self.stats['functions'] += 1

@@ -1,5 +1,14 @@
 # Progress
 
+## Prepare experimental Windows savestates (2026-12-22)
+
+- Added Windows F5/F7 game-window handling and generated Windows continuation entries for the existing savestate system. Windows snapshots use a separate `windows` subfolder; writes replace the snapshot rather than truncating an active mapped view. The Windows fault-hook interface now matches the shared memory runtime.
+- The Linux-only forced release of another thread's kernel lock and Linux sleep-syscall redirection are not used on Windows: an SRW lock must be released by its owner, and Windows sleep recovery is not established. Windows capture and restore are refused if guest threads do not settle.
+- Changed: `recomp/gen.py`, `runtime/gfx_window_win.c`, `runtime/kernel.c`, `runtime/memory.c`, `runtime/platform/win32.c`, `runtime/rewind.c`, `runtime/rewind_returns.h`, `tests/rewind_returns.c`, `README.md`, and this entry. No launcher button was added.
+- Verification: Windows Zig compilation passed for the kernel, savestate runtime, window, platform and memory source (the latter with a synthetic layout); the changed Linux runtime sources also cross-compiled. A generated synthetic continuation linked across files and executed on Windows, and the continuation-table test passed. Synthetic Windows tests passed for snapshot overwrite while the old file remains mapped, snapshot integrity, and fault address/instruction reporting. `python -B tools/check_launcher.py` and `python -B tools/check_content.py` passed. The repository compile check could not run because Clang is not on PATH.
+- Limitations: no Windows game build or gameplay was available. Saving, restoring, repeated loads and overwriting a real savestate are unverified; restoring may stall or crash.
+- Next: rebuild the Windows game, keep a separate regular in-game save, test F5 then F7, and report the result and relevant log lines before testing overwrite and repeated loads.
+
 ## Register camera trace setting (2026-12-22)
 
 - Added `CAMERA_TRACE` to the known settings and settings table with tracing off by default. This preserves the camera diagnostic while preventing a fatal missing-default error when it is unset.

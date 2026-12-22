@@ -8,7 +8,7 @@
 // Cpu. The SDK's nn::os runs as lifted code; only the kernel under it is the host. Every wait hangs on one global lock
 // G with one condition variable per thread; wake order is the kernel's: lower priority value first, then first come.
 // Semantics follow the public Horizon kernel (KConditionVariable, KAddressArbiter, KSynchronization).
-#define _GNU_SOURCE                  // dladdr/Dl_info are glibc GNU extensions (the nudge refusal names the rip's module) - unconditional, BEFORE every include
+#define _GNU_SOURCE
 #ifdef _WIN32
 #define __USE_MINGW_SETJMP_NON_SEH   // setjmp(b) = _setjmp(b, NULL): longjmp restores registers, no SEH unwinding
 #endif
@@ -16,13 +16,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
 #include <dlfcn.h>
+#endif
 
 #include "cfg.h"
 #include "host.h"
 #include "kernel.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
+#include "rewind_returns.h"
 
 #define R_OK 0u
 #define R_TIMEOUT KERN_R_TIMEOUT
@@ -2335,6 +2338,11 @@ uint64_t kern_rewind_klock_holder(void) {
 // carries no owner check, so releasing from another thread is sound. No legitimate critical section
 // spans the 30 s the caller waits before calling.
 int kern_rewind_klock_force_release(uint64_t id) {
+#ifdef _WIN32
+    // SRW locks must be released by their owner.
+    (void)id;
+    return 0;
+#else
     uintptr_t o = __atomic_load_n(&g_G_owner, __ATOMIC_RELAXED);
     if (!o) return 0;   // the lock is free in the meantime
     RtThread *t = (RtThread *)o;
@@ -2355,6 +2363,27 @@ int kern_rewind_klock_force_release(uint64_t id) {
            "section spans the wait that named it)",
            (unsigned long long)id);
     return 1;
+#endif
+}
+
+static int rewind_host_location(uint64_t rip, char *out, size_t cap) {
+#ifdef _WIN32
+    char name[96];
+    uintptr_t base;
+    if (plat_module_of((uintptr_t)rip, name, sizeof name, &base))
+        snprintf(out, cap, " = %s+0x%llx", name, (unsigned long long)(rip - base));
+    return 0;
+#else
+    Dl_info di;
+    if (!dladdr((const void *)(uintptr_t)rip, &di) || !di.dli_fname) return 0;
+    const char *s = di.dli_sname;
+    const char *slash = strrchr(di.dli_fname, '/');
+    snprintf(out, cap, " = %s+0x%llx (%s+0x%llx)", slash ? slash + 1 : di.dli_fname,
+             (unsigned long long)(rip - (uintptr_t)di.dli_fbase), s ? s : "?",
+             (unsigned long long)(di.dli_saddr ? rip - (uintptr_t)di.dli_saddr : 0));
+    return s && (!strncmp(s, "clock_nanosleep", 15) || !strncmp(s, "nanosleep", 9) ||
+                 !strncmp(s, "usleep", 6));
+#endif
 }
 
 // Forces an AP-style interruption of the running thread id: its host rip is redirected to kern_ap_stub
@@ -2401,25 +2430,14 @@ int kern_rewind_ap_nudge(uint64_t id, int force) {
             uint64_t rip2 = 0, rsp2 = 0;
             if (plat_intr_stop(t->hthr, &rip2, &rsp2)) {
                 char nb[96] = "";
-                Dl_info di;
-                const char *s = NULL;
-                if (dladdr((const void *)(uintptr_t)rip2, &di) && di.dli_fname) {
-                    s = di.dli_sname;
-                    const char *slash = strrchr(di.dli_fname, '/');
-                    snprintf(nb, sizeof nb, " = %s+0x%llx (%s+0x%llx)", slash ? slash + 1 : di.dli_fname,
-                             (unsigned long long)(rip2 - (uintptr_t)di.dli_fbase),
-                             s ? s : "?",
-                             (unsigned long long)(di.dli_saddr ? rip2 - (uintptr_t)di.dli_saddr : 0));
-                }
+                int sleeper = rewind_host_location(rip2, nb, sizeof nb);
                 // Run 118: the main 0x51 sat at the SAME libc sleep rip as 0x5b but at host depth 1
                 // (the sdk's timed wait runs the sleep inside a host frame), so the depth-0 redirect
                 // below never saw it and this branch refused it every round of the window. A sleep's
                 // syscall instruction is a clean restart point at any depth: the stub saves the
                 // volatiles and yields, the jump back re-enters the syscall, and the host frames
                 // below stay intact - they simply continue after the return.
-                if (s && force >= 2 &&
-                    (!strncmp(s, "clock_nanosleep", 15) || !strncmp(s, "nanosleep", 9) ||
-                     !strncmp(s, "usleep", 6))) {
+                if (sleeper && force >= 2) {
                     t->ap_rip = rip2;
                     t->ap_pending = 1;
                     __atomic_store_n(&t->rw_forced_yield, 1, __ATOMIC_RELAXED);
@@ -2475,25 +2493,7 @@ int kern_rewind_ap_nudge(uint64_t id, int force) {
         // Run 114: the refusals named a CONSTANT libc rip (0x7e1c67bc2b9f, 145x) - name the module
         // and the nearest symbol so the parked-in moment is readable instead of a bare number.
         char nb[96] = "";
-        Dl_info di;
-        int sleeper = 0;
-        if (dladdr((const void *)(uintptr_t)rip, &di) && di.dli_fname) {
-            const char *s = di.dli_sname;
-            // The dump-point ownership table (rewind113) named the wedge: a reborn thread OWNS its
-            // core while parked inside a HOST sleep - 0x64 held core 2 at UnlockMutex+0, its rip
-            // forever libc clock_nanosleep+0xbf (the sdk's timed waits sleep in libc between their
-            // lock re-tests), and the core's waiters (0x55 = the main's join target, mask 4 = core
-            // 2 ONLY) starve forever. force=2 turns such a sleep into a safe point: the rip IS a
-            // clean restart point (the syscall instruction re-enters with ERESTARTSYS semantics).
-            // Non-sleep host rips stay refused (a redirect mid-instruction is unsafe).
-            sleeper = s && (!strncmp(s, "clock_nanosleep", 15) || !strncmp(s, "nanosleep", 9) ||
-                            !strncmp(s, "usleep", 6));
-            const char *slash = strrchr(di.dli_fname, '/');
-            snprintf(nb, sizeof nb, " = %s+0x%llx (%s+0x%llx)", slash ? slash + 1 : di.dli_fname,
-                     (unsigned long long)(rip - (uintptr_t)di.dli_fbase),
-                     s ? s : "?",
-                     (unsigned long long)(di.dli_saddr ? rip - (uintptr_t)di.dli_saddr : 0));
-        }
+        int sleeper = rewind_host_location(rip, nb, sizeof nb);
         if (sleeper && force >= 2) {
             // Redirect the HOST rip into the stub: it saves every volatile register, kern_ap_yield
             // gives the core up unconditionally (rw_forced_yield), and the jump back re-enters the
@@ -5913,16 +5913,6 @@ static PlatIntr *ap_open_self(void) {
     PlatIntr *h = plat_intr_self();
     if (!h) rt_log("kernel: no interruption handle for this thread: it is not preempted asynchronously");
     return h;
-}
-
-static GuestFn cv_return_site(uint64_t pc) {
-#ifdef __linux__
-    extern const RewindReturn __start_rewind_returns[] __attribute__((weak));
-    extern const RewindReturn __stop_rewind_returns[] __attribute__((weak));
-    for (const RewindReturn *r = __start_rewind_returns; r && r != __stop_rewind_returns; ++r)
-        if (r->pc == pc) return r->fn;
-#endif
-    return NULL;
 }
 
 // Check the saved frame chain before applying any guest memory. An older

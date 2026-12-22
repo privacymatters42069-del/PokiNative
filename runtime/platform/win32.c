@@ -586,7 +586,9 @@ uint64_t plat_mem_written(uint64_t addr, uint64_t n, uint64_t *pages, uint64_t m
     return got;
 }
 
-static int (*fault_hook)(uint64_t addr);
+static int (*fault_hook)(uint64_t addr, uintptr_t rip);
+static _Thread_local uintptr_t fault_rip;
+uintptr_t plat_fault_rip(void) { return fault_rip; }
 static int (*access_hook)(uint64_t addr, uintptr_t rip, int write);   // PokiNative: plat_mem_access_hook
 
 // A read or write access violation goes to the access hook (PokiNative), a write one (ExceptionInformation[0] == 1) then
@@ -595,16 +597,18 @@ static LONG CALLBACK fault_veh(EXCEPTION_POINTERS *ep) {
     const EXCEPTION_RECORD *er = ep->ExceptionRecord;
     if (er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || er->NumberParameters < 2 || er->ExceptionInformation[0] > 1)
         return EXCEPTION_CONTINUE_SEARCH;
+    fault_rip = (uintptr_t)ep->ContextRecord->Rip;
     if (access_hook && access_hook((uint64_t)er->ExceptionInformation[1], (uintptr_t)ep->ContextRecord->Rip,
                                    er->ExceptionInformation[0] == 1))
         return EXCEPTION_CONTINUE_EXECUTION;
     if (er->ExceptionInformation[0] != 1 || !fault_hook) return EXCEPTION_CONTINUE_SEARCH;
-    return fault_hook((uint64_t)er->ExceptionInformation[1]) ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_CONTINUE_SEARCH;
+    return fault_hook((uint64_t)er->ExceptionInformation[1], fault_rip)
+        ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_CONTINUE_SEARCH;
 }
 
 void plat_mem_access_hook(int (*fn)(uint64_t addr, uintptr_t rip, int write)) { access_hook = fn; }
 
-void plat_mem_fault_hook(int (*fn)(uint64_t addr)) {
+void plat_mem_fault_hook(int (*fn)(uint64_t addr, uintptr_t rip)) {
     fault_hook = fn;
     AddVectoredExceptionHandler(1, fault_veh);
 }
@@ -643,8 +647,9 @@ static LONG CALLBACK ww_veh(EXCEPTION_POINTERS *ep) {
     uint64_t a = (uint64_t)er->ExceptionInformation[1];
     for (int i = 0; i < ww_n; i++)
         if ((a & ~0xFFFull) == ww_pages[i]) {
+            fault_rip = (uintptr_t)ep->ContextRecord->Rip;
             if (ww_fn) ww_fn(a, (uintptr_t)ep->ContextRecord->Rip, (int)er->ExceptionInformation[0]);
-            if (er->ExceptionInformation[0] && fault_hook && fault_hook(a))
+            if (er->ExceptionInformation[0] && fault_hook && fault_hook(a, 0))
                 ww_orig[i] = PAGE_READWRITE;   // a frozen page thaws through the passthrough: the disarm must restore
                                                // read-write, not the read-only it had at arm time
             if (!VirtualProtect((void *)(uintptr_t)ww_pages[i], 4096, PAGE_READWRITE, &old))
