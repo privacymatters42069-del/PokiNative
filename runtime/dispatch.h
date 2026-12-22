@@ -5,6 +5,7 @@
 // built once by rt_dispatch_init and never written again, so threads read it without locks.
 #pragma once
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "cpu.h"
@@ -28,6 +29,14 @@ int rt_linked_modules(RtModule *out, int max);
 // Register a host function at a guest address outside every module (HLE entry points). Allowed only before
 // rt_dispatch_init; the registry is fixed afterwards.
 void rt_register_host(uint64_t addr, GuestFn fn);
+
+// Wrap indirect calls to lifted functions at table construction. The array must
+// outlive initialization. If any target is missing, leave the whole group alone.
+typedef struct {
+    uint64_t pc;
+    GuestFn wrapper, original;
+} RtDispatchHook;
+void rt_dispatch_set_hooks(RtDispatchHook *hooks, size_t count);
 
 // Build the table from the modules (kept by pointer; they must outlive the process). Call it once, before any guest
 // thread starts: thread creation publishes the table to the threads. Fatal on a malformed table:

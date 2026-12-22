@@ -106,6 +106,15 @@ static void table_seal(void *p, uint64_t bytes) {
     if (!plat_mem_protect((uint64_t)(uintptr_t)p, bytes, PLAT_PROT_READ)) rt_fatal("dispatch: sealing the table failed");
 }
 
+static RtDispatchHook *hooks;
+static size_t hook_count;
+
+void rt_dispatch_set_hooks(RtDispatchHook *group, size_t count) {
+    if (g_ready || hooks) rt_fatal("dispatch: hooks already sealed or registered");
+    hooks = group;
+    hook_count = count;
+}
+
 void rt_dispatch_init(const RtModule *mods, int count) {
     if (g_ready) rt_fatal("rt_dispatch_init called twice");
     if (count <= 0 || count > MAX_MODULES) rt_fatal("rt_dispatch_init: %d modules", count);
@@ -147,6 +156,11 @@ void rt_dispatch_init(const RtModule *mods, int count) {
     if (hi - lo > TABLE_SPAN_LIMIT)
         rt_fatal("dispatch: modules span %#llx guest bytes, over the %#llx the flat table allows",
                  (unsigned long long)(hi - lo), TABLE_SPAN_LIMIT);
+    for (size_t i = 0; i < hook_count; i++) {
+        uintptr_t f = (uintptr_t)hooks[i].wrapper;
+        if (f < host_lo) host_lo = f;
+        if (f > host_hi) host_hi = f;
+    }
     uintptr_t anchor = (host_lo & ~(uintptr_t)15) - 16;
     if (host_hi - anchor > UINT32_MAX)
         rt_fatal("dispatch: lifted code spans %#llx host bytes; slots hold 32-bit offsets (4 GiB)",
@@ -166,6 +180,16 @@ void rt_dispatch_init(const RtModule *mods, int count) {
             slot[(m->addrs[k] - lo) >> 2] = (uint32_t)((uintptr_t)m->fns[k] - anchor);
         g_functions += m->count;
     }
+    for (size_t i = 0; i < hook_count; i++) {
+        uint64_t index = (hooks[i].pc - lo) >> 2;
+        if ((hooks[i].pc & 3) || index >= slots || !slot[index]) {
+            hook_count = 0;
+            break;
+        }
+        hooks[i].original = (GuestFn)(anchor + slot[index]);
+    }
+    for (size_t i = 0; i < hook_count; i++)
+        slot[(hooks[i].pc - lo) >> 2] = (uint32_t)((uintptr_t)hooks[i].wrapper - anchor);
     table_seal(slot, bytes);
 
     g_table_bytes = bytes;
