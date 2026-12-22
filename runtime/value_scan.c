@@ -415,6 +415,10 @@ static void poke_scan_start(void) {
     bisect_go();
 }
 
+// PokiNative: whether the write-watch set is armed (the bisect's last word, or TOTK_WATCH_ADDR); the camera-UBO probe in
+// vk_exec_draw.c stays off while it is, because plat_write_watch replaces the whole set.
+int value_scan_watch_active(void) { return watch_addr != 0; }
+
 void value_scan_present(uint64_t frame) {
     static int on = -1, pb = -1;
     static uint64_t scan_frame;   // the present of the first scan (900, or the F9 press with TOTK_VALUE_SCAN=f9)

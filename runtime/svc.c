@@ -175,6 +175,7 @@ void rt_svc(Cpu *c, uint32_t imm, uint64_t pc) {
     if (__builtin_expect(!kern_host_track || !c->thread, 1)) {
         svc_body(c, imm, pc);
         svc_result_check(c, imm, pc);
+        if (imm == 0x1c) kern_rewind_cv_return(c);
         return;
     }
     void *t = c->thread;   // kern_host_track: the SVC counted in the thread's host depth (hostfn.c hostfn_tracked)
@@ -185,6 +186,7 @@ void rt_svc(Cpu *c, uint32_t imm, uint64_t pc) {
     __atomic_store_n(d, n, __ATOMIC_RELAXED);
     if (!n && kern_preempt_pending(t)) kern_host_left(t);
     svc_result_check(c, imm, pc);
+    if (imm == 0x1c) kern_rewind_cv_return(c);
 }
 
 static void svc_body(Cpu *c, uint32_t imm, uint64_t pc) {
@@ -264,6 +266,84 @@ static void svc_body(Cpu *c, uint32_t imm, uint64_t pc) {
         if (x[0] & 0x80000000ull) {
             x[0] = R_OK;
             return;
+        }
+        if (rewind_break_continue()) {   // the rerun's SDK Break (P1, the sync-op abort): the chain is named
+            // Runs 103-107: the pumped main churns through tasks whose work aborts (allocation-failed
+            // asserts) - each abort printed the full lock dump + backtrace, 16k log lines a run. The
+            // first 8 name their chain; the rest log one line.
+            static uint32_t breaks;
+            uint32_t bn = __atomic_fetch_add(&breaks, 1u, __ATOMIC_RELAXED);
+            if (bn < 8) {
+                rewind_break_lock_dump(c);   // the lock words at the abort: which mutex wedged the world
+                kern_backtrace(c);
+            }
+            // Run 103: a fault-continue thread (the pumped main, the guarded dispatches) must NOT resume
+            // after the abort - the game's abort path loops on the swallowed Break forever (the main sat
+            // at Abort+0 for 200 s). Route into the fault skip: the recover redoes the continuation (the
+            // pump loop then drops the aborted task and pops the next), the unarmed keep the P1 resume.
+            if (kern_rewind_fault_recover(c) == 0) x[0] = R_OK;
+            return;
+        }
+        // The run294 calibration (the bar's real metric is the reborn world's present counter): the
+        // treadmill runs 252/253 survived 8 and 13 Break(0,0)s at THIS SAME sdk+0x3cd970 via the
+        // break gate - the zero-Result abort is a RECURRING, SURVIVABLE symptom of the restored
+        // world's wedged work, not the exit. The run-117 branch killed every wedged world at its
+        // FIRST post-close Break (present #1 -> plat_exit(0) - the bar's whole 1-present history).
+        // A world whose presents are STALLED is wedged, not shutting down: its aborts are symptoms
+        // and the recovery owns them. A world whose presents FLOWED recently (a genuine shutdown
+        // aborts seconds after its last present) keeps the run-117 exit below.
+        if (rewind_replaying() && rewind_presents_stalled(10000000000ull)) {
+            static uint32_t stalls;
+            uint32_t sn = __atomic_fetch_add(&stalls, 1u, __ATOMIC_RELAXED);
+            if (sn <= 4 || !(sn & (sn - 1)))
+                rt_log("rewind: the replayed world's abort while its presents are stalled (the wedged "
+                       "world's symptom, result %#x): the recovery owns it, no exit",
+                       result);
+            if (sn < 4) {
+                rewind_break_lock_dump(c);
+                kern_backtrace(c);
+            }
+            if (kern_rewind_fault_recover(c) == 0) x[0] = R_OK;
+            return;
+        }
+        // Run 117: the replayed world's exit path aborts LEGITIMATELY - nn::diag::Abort(Result 0) at the
+        // end of the exit sequence (the capture froze nnMain mid exit-request store, so the restored
+        // world continues that request: the pumped task runs, the flag lands, nnMain's loop shuts down).
+        // After the watchdog close the break gate is off (rewind_rerun() = 0) and this Break fell through
+        // to svc_fatal, killing the process mid-exit (run 117's exit 70). A replayed world's zero-Result
+        // abort IS the game's clean shutdown: take the same exit as ExitProcess. A non-zero result stays
+        // a loud failure.
+        if (rewind_replaying() && result == 0) {
+            kern_backtrace(c);
+            char at2[160];
+            rt_log("rewind: the replayed world's exit abort (reason %#llx, result 0) at %s - exiting cleanly",
+                   (unsigned long long)x[0], ldr_describe(pc, at2, sizeof at2));
+            fs_save_flush();
+            romfs_warmup_save();
+            vk_pipeline_save();
+            prof_write();
+            fflush(NULL);
+            if (svc_test_exit_hook) return svc_test_exit_hook(0);
+            plat_exit(0);
+        }
+        // Run 185 (logs164's frontier): after the rerun window closed (the readout is done, the
+        // break gate is off) the world's continued teardown fires asserts with non-zero results
+        // (0xe401) - the run-117 branch only takes result 0, so these fell to svc_fatal and killed
+        // the process mid-shutdown. The same policy, one layer deeper: a Break after the window
+        // closed IS the world's shutdown - exit cleanly, but name a non-zero result loudly first.
+        if (rewind_replaying() && !rewind_rerun()) {
+            char at3[160];
+            rt_log("rewind: the replayed world's post-window abort (reason %#llx, result %#x) at %s - "
+                   "exiting cleanly (%s)",
+                   (unsigned long long)x[0], result, ldr_describe(pc, at3, sizeof at3),
+                   result == 0 ? "clean" : "a teardown assert - the shutdown continues");
+            fs_save_flush();
+            romfs_warmup_save();
+            vk_pipeline_save();
+            prof_write();
+            fflush(NULL);
+            if (svc_test_exit_hook) return svc_test_exit_hook(0);
+            plat_exit(0);
         }
         svc_fatal(c, imm, pc, "Break (the SDK aborted)");
     }

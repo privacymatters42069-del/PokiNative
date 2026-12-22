@@ -4,6 +4,7 @@
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <execinfo.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <linux/fs.h>
@@ -833,8 +834,15 @@ int plat_mem_reserve(uint64_t addr, uint64_t n, int watch) {
         pstate = p == MAP_FAILED ? NULL : p;
     }
     if (watch && ww_fd < 0 && pm_fd < 0) ww_open();
+    // No write watch at all (old kernel, or userfaultfd refused): a userfaultfd kernel populates reads of
+    // reserved pages with the zero page and resolves their write protection asynchronously, so the game's
+    // reads and writes into not-yet-committed reservations succeed there. Mapping them PROT_NONE here would
+    // fatal on the first such access - the known pre-present local crash. Fall back to the same observable
+    // behavior: reservations map readable/writable, writes stay untracked (as declared below), and only
+    // decommit (a real bug per the alias work) goes back to PROT_NONE.
+    int fallback = ww_fd < 0 && pm_fd < 0;
     void *p = pstate && addr + n <= PS_LIMIT
-                  ? mmap((void *)(uintptr_t)addr, n, PROT_NONE,
+                  ? mmap((void *)(uintptr_t)addr, n, fallback ? PROT_READ | PROT_WRITE : PROT_NONE,
                          MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0)
                   : MAP_FAILED;
     int ok = p == (void *)(uintptr_t)addr;
@@ -919,9 +927,90 @@ uint64_t plat_mem_written(uint64_t addr, uint64_t n, uint64_t *pages, uint64_t m
 // One handler for the synchronous faults. A SIGSEGV whose page-fault error code has the write bit set goes to the
 // write-fault hook first (memory.c thaws a frozen region); a fault in this executable's code then goes to the crash
 // hook (main.c); anything else gets the default action. Runs on the thread's signal stack.
-static int (*fault_hook)(uint64_t addr);
+static int (*fault_hook)(uint64_t addr, uintptr_t rip);   // rip: the faulting host pc (the write watch names the writer)
+static _Thread_local uintptr_t t_fault_rip;   // set by the fault handler before the hooks run
+uintptr_t plat_fault_rip(void) { return t_fault_rip; }
 static int (*access_hook)(uint64_t addr, uintptr_t rip, int write);   // PokiNative: plat_mem_access_hook
 static void (*crash_fn)(const PlatCrash *c);
+
+// PokiNative write watch (plat_write_watch): the watched pages are read-only (PROT_NONE when reads are watched too); a
+// write into one faults, ww_claim reports who wrote and opens the page, the faulting instruction runs again with the
+// trap flag set, and the SIGTRAP on the next instruction re-protects the page. Writes another thread makes in the
+// step window are missed (it is a diagnostic). plat_write_watch replaces the set (0 clears it),
+// plat_write_watch_add appends, up to WW_PAGES pages.
+#define WW_PAGES 4
+static uint64_t ww_pages[WW_PAGES];
+static int ww_n;
+static int ww_prot;                    // the watch protection: 0 none, 1 read-only
+static void (*ww_fn)(uint64_t addr, uintptr_t rip, int write);
+static _Thread_local int ww_step;      // inside the retry of a watched access on this thread
+static _Thread_local uint64_t ww_opened; // the page this thread opened for its step
+// bar368: the fault hook's own one-instruction window (plat_fault_step). The write watch's trace
+// mode arms its page read-only and lets a REPORTED word's store retry once; the retry opens the
+// page for exactly that store - the store runs once, and the SIGTRAP right after it re-protects
+// the page. The open window is one instruction wide instead of "until the next re-arm", so a
+// neighbor's store can no longer ride it unnamed (bar367-b's structural escape).
+static _Thread_local int fw_step;      // the fault hook asked for the one-instruction window
+static _Thread_local uint64_t fw_page; // the page the SIGTRAP re-protects read-only
+
+static int ww_mprot(uint64_t page, int code) {
+    return !mprotect((void *)(uintptr_t)page, 0x1000,
+                     code == 2 ? PROT_READ | PROT_WRITE : code == 1 ? PROT_READ : PROT_NONE);
+}
+
+static int ww_state(uint64_t page) {   // the runtime's protection model for the page; untracked pages count read-write
+    uint64_t end;
+    int st = plat_mem_state(page, page + 0x1000, &end);
+    return st == PLAT_PROT_NONE || st == PLAT_MEM_RESERVED ? 0 : st == PLAT_PROT_READ ? 1 : 2;
+}
+
+static int ww_add(uint64_t page) {
+    page &= ~0xFFFull;
+    if (!ww_fn || ww_n >= WW_PAGES) return 0;
+    for (int i = 0; i < ww_n; i++)
+        if (ww_pages[i] == page) return 1;
+    if (!ww_state(page)) return 0;   // an untracked page: the disarm would read none and set PROT_NONE, so refuse
+    if (!ww_mprot(page, ww_prot)) return 0;
+    ww_pages[ww_n] = page;
+    ww_n++;
+    return 1;
+}
+
+static int ww_claim(uint64_t a, int write, uintptr_t rip, ucontext_t *u) {
+    uint64_t pg = a & ~0xFFFull;
+    int found = 0;
+    for (int i = 0; i < ww_n; i++) found |= ww_pages[i] == pg;
+    if (!found) return 0;
+    if (ww_fn) ww_fn(a, rip, write);
+    if (write && fault_hook) fault_hook(a, 0);   // a frozen page thaws through the normal path: the bookkeeping stays true
+    if (!ww_mprot(pg, 2)) return 0;   // the page cannot be opened: a genuine fault, go on to the crash path
+    ww_step = 1;
+    ww_opened = pg;
+    u->uc_mcontext.gregs[REG_EFL] |= 0x100;
+    return 1;
+}
+
+static void trap_handler(int sig, siginfo_t *si, void *uc) {
+    (void)sig, (void)si;
+    ucontext_t *u = uc;
+    if (ww_step && ww_opened) {
+        ww_step = 0;
+        uint64_t pg = ww_opened;
+        ww_opened = 0;
+        ww_mprot(pg, ww_prot);
+        u->uc_mcontext.gregs[REG_EFL] &= ~0x100u;
+        return;
+    }
+    if (fw_step && fw_page) {   // bar368: the fault hook's window closes after its one store - the
+        fw_step = 0;            // SIGTRAP fires one instruction past the retried write, so the page
+        uint64_t pg = fw_page;  // goes read-only again before any other store can ride the window
+        fw_page = 0;
+        plat_mem_protect(pg, 0x1000, PLAT_PROT_READ);
+        u->uc_mcontext.gregs[REG_EFL] &= ~0x100u;
+        return;
+    }
+    signal(sig, SIG_DFL);   // not our single step: the instruction faults again and dies with the default action
+}
 
 static void fault_handler(int sig, siginfo_t *si, void *uc) {
     ucontext_t *u = uc;
@@ -929,15 +1018,46 @@ static void fault_handler(int sig, siginfo_t *si, void *uc) {
     if (sig == SIGSEGV && access_hook &&
         access_hook((uint64_t)(uintptr_t)si->si_addr, (uintptr_t)u->uc_mcontext.gregs[REG_RIP], (err & 2) != 0))
         return;
-    if (sig == SIGSEGV && fault_hook && (err & 2) && fault_hook((uint64_t)(uintptr_t)si->si_addr)) return;
+    if (sig == SIGSEGV && !(err & 0x10) &&   // 0x10: an instruction fetch, not a data access - never ours
+        ww_claim((uint64_t)(uintptr_t)si->si_addr, (err & 2) != 0, (uintptr_t)u->uc_mcontext.gregs[REG_RIP], u))
+        return;
+    if (sig == SIGSEGV && fault_hook && (err & 2)) {
+        t_fault_rip = (uintptr_t)u->uc_mcontext.gregs[REG_RIP];
+        fw_step = 0;   // bar368: never inherit a window a previous hook call armed but this
+                       // one may not take (ww_claim's bookkeeping call, a declined hook) - the
+                       // hook arms it fresh via plat_fault_step when it wants the window
+        if (fault_hook((uint64_t)(uintptr_t)si->si_addr, t_fault_rip)) {
+            // bar368: a hook that asked for the one-instruction window (plat_fault_step)
+            // single-steps its own retried store - the SIGTRAP right after it re-protects.
+            if (fw_step) u->uc_mcontext.gregs[REG_EFL] |= 0x100u;
+            else t_fault_rip = 0;
+            return;
+        }
+        t_fault_rip = 0;
+        fw_step = 0;   // the hook declined: the window it opened cannot carry a trap
+    }
     uintptr_t rip = (uintptr_t)u->uc_mcontext.gregs[REG_RIP];
     Dl_info at, self;
     if (crash_fn && dladdr((void *)rip, &at) && dladdr((void *)plat_crash_hook, &self) && at.dli_fbase == self.dli_fbase) {
         PlatCrash c = {sig == SIGSEGV ? "access violation" : sig == SIGBUS ? "bus error"
-                       : sig == SIGILL ? "illegal instruction" : "arithmetic exception",
+                       : sig == SIGILL ? "illegal instruction" : sig == SIGABRT ? "stack check (canary)"
+                       : "arithmetic exception",
                        (uint32_t)sig, rip, rip - (uintptr_t)self.dli_fbase, -1, 0};
         if (sig == SIGSEGV || sig == SIGBUS)
             c.access = (err & 16) ? 8 : (err & 2) ? 1 : 0, c.addr = (uint64_t)(uintptr_t)si->si_addr;
+        // Run 123's host-thread fault printed neither a chain nor a name. backtrace() in a signal handler
+        // crosses the kernel's signal trampoline and lands on the interrupted rip (probe: handler, restorer,
+        // rip, callers...), so the entries before the rip are ours to drop; only this executable's callers
+        // are kept, like the Windows abort path's RtlCaptureStackBackTrace.
+        c.thread[0] = 0;
+        pthread_getname_np(pthread_self(), c.thread, sizeof c.thread);
+        void *bt[24];
+        int n = backtrace(bt, (int)(sizeof bt / sizeof *bt)), k = -1;
+        for (int i = 0; i < n; i++)
+            if ((uintptr_t)bt[i] == rip) { k = i; break; }
+        if (k < 0 && n >= 3 && dladdr(bt[2], &at) && at.dli_fbase == self.dli_fbase) k = 2;
+        for (int i = k >= 0 ? k : n; i < n && c.nframes < (int)(sizeof c.frames / sizeof *c.frames); i++)
+            if (dladdr(bt[i], &at) && at.dli_fbase == self.dli_fbase) c.frames[c.nframes++] = (uintptr_t)bt[i];
         crash_fn(&c);
     }
     signal(sig, SIG_DFL);   // returns into the faulting instruction, which faults again with the default action
@@ -954,17 +1074,53 @@ static void fault_install(void) {
     sigaction(SIGBUS, &sa, NULL);
     sigaction(SIGILL, &sa, NULL);
     sigaction(SIGFPE, &sa, NULL);
+    sigaction(SIGABRT, &sa, NULL);   // glibc's stack-check failure aborts: the report names the frame
 }
 
-// PokiNative write watch: not implemented on Linux (the Windows build is the one that runs the game).
+// PokiNative write watch: the watched pages are read-only; a write into one faults, ww_claim reports who wrote and opens
+// the page for the single-step retry, and the SIGTRAP on the next instruction re-protects it. First in the fault
+// handler (ahead of the thaw hook): the pages the watch arms are read-write by rule, so the thaw hook would answer
+// from plat_mem_state (which the watch's raw mprotect does not update) and retry into the same fault forever.
+// Re-arming or clearing restores each page's pstate protection.
 int plat_write_watch(uint64_t page, int reads, void (*fn)(uint64_t addr, uintptr_t rip, int write)) {
-    (void)page, (void)reads, (void)fn;
-    return 0;
+    fault_install();
+    struct sigaction sa = {.sa_sigaction = trap_handler, .sa_flags = SA_SIGINFO};
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGTRAP, &sa, NULL);
+    // the old set back to its pstate protection, which the watch's raw mprotect never touched: a page frozen and
+    // thawed mid-watch through the passthrough restores read-write, not the read-only it had at arm time
+    for (int i = 0; i < ww_n; i++) ww_mprot(ww_pages[i], ww_state(ww_pages[i]));
+    ww_n = 0;
+    ww_prot = reads ? 0 : 1;
+    ww_fn = fn;
+    if (!page) return 1;
+    return ww_add(page);
 }
 
-void plat_mem_fault_hook(int (*fn)(uint64_t addr)) {
+int plat_write_watch_add(uint64_t page) { return ww_add(page); }
+
+void plat_mem_fault_hook(int (*fn)(uint64_t addr, uintptr_t rip)) {
     fault_hook = fn;
     fault_install();
+}
+
+// bar368: the fault hook's one-instruction window. Called INSIDE the hook (the faulting thread):
+// the hook's retried store single-steps, and the SIGTRAP one instruction later re-protects the
+// page read-only - the open window is a single store wide, so a neighbor's store can no longer
+// ride it unnamed (bar367-b's structural escape: the page-wide open ran until the round head).
+// The hook must have made the page writable first (the store re-executes after the hook's 1).
+// Returns 1 when armed; 0 = the platform has no single-step (the caller keeps its own fallback).
+// The trap handler is installed here, not only via plat_write_watch: the fault-hook path must
+// stand alone.
+int plat_fault_step(uint64_t page) {
+    if (!page) return 0;
+    fault_install();
+    struct sigaction sa = {.sa_sigaction = trap_handler, .sa_flags = SA_SIGINFO};
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGTRAP, &sa, NULL);
+    fw_page = page & ~0xFFFull;
+    fw_step = 1;
+    return 1;
 }
 
 void plat_mem_access_hook(int (*fn)(uint64_t addr, uintptr_t rip, int write)) { access_hook = fn; }
@@ -1056,8 +1212,32 @@ int plat_mem_next_readable(uint64_t addr, uint64_t end, uint64_t *base, uint64_t
 int plat_mem_readable(uint64_t addr, uint64_t n) {
     uint8_t b;
     uint64_t end = addr + (n ? n : 1);
+    // bar349: the wraparound cure. For addr 0xffffffffffffffff + 8 the end wrapped
+    // UNDER the loop bound (0x7), the whole probe loop never ran and the function
+    // returned TRUE without ever asking the memory - the bar348 probe's raw deref of
+    // a poisoned -1 register then crashed the host (22 catch-crash cycles, then the
+    // naked kill). An overflowing range is unmapped by definition.
+    if (end < addr) return 0;
     for (uint64_t a = addr; a < end; a = (a | 4095) + 1)
         if (!plat_mem_read(a, &b, 1)) return 0;
+    return 1;
+}
+
+// Every page of [addr, addr + n) committed writable by this runtime's memory model (the plat_mem_state
+// view): the host image, the reservations and every page the restore re-protected read-only refuse. The
+// heartbeat's lock-word writes probe this first - a write into a page pstate does not track as RW faults
+// the process (run 129: a garbage spin word pointed into the host image's text, the read passed, the
+// write killed the run).
+int plat_mem_writable(uint64_t addr, uint64_t n) {
+    uint64_t end = addr + (n ? n : 1);
+    // bar349: the same wraparound cure as plat_mem_readable - an overflowing range is
+    // unmapped by definition; without the guard a poisoned -1 "passed" and the caller's
+    // write crashed the host.
+    if (end < addr) return 0;
+    for (uint64_t a = addr & ~(PG - 1); a < end; a += PG) {
+        uint64_t e;
+        if (plat_mem_state(a, a + PG, &e) != PLAT_PROT_RW) return 0;
+    }
     return 1;
 }
 

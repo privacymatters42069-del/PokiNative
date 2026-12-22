@@ -21,6 +21,7 @@
 #include "host.h"
 #include "nvn_api.h"
 #include "nvn_hmap.h"
+#include "sha256.h"
 #include "platform/platform.h"
 
 #define CMD_MAGIC MAGIC('C', 'M', 'D', 'B')
@@ -163,18 +164,20 @@ static const tex_t *tex_pin(const NVNtexture *nt) {
 }
 
 // ---------- recording copies
-// A handle points just past a copy_prefix. Copies are indexed by the 64 KiB block of their control-memory position, so
+// The backend receives a pointer just past a copy_prefix. On restore a guest handle can differ from this pointer.
+// Copies are indexed by the 64 KiB block of their control-memory position, so
 // adding control memory again releases the copies recorded there without walking every live copy. 4 KiB pages cost
 // about 500 lookups per AddControlMemory under the exclusive lock (1.4.3 field: 53 calls a frame, 2 MiB ranges, 3.7
 // copies per page), and the recording threads waited on it.
 typedef struct { uint64_t magic, bytes, made_at, used_at, deferred; } copy_prefix;   // deferred: 0 unknown, 1 none, 2 some
 _Static_assert(sizeof(copy_prefix) % 8 == 0, "records stay 8-byte aligned");
-typedef struct { uintptr_t lo, hi; uint8_t *copy; } cmd_copy;
+typedef struct { uintptr_t lo, hi; uint8_t *copy; uint64_t handle; } cmd_copy;
 typedef struct { cmd_copy *v; uint32_t n, cap; } copy_bucket;
 static PlatMutex copy_lock = PLAT_MUTEX_INIT;    // guards the two maps, the counters and every prefix
 static nvn_hmap copy_pages = {.klen = 8};   // page -> copy_bucket
 static nvn_hmap copy_live = {.klen = 8};    // handle -> copy_prefix of a live copy
 static uint64_t ncopies, copy_bytes, copies_made, nsubmits;
+static int relocated_handles;   // protected by copy_lock
 static uint64_t endrec_n, endrec_bytes;   // PokiNative: EndRecording copies so far (count, bytes)
 // Asynchronous replay: copies released by the game, and per-submission clones, that a queued submission still reads.
 // Freed once gfx_replayed_submits() reaches their used_at. Empty with synchronous replay.
@@ -220,15 +223,56 @@ uint64_t nvn_handle_bytes(uint64_t handle) {
     return n;
 }
 
-// Marks a live copy used by submission now; its size from OP_BEGIN to OP_END inclusive.
-static uint64_t copy_touch(uint64_t handle, uint64_t now, const char *what) {
+// The replay world's stale handles (logs166): a captured handle's copy was released between the
+// capture and the restore (the game recycles its control memory every frame, and each reuse
+// releases the recording copy that lived there) - the restored world names handles whose host
+// copies no longer exist. The exact recording is unrecoverable (copies are host allocations
+// outside the snapshot), so the replay world tolerates the miss: an EMPTY recording stands in -
+// the frame keeps its shape, the game re-records on its next frames, and the log names every
+// stand-in (first 8, then powers of two). The normal path stays fail-loud: the tolerance is
+// gated on the replay world only.
+static uint8_t *empty_recording;   // {copy_prefix, OP_BEGIN, OP_END}: the stand-in handle is base + sizeof(copy_prefix)
+static uint64_t empty_handle(void) {
+    if (!empty_recording) {
+        uint8_t *b = malloc(sizeof(copy_prefix) + 16);
+        if (!b) rt_fatal("nvn: the empty stand-in recording");
+        *(copy_prefix *)b = (copy_prefix){COPY_MAGIC, 16, 0, 0};
+        uint8_t *r = b + sizeof(copy_prefix);
+        put_hdr(r, OP_BEGIN, 8);
+        put_hdr(r + 8, OP_END, 8);
+        empty_recording = b;
+    }
+    return (uintptr_t)empty_recording + sizeof(copy_prefix);
+}
+static void empty_standin(uint64_t handle, const char *what) {
+    static uint32_t swallowed;
+    uint32_t sw = __atomic_fetch_add(&swallowed, 1u, __ATOMIC_RELAXED);
+    if (sw < 8 || (sw & (sw - 1)) == 0)
+        rt_log("nvn: %s: the captured handle %#llx's recording was released before the restore - an "
+               "empty recording stands in (%u so far)", what, (unsigned long long)handle, sw + 1);
+}
+
+// Marks a live copy used by submission now; its size from OP_BEGIN to OP_END inclusive. Returns 0
+// for a tolerated miss (the replay world's stale handle - the empty stand-in covers the frame).
+static uint64_t copy_touch(uint64_t handle, uint64_t now, const char *what, uint64_t *resolved) {
     plat_mutex_lock_shared(&copy_lock);
     copy_prefix *pf = copy_find(handle);
     uint64_t bytes = 0;
-    if (pf) __atomic_store_n(&pf->used_at, now, __ATOMIC_RELAXED), bytes = pf->bytes;
+    if (pf) {
+        __atomic_store_n(&pf->used_at, now, __ATOMIC_RELAXED);
+        bytes = pf->bytes;
+        *resolved = (uintptr_t)(pf + 1);
+    }
     plat_mutex_unlock_shared(&copy_lock);
-    if (!pf) rt_fatal("nvn: %s: command handle %#llx is not a live recording (released or never recorded)", what,
-                      (unsigned long long)handle);
+    if (!pf) {
+        if (rewind_replaying()) {
+            empty_standin(handle, what);
+            *resolved = empty_handle();
+            return 0;
+        }
+        rt_fatal("nvn: %s: command handle %#llx is not a live recording (released or never recorded)", what,
+                 (unsigned long long)handle);
+    }
     return bytes;
 }
 
@@ -255,9 +299,8 @@ static uint8_t *flatten_recording(const uint8_t *p, size_t n) {
     return out + sizeof(copy_prefix);
 }
 
-static void copy_add(uintptr_t lo, uintptr_t hi, uint8_t *copy) {
+static uint64_t copy_add(uintptr_t lo, uintptr_t hi, uint8_t *copy, uint64_t handle) {
     copy_prefix *pf = (copy_prefix *)copy - 1;
-    uint64_t handle = (uintptr_t)copy;
     uintptr_t page = lo >> COPY_PAGE_SHIFT;
     plat_mutex_lock(&copy_lock);
     pf->made_at = nsubmits;
@@ -272,7 +315,14 @@ static void copy_add(uintptr_t lo, uintptr_t hi, uint8_t *copy) {
         b->v = realloc(b->v, b->cap * sizeof *b->v);
         if (!b->v) rt_fatal("nvn: command copy index");
     }
-    b->v[b->n++] = (cmd_copy){lo, hi, copy};
+    // A captured handle is an opaque key. A subsequent malloc can reuse that
+    // address while the restored recording is still alive.
+    static uint64_t spare = UINT64_MAX;
+    if (!handle) {
+        handle = (uintptr_t)copy;
+        while (relocated_handles && copy_find(handle)) handle = --spare;
+    } else relocated_handles = 1;
+    b->v[b->n++] = (cmd_copy){lo, hi, copy, handle};
     nvn_hm_put(&copy_live, &handle, pf);
     ncopies++;
     copy_bytes += pf->bytes;
@@ -280,6 +330,7 @@ static void copy_add(uintptr_t lo, uintptr_t hi, uint8_t *copy) {
         NVN_LOG("recording copies: %llu made, %llu live, %.1f MiB, submit %llu", (unsigned long long)copies_made,
                 (unsigned long long)ncopies, copy_bytes / 1048576.0, (unsigned long long)nsubmits);
     plat_mutex_unlock(&copy_lock);
+    return handle;
 }
 
 // Adding control memory again retires every recording copy made in it (the driver's handle lived there).
@@ -294,7 +345,7 @@ static void release_copies(uintptr_t lo, uintptr_t hi) {
         for (uint32_t i = 0; i < b->n;) {
             cmd_copy *k = &b->v[i];
             if (!(k->lo < hi && lo < k->hi)) { i++; continue; }
-            uint64_t handle = (uintptr_t)k->copy;
+            uint64_t handle = k->handle;
             copy_prefix *pf = (copy_prefix *)k->copy - 1;
             nvn_hm_del(&copy_live, &handle);
             ncopies--;
@@ -312,6 +363,8 @@ static void release_copies(uintptr_t lo, uintptr_t hi) {
     }
     plat_mutex_unlock(&copy_lock);
 }
+
+#include "nvn_rewind.inc"
 
 // ---------- CommandBuffer: object and memory
 // NVNboolean nvnCommandBufferInitialize(NVNcommandBuffer *cmd, NVNdevice *device): the inline fast-path fields are kept
@@ -412,8 +465,7 @@ NVN_API(nvnCommandBufferEndRecording) {
     uintptr_t lo = (uintptr_t)o->ctl + (o->ctl_used < o->ctl_size ? o->ctl_used : 0);
     uintptr_t hi = o->ctl ? lo + 1 : 0;
     o->ctl_used += CTL_PER_RECORDING;
-    copy_add(lo, hi, copy);
-    ret_x(c, (uintptr_t)copy);
+    ret_x(c, copy_add(lo, hi, copy, 0));
 }
 // NVNboolean nvnCommandBufferIsRecording(const NVNcommandBuffer *cmd)
 NVN_API(nvnCommandBufferIsRecording) { ret_x(c, cmd_of(c)->recording != 0); }
@@ -437,9 +489,23 @@ void nvn_endrec_stats(uint64_t *n, uint64_t *bytes) {
 }
 
 static void inline_recording(cmd_t *o, uint64_t handle, const char *what) {
-    if (!handle) rt_fatal("nvn: %s with a null handle", what);
+    if (!handle) {
+        // Run 94: the replay's pumped task submitted with a null command-buffer handle - the restored
+        // world's NVN state drifted from the capture's. The null driver records to swallow commands; a
+        // null handle during a rerun has nothing to copy: log it (capped) and return. A live run stays
+        // strict: the game handed us garbage. bar378-c: the swallow also stands on its own knob
+        // (TOTK_REWIND_NVN_SWALLOW) - the drift gap is a named boundary of the restore, not part of
+        // the guest fault-skip rescue.
+        if (rewind_fault_skip_active() || rewind_nvn_swallow()) {
+            static uint32_t swallowed;
+            uint32_t n = __atomic_fetch_add(&swallowed, 1u, __ATOMIC_RELAXED);
+            if (n < 8 || (n & (n - 1)) == 0) rt_log("nvn: %s with a null handle - swallowed (%u so far)", what, n + 1);
+            return;
+        }
+        rt_fatal("nvn: %s with a null handle", what);
+    }
     uint64_t t0 = kern_now_ns();
-    uint64_t bytes = copy_touch(handle, __atomic_load_n(&nsubmits, __ATOMIC_RELAXED), what);
+    uint64_t bytes = copy_touch(handle, __atomic_load_n(&nsubmits, __ATOMIC_RELAXED), what, &handle);
     if (bytes <= 16) return;
     size_t body = (size_t)bytes - 16;
     cmd_reserve(o, body);
@@ -491,6 +557,24 @@ NVN_API(nvnCommandBufferUpdateUniformBuffer) {
     uint64_t dst = arg_x(c, 1) + arg_x(c, 3), n = arg_x(c, 4);
     const void *data = arg_p(c, 5);
     if (n > (16u << 20)) rt_fatal("nvn: UpdateUniformBuffer of %#llx bytes", (unsigned long long)n);
+    // v27g probe A: the camera matrix reaches its UBO as inline update data - the caller of THIS api is the
+    // producer. Inside a storm window, name the guest caller when the update OVERLAPS the render camera block,
+    // any size: the game may update the whole 544-byte block or 16-byte vec4 chunks (logs131's n==64 gate never
+    // fired - possibly a false negative). The cap resets at each window's open edge (peek's 0->1 transition;
+    // peek reads 1 throughout a window, so the old value-change test never reset it between windows).
+    int peeking = cmd_storm_guard_peek();
+    if (peeking && vk_cam_ubo_match(dst, n)) {
+        static int ub_writes, ub_last_peek;
+        if (peeking && !ub_last_peek) ub_writes = 0;
+        ub_last_peek = peeking;
+        if (ub_writes < 4) {
+            ub_writes++;
+            char d[96];
+            ldr_describe(c->x[30], d, sizeof d);
+            rt_log("cam height: the camera matrix written by %s (ubo %#llx, update %llu bytes, probe A, %d)", d,
+                   (unsigned long long)dst, (unsigned long long)n, ub_writes);
+        }
+    }
     p_update_ub *r = rec(cmd_of(c), OP_UPDATE_UB, offsetof(p_update_ub, data) + n);
     r->dst = dst;
     r->size = n;
@@ -973,10 +1057,14 @@ static int resolve_deferred(const uint8_t *p, int depth) {   // returns the numb
     }
 }
 
-void nvn_submit_prepare(const uint64_t *handles, int n) {
+void nvn_submit_prepare(const uint64_t *handles, uint64_t *out, int n) {
     uint64_t now = __atomic_add_fetch(&nsubmits, 1, __ATOMIC_RELAXED);
-    for (int i = 0; i < n; i++) copy_touch(handles[i], now, "QueueSubmitCommands");
-    for (int i = 0; i < n; i++) resolve_deferred((const uint8_t *)(uintptr_t)handles[i], 0);
+    for (int i = 0; i < n; i++) {
+        uint64_t bytes = copy_touch(handles[i], now, "QueueSubmitCommands", &out[i]);
+        // A tolerated miss (0 bytes: the replay world's stale handle) has no live copy to resolve
+        // deferred binds in - the empty stand-in carries none.
+        if (bytes) resolve_deferred((const uint8_t *)(uintptr_t)out[i], 0);
+    }
 }
 
 // Asynchronous replay. A copy a queued submission still reads keeps that submission's deferred binds: when it holds
@@ -989,11 +1077,19 @@ void nvn_submit_prepare_async(const uint64_t *handles, uint64_t *out, int n) {
     for (int i = 0; i < n; i++) {
         copy_prefix *pf = copy_find(handles[i]);
         if (!pf) {
+            // The replay world's stale handle (logs166's crash): the empty stand-in carries no
+            // deferred binds, so the submission replays nothing from this handle - the world's
+            // next frames re-record.
+            if (rewind_replaying()) {
+                empty_standin(handles[i], "QueueSubmitCommands");
+                out[i] = empty_handle();
+                continue;
+            }
             plat_mutex_unlock(&copy_lock);
             rt_fatal("nvn: QueueSubmitCommands: command handle %#llx is not a live recording (released or never recorded)",
                      (unsigned long long)handles[i]);
         }
-        out[i] = handles[i];
+        out[i] = (uintptr_t)(pf + 1);
         if (pf->used_at > replayed && pf->used_at != now && pf->deferred != 1) {
             size_t sz = sizeof *pf + pf->bytes;
             copy_prefix *cl = malloc(sz);

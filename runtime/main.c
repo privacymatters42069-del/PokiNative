@@ -25,10 +25,13 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "fs.h"
 #include "host.h"
 #include "photo.h"
 #include "platform/platform.h"
 #include "sha256.h"
+
+extern void vk_pipeline_save(void);   // the save sequence (vk.h is heavy; this is its only user here)
 
 #define MAX_MODULES 16
 
@@ -259,6 +262,49 @@ void rt_brk(Cpu *c, uint32_t imm, uint64_t pc) {
 
 void rt_udf(Cpu *c, uint64_t pc) {
     char at[128], lr[128];
+    // Run 126: the restored F5 world died at nnmem_nlib_debug_break (the nn::mem allocator's own
+    // debug-break trap inside the modeled 3.2 GiB application pool - the same OOM budget whose
+    // LimitReached probes the boot recovers from) ~25 s into a HEALTHY run: the game was presenting
+    // frames and loading shader archives when an allocation the pool could not grant hit the trap.
+    // The Break(0) clean-exit precedent (svc.c) applies: in a replaying world a guest debug break is
+    // the game's own allocator bailing - log it, let the fault skip try (the born threads are armed),
+    // and otherwise take the clean exit instead of killing the process.
+    // bar330/331: the trap DECODED. pc sdk+0x318020 is the rt_udf STUB of nnmem_nlib_debug_break
+    // (unimplemented in the lift - ANY reach trapped), reached via the GOT trampoline f_70055c63b0
+    // (table slot 0x7005cde000+0xf88) from lr sdk+0x321d88 = sdk_0020.c:7573, the tail of
+    // f_7005321c30 = TlsHeapCentral's FREE path: the freelist walk failed, the fail exit was about
+    // to unwind the pointer into the heap's head slot - and the trap sat between the walk and the
+    // HEAL (7574-7578: head reset + two zero writes). The fault skip longjmped OUT of the free path:
+    // the heap lock on 0x1001 never released and the whole world wedged behind it (0x51, 0x8f-0x92,
+    // 34 cv waiters). The call at 7573 is a plain C call - the stub body is 'rt_udf; return;' - so
+    // RESUMING (returning to the caller) lets the allocator's own heal path run and the lock release
+    // naturally. Gate on the break-continue knob: this is the same 'the game's own abort, log and
+    // resume' contract as the SDK Break at svc.c:268.
+    if (rewind_replaying() && rewind_break_continue() && pc == 0x7005318020ull) {
+        static uint32_t heals;
+        uint32_t hn = __atomic_fetch_add(&heals, 1u, __ATOMIC_RELAXED);
+        if (hn < 8)
+            rt_log("rewind: the allocator's debug break at %s (lr %s) - resuming into the free path's heal (#%u)",
+                   ldr_describe(pc, at, sizeof at), ldr_describe(c->x[30], lr, sizeof lr), hn + 1);
+        return;   // the stub returns; the caller (free path) heals the freelist and unlocks
+    }
+    if (rewind_replaying()) {
+        rt_log("guest undefined instruction at %s (lr %s) - the replayed world's allocator or debug trap",
+               ldr_describe(pc, at, sizeof at), ldr_describe(c->x[30], lr, sizeof lr));
+        // The review #16 (LOW 3): a BRK/rt_udf fault leaves NO memory-access evidence - zero the
+        // pop instrument's stash so the pump's verdict line does not print the PREVIOUS fault's
+        // address as this trap's (run280's "reading address 0" was exactly that stale read).
+        rt_fault_addr = 0;
+        rt_fault_access = -1;
+        if (kern_rewind_fault_recover(c)) return;   // takes the longjmp; unreachable when it skips
+        rt_log("rewind: no fault guard on the trap - the replayed world's run ends cleanly");
+        fs_save_flush();
+        romfs_warmup_save();
+        vk_pipeline_save();
+        prof_write();
+        fflush(NULL);
+        plat_exit(0);
+    }
     rt_fatal("undefined instruction at %s (lr %s)", ldr_describe(pc, at, sizeof at),
              ldr_describe(c->x[30], lr, sizeof lr));
 }
@@ -311,9 +357,70 @@ uint64_t rt_lifted_function(uintptr_t rip) { return lifted_function(rip); }
 
 static int readable(uint64_t a, uint64_t n) { return plat_mem_readable(a, n); }
 
+volatile uint64_t rt_fault_addr;
+volatile int rt_fault_access = -1;
+
+// bar355: the folded-bit photograph at the host crash. run354-a's killer FATAL read
+// 0x56156d720 inside TlsHeapCentral::WalkAllocatedPtrs_ - ONE bit off the live arena
+// word of its bar349-a twin (x10 = 0x56156d720, x11 = 0x5e156d000: a node at +0x720
+// whose arena nibble folded 0xe -> 0x6, bit 27 cleared). A pointer that dies while a
+// single flipped bit turns it into the running address names a poisoned store, not a
+// freed object. The photo names the registers that carry the fault address, and for an
+// unreadable fault address tries the single-bit cures both ways: every candidate that
+// maps is the word the pointer SHOULD have named, and its capture verdict says whether
+// the fold predates the capture or the live rerun wrote it - the follow-up write watch
+// (bar356) would hunt the folding store by exactly that address. Pure log, guarded
+// reads only (the bar348 warranty), fires only inside the existing guest-thread FATAL
+// path - a handful of shots per run, bounded at 8 candidate photos per fault.
+static void crash_fold_photo(const PlatCrash *x, const Cpu *c) {
+    if (!x->addr) return;
+    for (int r = 0; r <= 30; r++)
+        if (c->x[r] == x->addr)
+            rt_logf("  bar355 fold: x%d carries the fault address %#llx\n", r,
+                    (unsigned long long)x->addr);
+    if (readable(x->addr, 8)) return;  // the address maps: a plain poison-word fault, nothing folded
+    for (int b = 0, bits = 0; b < 64 && bits < 8; b++) {
+        uint64_t cand[2] = {x->addr | (1ull << b), x->addr & ~(1ull << b)};
+        for (int d = 0; d < 2; d++) {
+            if (cand[d] == x->addr || !readable(cand[d], 32)) continue;
+            bits++;
+            uint8_t live[32];
+            memcpy(live, (const void *)(uintptr_t)cand[d], sizeof live);
+            uint8_t cap[32];
+            int cov = mem_rewind_capture_read(cand[d], cap, sizeof cap);
+            rt_logf("  bar355 fold: %#llx | %s bit %d = %#llx (readable: the pointer's origin)\n",
+                    (unsigned long long)x->addr, d ? "clear" : "set", b, (unsigned long long)cand[d]);
+            rt_logf("  bar355 fold: origin %#llx - %s\n", (unsigned long long)cand[d],
+                    cov ? (memcmp(live, cap, sizeof cap) ? "DIFFERS from the capture"
+                                                         : "SAME as the capture")
+                        : "the capture does not cover the address");
+            if (cov && memcmp(live, cap, sizeof cap)) {
+                char hex[80];
+                int o = 0;
+                for (int i = 0; i < 32; i++)
+                    o += snprintf(hex + o, sizeof hex - (size_t)o, "%s%02x", i % 8 ? "" : " ", live[i]);
+                rt_logf("  bar355 fold: origin live:     %s\n", hex);
+                o = 0;
+                for (int i = 0; i < 32; i++)
+                    o += snprintf(hex + o, sizeof hex - (size_t)o, "%s%02x", i % 8 ? "" : " ", cap[i]);
+                rt_logf("  bar355 fold: origin captured: %s\n", hex);
+            }
+        }
+    }
+}
+
 static void crash_handler(const PlatCrash *x) {
     static volatile int32_t busy;
-    if (plat_xchg32(&busy, 1)) plat_exit(71);
+    if (plat_xchg32(&busy, 1)) {
+        // Run 134: the silent park held the kernel lock forever when this crasher had faulted inside
+        // a kernel critical section - it never printed, never reached the recover's G-release, and
+        // every kernel user starved (the heartbeat went blind for 82 rounds, the first crasher hung
+        // in its redo behind the wedge). The recover releases the faulting thread's own holding
+        // armed or not, and an armed thread resumes through the fault skip instead of parking.
+        rt_logf_force("FATAL: a concurrent crasher parks (the first report continues)\n");
+        kern_rewind_fault_recover(kern_cpu());
+        for (;;) plat_sleep_ms(1000);   // an unarmed crasher parks: the first print completes and the
+    }                                   // process dies at its re-fault - an exit here would cut the report
     char d[160];
     uintptr_t rip = x->rip;
     rt_logf_force("FATAL: %s (%#x) at host %p (pokinative+%#llx)", x->what, x->code, (void *)rip,
@@ -325,7 +432,10 @@ static void crash_handler(const PlatCrash *x) {
     uint64_t f = lifted_function(rip);
     if (f) rt_logf_force("  in lifted function f_%llx = %s\n", (unsigned long long)f,
                          ldr_describe(f, d, sizeof d));
-    for (int i = 0; i < x->nframes; i++) {   // abort and invalid parameter: where the host code called it
+    rt_logf_force("  thread id %#x%s\n", kern_thread_debug_id(),
+                  kern_thread_debug_id() ? "" : " (no guest context: a host thread)");
+    if (x->thread[0]) rt_logf_force("  thread name '%s'\n", x->thread);
+    for (int i = 0; i < x->nframes; i++) {   // the host call chain (Windows abort frames, Linux faults)
         uint64_t g = lifted_function(x->frames[i]);
         rt_logf_force("  host frame %2d: pokinative+%#llx", i, (unsigned long long)(x->frames[i] - (rip - x->offset)));
         if (g) rt_logf_force(" in lifted function f_%llx", (unsigned long long)g);
@@ -354,6 +464,12 @@ static void crash_handler(const PlatCrash *x) {
             rt_logf("  fault address %#llx: %s through %#llx\n", (unsigned long long)x->addr, names[st + 2],
                     (unsigned long long)end);
             mem_alias_fault_info(x->addr);
+        }
+        // bar335: the read-0 class (the pump's NULL-deref signature) crashed with
+        // x0/x19 unreported because the whole holder dump sat inside the nonzero
+        // addr gate - hoist the register-object evidence out; only the fault
+        // address probes need a real addr.
+        {
             const RtGuestLayout *lay = mem_layout();
             rt_logf("  guest memory: heap %#llx+%#llx, alias %#llx+%#llx, pool %#llx\n",
                     (unsigned long long)lay->heap.base, (unsigned long long)lay->heap.size,
@@ -367,8 +483,55 @@ static void crash_handler(const PlatCrash *x) {
                 int o = 0;
                 for (int i = 0; i < 32; i++) o += snprintf(hex + o, sizeof hex - (size_t)o, "%s%02x", i % 8 ? "" : " ", p[i]);
                 rt_logf("  object at x%d %#llx: %s\n", r ? 19 : 0, (unsigned long long)a, hex);
+                // TOTK_REWIND_EVIDENCE: the same 32 bytes from the capture buffer - the restore's
+                // source of truth. Same => the NULL was captured (the capture is the bug's origin);
+                // DIFF => the restored world moved it after the apply (the rebirth/rerun wrote it).
+                uint8_t cap[32];
+                int cov = mem_rewind_capture_read(a, cap, sizeof cap);
+                const char *verdict = cov ? (memcmp(p, cap, sizeof cap) ? "DIFFERS from the capture"
+                                                                        : "SAME as the capture")
+                                          : "the capture does not cover the address";
+                rt_logf("  capture at x%d: %s\n", r ? 19 : 0, verdict);
+                if (cov && memcmp(p, cap, sizeof cap)) {
+                    int o2 = 0;
+                    for (int i = 0; i < 32; i++)
+                        o2 += snprintf(hex + o2, sizeof hex - (size_t)o2, "%s%02x", i % 8 ? "" : " ", cap[i]);
+                    rt_logf("  capture bytes:  %s\n", hex);
+                }
+                // bar342: the top-level verdicts came back SAME (bar341) - the NULL sits one
+                // dereference deeper. Chase every qword of the held object as a pointer: dump
+                // the child bytes, compare them against the capture, name the first differing
+                // word offset. A 0 word in a covered child = the localized zeroed field.
+                for (int w = 0; w < 4; w++) {
+                    uint64_t c2 = LD64(a + w * 8);
+                    if (!c2 || !readable(c2, 32)) continue;
+                    uint8_t live2[32];
+                    memcpy(live2, (const void *)(uintptr_t)c2, sizeof live2);
+                    uint8_t cap2[32];
+                    int cov2 = mem_rewind_capture_read(c2, cap2, sizeof cap2);
+                    int diff = -1;
+                    if (cov2)
+                        for (int i = 0; i < 32; i += 4)
+                            if (memcmp(live2 + i, cap2 + i, 4)) { diff = i; break; }
+                    rt_logf("  deref x%d+%#04x -> %#llx: %s\n", r ? 19 : 0, w * 8,
+                            (unsigned long long)c2, cov2 ? (diff < 0 ? "SAME as the capture"
+                            : "DIFFERS") : "the capture does not cover the child");
+                    if (cov2 && diff >= 0) {
+                        int o3 = 0;
+                        for (int i = 0; i < 32; i++)
+                            o3 += snprintf(hex + o3, sizeof hex - (size_t)o3, "%s%02x", i % 8 ? "" : " ", live2[i]);
+                        rt_logf("  live child first diff at %#x:   %s\n", diff, hex);
+                        o3 = 0;
+                        for (int i = 0; i < 32; i++)
+                            o3 += snprintf(hex + o3, sizeof hex - (size_t)o3, "%s%02x", i % 8 ? "" : " ", cap2[i]);
+                        rt_logf("  capture child first diff at %#x: %s\n", diff, hex);
+                    }
+                }
             }
         }
+        // bar355: the folded-bit photograph - a fault address one bit off a mapped
+        // word names the poisoned store that wrote it (see crash_fold_photo).
+        crash_fold_photo(x, c);
         // The pc sampler's histograms at the moment of the crash: what every sampled thread was running
         // when the guest died, with the frame chains. Lock-free (see kern_pc_report_crash), and it logs
         // through the same channel as everything above.
@@ -378,6 +541,14 @@ static void crash_handler(const PlatCrash *x) {
         rt_logf_force("  not on a guest thread\n");
     }
     fflush(stderr);
+    // The pop-fault instrument: the pump's setjmp catch reads the last fault's access address - stash
+    // it before the recover's longjmp erases the context (the Cpu carries pc/regs but not si_addr).
+    rt_fault_addr = x->addr;
+    rt_fault_access = x->access;
+    if (c && rewind_fault_skip_active()) {
+        plat_xchg32(&busy, 0);   // the skip keeps the process alive - the next fault must print again
+        kern_rewind_fault_recover(c);   // longjmps to the thread's guarded dispatch; returns only unarmed
+    }
     plat_exit(71);
 }
 
@@ -598,6 +769,16 @@ static int selftest(void) {
     mem_kernel_free(k1, 0x200);
     CHECK(mem_kernel_alloc(0x200, 16) == k1, "a freed kernel-region block is not reused");
     check_memory();
+    int rw_err = mem_rewind_test();
+    CHECK(rw_err == 0, "the rewind snapshot/restore round-trip (memory.c) (code %d)", rw_err);
+    int st_err = mem_stack_test();
+    CHECK(st_err == 0, "the withheld-span contract (memory.c) (code %d)", st_err);
+    CHECK(rt_crc32(NULL, 0, 123) == 123, "empty CRC preserves the seed");
+    CHECK(rt_crc32("123456789", 9, 0) == 0xcbf43926u, "snapshot CRC-32 check value");
+    CHECK(rt_crc32("23456789", 8, rt_crc32("1", 1, 0)) == 0xcbf43926u,
+          "chunked snapshot CRC-32");
+    int sync_err = kern_sync_test();
+    CHECK(sync_err == 0, "the sync-wake contract (kernel.c) (code %d)", sync_err);
 
     // The photo album (photo.h): one present consumes the request, and the file name is the local time of the save,
     // so two photos in the same second share a name and the latest one wins. The folder here is a scratch one in
@@ -636,7 +817,7 @@ static int usage(const char *argv0) {
     fprintf(stderr, "usage: %s [--exefs DIR] [--romfs DIR] [--profile DIR] [--mod NAME] [--selftest | --probe-loader | "
                     "--probe-cfg | --probe-settings | --probe-audio | --probe-dpi | --probe-kernel | --probe-ipc | --probe-services | --probe-fs | --probe-gfx-abi | "
                     "--probe-nvn | --probe-nvn-tex | --probe-window | --probe-shader | --probe-vkmem | "
-                    "--probe-vkexec | --probe-astc | --probe-texup | --probe-hostfn | --probe-racesnap | --probe-movie | --prepare-shaders | --warm-shaders | --boot |--seconds S [--shot PNG]]\n", argv0);
+                    "--probe-hostnames | --probe-vkexec | --probe-astc | --probe-texup | --probe-hostfn | --probe-racesnap | --probe-movie | --prepare-shaders | --warm-shaders | --boot | --rewind-replay DIR | --seconds S [--shot PNG]]\n", argv0);
     return 2;
 }
 
@@ -722,6 +903,9 @@ int main(int argc, char **argv) {
         } else if (!strcmp(argv[i], "--shot")) {
             if (++i == argc) return usage(argv[0]);
             cfg.shot = argv[i];
+        } else if (!strcmp(argv[i], "--rewind-replay")) {
+            if (++i == argc) return usage(argv[0]);
+            plat_setenv("TOTK_REWIND_REPLAY", argv[i]);
         } else if (!mode && !strncmp(argv[i], "--", 2)) {
             mode = argv[i];
         } else {
@@ -762,6 +946,17 @@ int main(int argc, char **argv) {
     if (!strcmp(mode, "--probe-vkdevice")) return probe_vkdevice();
     if (!strcmp(mode, "--probe-texup")) return probe_texup();
     if (!strcmp(mode, "--probe-hostfn")) return probe_hostfn();
+    if (!strcmp(mode, "--probe-hostnames")) {
+        hostfn_seal();
+        for (unsigned i = 0; i < 4096; i++) {
+            uint64_t a = RT_HOSTFN_BASE + 16ull * i;
+            const char *nm = hostfn_name(a);
+            if (!nm) break;
+            if (i % 8 == 0) printf("slot %04x-%x:\n", i, i + 7 > 4096 ? 4095 : i + 7);
+            printf("  %04x %s\n", i, nm);
+        }
+        return 0;
+    }
     if (!strcmp(mode, "--probe-racesnap")) return probe_racesnap();
     if (!strcmp(mode, "--probe-movie")) return probe_movie();
     if ((!strcmp(mode, "--prepare-shaders") || !strcmp(mode, "--warm-shaders")) && !getenv("TOTK_WARM_CHILD")) {
@@ -781,5 +976,6 @@ int main(int argc, char **argv) {
     if (!strcmp(mode, "--prepare-shaders")) return vk_pipeline_prepare_shaders();
     if (!strcmp(mode, "--warm-shaders")) return vk_pipeline_warm_shaders();
     if (!strcmp(mode, "--boot")) { cfg.boot = 1; rt_boot(); return 0; }
+    if (!strcmp(mode, "--rewind-replay")) { cfg.boot = 1; rt_boot(); return 0; }
     return usage(argv[0]);
 }

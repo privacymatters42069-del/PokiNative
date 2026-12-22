@@ -168,6 +168,17 @@ Its texts are in English, German and Russian.
 - **The launcher itself works with a controller** too (#30): the sidebar's tabs and Play follow the stick or D-pad, A
   opens a page or presses a button, B goes back.
 
+### 💾 Experimental savestates (Linux and Steam Deck)
+
+Savestates let you return to a moment in gameplay. They're enabled by default without an INI file. On Steam Deck, you can assign **F5** and **F7** to two buttons in Steam Input.
+
+1. Press **F5** to save. Wait for the on-screen confirmation before loading or quitting.
+2. Press **F7** to load the latest savestate for the active save slot. You'll lose any progress made since that snapshot.
+
+Each **F5** replaces the previous savestate for that slot. Look for `PokiNative-savestate` beside your regular savegame folder (by default, `<profile>/save/PokiNative-savestate/`). Allow several GiB of free space. Gameplay pauses while saving or loading.
+
+**Keep a regular in-game save.** Some game states can't be restored, and loading can stall. If that happens, restart the game and use your regular save. Only load savestates you created yourself.
+
 ### 🧰 The PokiNative Launcher
 - **One file**: no installation and no administrator rights.
 - **Home**: a start page in your edition's colours, with Play, the state of your build, your last save and **your current team** (name and level, read when the game saves) at a glance.

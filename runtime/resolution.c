@@ -108,6 +108,36 @@ int res_sv_ui_fit(void) {
 // correct guest register even when the lifter keeps x19 in a local variable.
 // Only 16:9 cameras need a wider aspect; orthographic UI cameras take another path.
 // Keeping the vertical FOV gives Hor+ without changing the camera object.
+//
+// TOTK_CAMERA_TRACE=1 logs every camera object's first build through these sites (pointer, aspect, and the
+// floats of its 0x180..0x200 tail - the aspect field at +0x190 sits among them and a position plausibly
+// nearby). Normal play keeps a stable set of cameras, so a new pointer mid-session is an event: the ball
+// throw's tracking camera should appear as one at the throw and disappear (or hand back) at its end
+// (2026-12-06, the camera-side detector for the LOD-freeze window; sv_detail/lod.c are the LOD side).
+static int cam_trace = -1;
+static uint64_t cam_seen[32];
+static int cam_seen_n;
+static uint64_t cam_builds;
+
+static void cam_dump(uint64_t obj) {
+    for (int half = 0; half < 2; half++) {
+        uint8_t raw[0x40];
+        if (!plat_mem_read(obj + 0x180 + half * 0x40, raw, sizeof raw)) {
+            rt_log("camera build: object %#llx: tail unreadable", (unsigned long long)obj);
+            return;
+        }
+        char line[300];
+        int n = snprintf(line, sizeof line, "camera build: object %#llx +%#lx:", (unsigned long long)obj,
+                         0x180 + half * 0x40);
+        for (int i = 0; i < 16 && n < (int)sizeof line - 16; i++) {
+            float f;
+            memcpy(&f, raw + i * 4, sizeof f);
+            n += snprintf(line + n, sizeof line - n, " %.4g", (double)f);
+        }
+        rt_log("%s", line);
+    }
+}
+
 static void sv_camera_aspect(Cpu *c, unsigned reg) {
     float aspect;
     memcpy(&aspect, &c->v[reg], sizeof aspect);
@@ -115,6 +145,16 @@ static void sv_camera_aspect(Cpu *c, unsigned reg) {
         aspect = (float)SVHost.w / (float)SVHost.h;
     c->v[reg] = 0;
     memcpy(&c->v[reg], &aspect, sizeof aspect);
+    cam_builds++;
+    if (cam_trace < 0) cam_trace = cfg_bool("TOTK_CAMERA_TRACE");
+    if (cam_trace != 1) return;
+    uint64_t obj = c->x[19];
+    for (int i = 0; i < cam_seen_n; i++)
+        if (cam_seen[i] == obj) return;
+    if (cam_seen_n < 32) cam_seen[cam_seen_n++] = obj;
+    rt_log("camera build: object %#llx aspect %.4f (builds so far %llu)", (unsigned long long)obj,
+           (double)aspect, (unsigned long long)cam_builds);
+    cam_dump(obj);
 }
 
 static void sv_wide_s16(Cpu *c) { sv_camera_aspect(c, 16); }

@@ -199,16 +199,24 @@ int plat_mem_state(uint64_t addr, uint64_t limit, uint64_t *end);
 uint64_t plat_mem_written(uint64_t addr, uint64_t n, uint64_t *pages, uint64_t max, int reset);
 // A write that faulted on a read-only page at addr goes to fn first; fn returns 1 when it made the page writable and
 // the write should run again, 0 to let the fault go on (to the crash handler). One hook per process.
-void plat_mem_fault_hook(int (*fn)(uint64_t addr));
+void plat_mem_fault_hook(int (*fn)(uint64_t addr, uintptr_t rip));   // rip: the faulting host pc (0 = the bookkeeping path)
+// bar368: the fault hook's one-instruction window. Called inside the hook, on the faulting
+// thread, with the page already writable: the hook's retried store runs under the trap flag and
+// the SIGTRAP after exactly one instruction re-protects the page read-only - the open window is
+// one store wide, so neighboring writes cannot slip through it unnamed. 1 when armed, 0 = no
+// single-step on this platform (the hook falls back to its own wide-window shape).
+int plat_fault_step(uint64_t page);
+uintptr_t plat_fault_rip(void);   // the current SIGSEGV's host rip (valid inside the fault hook only)
 // PokiNative: every access fault (read or write) goes to fn first, with the faulting host instruction and 1 for a write;
 // fn returns 1 when the access should run again. Set once, before or after plat_mem_fault_hook (which installs the
 // handler).
 void plat_mem_access_hook(int (*fn)(uint64_t addr, uintptr_t rip, int write));
-// PokiNative, diagnostics: every write (reads too, with reads = 1) into the 4 KiB page at page faults; fn(address, host
-// instruction, 1 for a write) runs on the accessing thread, then the access is single-stepped with the page open and
-// the page is protected again. One page at a time (a new call moves the watch; 0 ends it); fn must not take locks or
-// allocate. 0 when the platform cannot.
+// PokiNative, diagnostics: every write (reads too, with reads = 1) into the 4 KiB pages of the watch faults; fn(address,
+// host instruction, 1 for a write) runs on the accessing thread, then the access is single-stepped with the page open
+// and the page is protected again. plat_write_watch replaces the watch set with one page (0 ends it),
+// plat_write_watch_add appends one, up to four. fn must not take locks or allocate. 0 when the platform cannot.
 int plat_write_watch(uint64_t page, int reads, void (*fn)(uint64_t addr, uintptr_t rip, int write));
+int plat_write_watch_add(uint64_t page);
 // Starts this program again with the same arguments and ends this process with the new one's exit code (Windows), or
 // replaces this process with it (Linux). Environment changes made before the call are passed on.
 _Noreturn void plat_reexec(void);
@@ -229,7 +237,10 @@ typedef struct {
     int access;                // the data access that faulted: 0 read, 1 write, 8 execute; -1 when not an access
     uint64_t addr;             // its address when access >= 0
     int nframes;               // abort and invalid parameter: return addresses in this executable, innermost first
-    uintptr_t frames[16];      // (rip is frames[0]); 0 for a fault, whose rip is exact
+    uintptr_t frames[16];      // (rip is frames[0]); Linux faults: the interrupted rip then its callers in this
+                               // executable (innermost first); 0-filled when the chain is unavailable
+    char thread[16];           // the faulting thread's kernel name (Linux faults; plat_thread_spawn's pthread
+                               // name: guest, rebirth, rw-heartbeat, ...); empty when unavailable
 } PlatCrash;
 void plat_crash_hook(void (*fn)(const PlatCrash *c));
 // PokiNative: extra text for a fault inside another module (a driver), written by the faulting thread's subsystem, e.g.
@@ -239,6 +250,8 @@ int plat_mem_read(uint64_t addr, void *out, size_t n);    // copies n bytes, 0 i
 int plat_mem_next_readable(uint64_t addr, uint64_t end, uint64_t *base, uint64_t *size);   // the first readable committed
                                                            // run in [addr, end): 1 with base and size, 0 when none
 int plat_mem_readable(uint64_t addr, uint64_t n);         // every page of [addr, addr + n) can be read; no fault
+int plat_mem_writable(uint64_t addr, uint64_t n);         // every page of [addr, addr + n) is committed writable memory
+                                                           // the runtime tracks; no fault (refuses host-image pages)
 void *plat_aligned_alloc(size_t size, size_t align);      // free with plat_aligned_free; NULL on failure
 void plat_aligned_free(void *p);
 

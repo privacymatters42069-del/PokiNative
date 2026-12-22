@@ -138,6 +138,7 @@ static void present_image(const tex_t *t, const int crop[4], uint64_t at_ns, uin
     static volatile int32_t n_skipped;
     vk_exec_frame_log(t, frame);
     vk_cam_probe_frame(t, frame);
+    vk_cam_height_frame(t, frame);
     vk_lighting_frame();
     VkFsr3FgFrame fsr3_fg = {0};
     int taa_up = vk_taa_frame(&fsr3_fg);   // PokiNative TOTK_DLAA: next frame's jitter, this frame's camera kept
@@ -564,6 +565,7 @@ const GfxBackend gfx_vulkan_backend = {
     .fence_done = vk_sync_fence_done,
     .present = vk_be_present,
     .finish = vk_be_finish,
+    .forget_targets = vk_exec_forget_targets,
     .read_texels = vk_be_read_texels,
     .write_texels = vk_be_write_texels,
     .guest_written = vk_be_guest_written,

@@ -19,6 +19,23 @@ Sets (switched with their TOTK_ variable):
            between the load and the call names; the call clobbers it), which runtime/lod.c fills from TOTK_LOD_BIAS
            (default -15).
 
+  lod_freeze (off by default; TOTK_THROW_LOD_FREEZE) main+0xc07dd4 and main+0x7f1a7c: the virtual calls right after
+           the two lod_bias loads - the game's per-object LOD selection, with the "LodBias" float as second argument.
+           Both become bl to the host wrapper on the patch page (runtime/lod.c), which runs the call as before, or
+           skips it while the throw window is active: no object changes its detail level, so the camera briefly
+           dipping under the terrain (rare, on a throw) cannot start a LOD reload storm (issue #60: ~20 frames of
+           +259 draws and a 6 ms texture upload after the throw). The window opens when the player presses ZR
+           (the overworld throw button) and lasts TOTK_THROW_LOD_FREEZE_MS (2000). The guard ties the two calls to
+           the lod_bias loads so another game version cannot patch the wrong call.
+
+  lod_combine (off by default; TOTK_LOD_COMBINE=1) the direct calls of main+0x11647c8, the gflib3
+           scene-combine LOD worker (combine_lod_entity.cpp): each becomes a bl to the host wrapper on the patch
+           page +0xf60, which counts the call and performs the original one. Count-only diagnostics: logs104
+           showed the small-object storm (the artifacts on a ball throw) does not run through the model-selection
+           calls (8+4 calls at the artifact throw vs 12-18 at benign fight starts), so the storm's executor is
+           looked for in this combine layer. Per-frame lines and a spike threshold come from TOTK_LOD_TRACE /
+           TOTK_LOD_SPIKE (runtime/lod.c).
+
   data_watch (off by default; TOTK_DATA_WATCH=1) every direct call (bl) of main+0xcc8750, the game's Oodle decoder
            (OodleLZ_Decompress: the function names that string), goes to a host function at patch page +0xfd0
            (runtime/data_watch.c), which runs the decoder and then looks at what it unpacked: the game's data files
@@ -97,6 +114,20 @@ def ldr_w(rt, rn, off):
 
 PAGE_FRAME_NS = 64   # patch page byte offset of the frame time in ns (runtime/frame_dt.c; recomp/patches.py layout)
 PAGE_LOD_BIAS = 72   # patch page byte offset of the LOD bias float (runtime/lod.c)
+PAGE_LOD_FREEZE_HOST = 0xe70  # patch page offset of the LOD-freeze host wrapper (runtime/lod.c). Page-host registry
+                              # (rt_register_host keys, all of them): 0xe00-0xe50 cmd scene-flow handlers (SetTargetObject,
+                              # SelectThis, CameraAnimation Load/Play, Scene Load/TerminateSubScene), 0xf00 cmd
+                              # Camera/SetTarget, 0xf10/0xf20/0xf30 cmd_trace (registrar dump, executor queue helpers),
+                              # 0xf40 cmd SetTrackingCameraWithNode, 0xf50 cmd Model/ForceLod, 0xf60 lod_combine,
+                              # 0xf70 move_arrival, 0xf80 svtall camera, 0xfa0/0xfb0 svwide camera, 0xfc0 lua, 0xfd0 oodle,
+                              # 0xfe0/0xff0 ov_zstd (HOST_USING_DDICT/MULTIFRAME). First pick 0xfb0 collided with
+                              # svwide_s4, the second 0xfe0 with ov_zstd - both only visible on a real boot (probes skip
+                              # rt_patches_init); a local boot smoke test now runs after every build that touches the page.
+PAGE_CMD_REG_HOST = 0xf10     # cmd_trace: the command registrar's dump host (runtime/cmd_trace.c)
+PAGE_CMD_POP_HOST = 0xf20     # cmd_trace: the executor's queue helper 1
+PAGE_CMD_AUX_HOST = 0xf30     # cmd_trace: the executor's queue helper 2
+# 0xe60 lod_dtor (runtime/lod.c; first pick 0xf50 collided with PAGE_CMD_FORCELOD_HOST - that collision fires
+# only when TOTK_CMD_TRACE=1 also registers, which is exactly why the full-env boot smoke is mandatory).
 PAGE_SHADOW_RES = 76   # patch page byte offset of the shadow map side in pixels (runtime/resolution.c)
 PAGE_SHADOW_BUDGET_POOL = 80  # opt-in 4096-shadow budget experiment (runtime/resolution.c)
 
@@ -115,6 +146,14 @@ def movz_x(rd, imm16, shift):
 
 def ldr_s(rt, rn, off):
     return 0xBD400000 | (off // 4) << 10 | rn << 5 | rt
+
+
+def blr_x(rt):
+    return 0xD63F0000 | rt << 5
+
+
+def ldr_x_imm(rt, rn, imm):
+    return 0xF9400000 | (imm // 8) << 10 | rn << 5 | rt
 
 
 SCRATCH = (17, 16, 15, 14, 13, 12, 11, 10, 9)   # registers a call clobbers that are no argument (x9-x17)
@@ -145,6 +184,15 @@ SITES = [
     # 'scratch': adrp into a free register from SCRATCH, then ldr s0 from the patch page through it (main picks it)
     ('lod_bias', 'TOTK_LOD', 0, 0xc07dc4, ldr_s(0, 19, 0x1c), 'scratch'),
     ('lod_bias', 'TOTK_LOD', 0, 0x7f1a6c, ldr_s(0, 20, 0x10), 'scratch'),
+    # lod_freeze (test, TOTK_THROW_LOD_FREEZE): the virtual call right after each lod_bias load is the game's
+    # per-object LOD selection (the third-party "LodBias" float is its second argument). Each call becomes a bl to
+    # the host wrapper on the patch page (runtime/lod.c), which runs it as before - or skips it while the throw
+    # window is active, so no object changes its detail level and the camera dipping under the terrain cannot
+    # start a LOD reload storm (issue #60: rare ball throws, ~20 frames of +259 draws). The two calls sit four
+    # instructions after their loads; the guard below ties them to the loads (an unchecked blr x8 alone would
+    # match anywhere).
+    ('lod_freeze', 'TOTK_THROW_LOD_FREEZE', 0, 0xc07dd4, 0xd63f0100, [f'@pagebl:{PAGE_LOD_FREEZE_HOST:x}']),
+    ('lod_freeze', 'TOTK_THROW_LOD_FREEZE', 0, 0x7f1a7c, 0xd63f0100, [f'@pagebl:{PAGE_LOD_FREEZE_HOST:x}']),
     # step_ten (test): float 1.0 that main+0x170c408 stores to [x9, #0x90] becomes 10.0, as in the third-party mod
     # (meaning unknown; tried for the player character's stutter indoors at 60 fps, docs/progress.md 2026-11-02)
     ('step_ten', 'TOTK_STEP_TEN', 0, 0x170c408, movz_w(10, 0x3F80, 16), [movz_w(10, 0x4120, 16)]),
@@ -172,10 +220,24 @@ SITES = [
     # interval_one (test): main+0x2b7a874 `add w1, w20, #1` (w20 read from [x10, #0x20]) is the argument of a virtual
     # call in the frame-mode function main+0x2b79f60; the third-party 3.0.1 60 fps patch sets w1 = 1 at this offset
     ('interval_one', 'TOTK_INTERVAL_ONE', 0, 0x2b7a874, 0x11000000 | 1 << 10 | 20 << 5 | 1, [movz_w(1, 1, 0)]),
+    # no_leakcheck (savestate diagnostics, TOTK_NO_LEAKCHECK=1): ~IndexedHandleContainer::CheckObjectLeak's result
+    # test (main+0x27bd0ec tbz x0,#0 -> the VAbortImpl assert 'CheckObjectLeak()' indexed_handle_container.cpp:25)
+    # becomes a NOP: the destructor proceeds regardless. The restored world's frame-end destructor family hits
+    # containers the CAPTURE held mid-life (handles still allocated at the F5 instant) - the assert fired ~300x at
+    # the pop's alloc path (the poison-park class, runs 296-301). With the test gone the dtor drains-or-proceeds
+    # and the pop should stop faulting if the leak assert was the wall. Default off: the game's own leak check
+    # stays intact in every other build.
+    ('no_leakcheck', 'TOTK_NO_LEAKCHECK', 0, 0x27bd0ec, 0x36000160, [0xd503201f]),
 ]
-OPTIONAL = {'lod_bias', 'data_watch', 'step_ten', 'indoor_fix', 'dynres_full', 'interval_one', 'lua_mod', 'shadow', 'shadow_budget', 'shadow_global'}
+OPTIONAL = {'lod_bias', 'lod_freeze', 'lod_combine', 'cmd_trace', 'data_watch', 'step_ten', 'indoor_fix', 'dynres_full', 'interval_one', 'lua_mod', 'no_leakcheck', 'shadow', 'shadow_budget', 'shadow_global'}
 OODLE_DECOMPRESS = 0xcc8750   # main offset of OodleLZ_Decompress in 4.0.0 (calls.py --string oodle, 2026-11-02)
 PAGE_OODLE_HOST = 0xfd0       # patch page offset of the host wrapper (runtime/data_watch.c)
+# The scene-combine LOD worker (gflib3 scene/combine_lod_entity.cpp; the assert string sits inside it). logs104
+# exonerated the model-selection calls as the small-object storm's carrier (the artifact throw spiked them to
+# only 8+4 calls while benign fight starts spike 12-18), so the storm's executor is looked for here: this set
+# hooks every direct call of the worker and counts them per frame (runtime/lod.c, count-only).
+COMBINE_WORKER = 0x11647c8
+PAGE_LOD_COMBINE_HOST = 0xf60  # patch page offset of the combine-count host wrapper (runtime/lod.c)
 # Lua (docs/progress.md 2026-11-03, calls.py --string / --refs on 4.0.0)
 LUA_RUN_SITE = 0xe37f94       # bl lua_pcallk that runs the main script
 LUA_LOAD_SITE = 0xe37f70      # bl luaL_loadbufferx that loads it, just before
@@ -298,6 +360,66 @@ def main():
     else:
         print(f'main+{OODLE_DECOMPRESS:#x}: does not reference "OodleLZ_Decompress": set data_watch left out')
         dropped.add('data_watch')
+    # lod_freeze: the two LOD-selection calls are only patched where their lod_bias loads sit right before them;
+    # an unchecked blr x8 would match any virtual call in another game version.
+    if all(m.word(base + call) == blr_x(8) and m.word(base + call - 4) == ldr_x_imm(8, 8, 0) and
+           m.word(base + call - 8) == ldr_x_imm(8, 8, slot)
+           for call, slot in ((0xc07dd4, 0xe78), (0x7f1a7c, 0xf88))):
+        print('main+0xc07dd4, main+0x7f1a7c: the LOD-selection calls follow the lod_bias loads: ok')
+    else:
+        print('the LOD-selection calls do not follow the lod_bias loads as expected: set lod_freeze left out')
+        dropped.add('lod_freeze')
+    # lod_combine: every direct call of the combine worker (single caller found by scanning all bl words,
+    # main+0x1163eb0 in 4.0.0)
+    if names_string(m, base, COMBINE_WORKER,
+                    'C:/jenkins/workspace/sudachi/nuget/nuget_trinity_build_s2/trinity_titan/lib/gflib3/src/scene/combine_lod_entity.cpp',
+                    0x1c00):
+        calls = []
+        span = min(0x47d3000, len(m.words) * 4) - 4
+        for pa in range(0, span, 4):
+            w = m.word(base + pa)
+            if (w & 0xFC000000) == 0x94000000:
+                off = w & 0x03FFFFFF
+                if base + pa + 4 * (off - 0x4000000 if off & 0x2000000 else off) == base + COMBINE_WORKER:
+                    calls.append(pa)
+        print(f'main+{COMBINE_WORKER:#x}: references "combine_lod_entity": ok; {len(calls)} calls (bl)')
+        for off in calls:
+            SITES.append(('lod_combine', 'TOTK_LOD_COMBINE', 0, off, m.word(base + off), [f'@pagebl:{PAGE_LOD_COMBINE_HOST:x}']))
+            words_of[off] = SITES[-1][5]
+        if not calls:
+            dropped.add('lod_combine')
+    else:
+        print(f'main+{COMBINE_WORKER:#x}: does not reference "combine_lod_entity": set lod_combine left out')
+        dropped.add('lod_combine')
+    # cmd_trace: the game command registrar and the executor's queue helpers (runtime/cmd_trace.c). The
+    # subsystem registrars (camera main+0x11fd2d0, battle main+0x1527904, 218 direct call sites in total)
+    # build {key, name, arg, handler, table} records and call the registrar main+0x152f274; the executor
+    # worker main+0x212c694 runs commands through the queue helpers main+0x212d080/main+0x212d190, which
+    # fire only when a command actually runs. TOTK_CMD_TRACE=1 dumps every registration (key, name,
+    # handler) at boot and logs every execution - the event source for the throw/camera-transition trigger
+    # (issue #60 arc). Guard: the camera and the battle registrar must both be among the direct callers
+    # (the two decoded registration functions), so another game version cannot mis-patch.
+    reg_bl, reg_b = direct_calls(m, base + 0x152f274)
+    in_cam = any(0x11fd2d0 <= a - base < 0x11fe700 for a in reg_bl)
+    in_btl = any(0x1527904 <= a - base < 0x1529000 for a in reg_bl)
+    if reg_bl and not reg_b and in_cam and in_btl:
+        for sa in reg_bl:
+            off = sa - base
+            SITES.append(('cmd_trace', 'TOTK_CMD_TRACE', 0, off, m.word(base + off),
+                          [f'@pagebl:{PAGE_CMD_REG_HOST:x}']))
+            words_of[off] = SITES[-1][5]
+        pop_bl, pop_b = direct_calls(m, base + 0x212d080)
+        aux_bl, aux_b = direct_calls(m, base + 0x212d190)
+        for sa in pop_bl + aux_bl:
+            off = sa - base
+            host = PAGE_CMD_POP_HOST if sa in pop_bl else PAGE_CMD_AUX_HOST
+            SITES.append(('cmd_trace', 'TOTK_CMD_TRACE', 0, off, m.word(base + off), [f'@pagebl:{host:x}']))
+            words_of[off] = SITES[-1][5]
+        print(f'cmd_trace: registrar {len(reg_bl)} sites (camera+battle registrars among them), '
+              f'executor queue helpers {len(pop_bl)}+{len(aux_bl)}')
+    else:
+        print('cmd_trace: the registrar/executor call pattern does not match (another game version?): set left out')
+        dropped.add('cmd_trace')
     # lua_mod: the call that runs the main script
     lua_ok = (bl_target(m, base + LUA_RUN_SITE) == base + LUA_PCALLK and
               bl_target(m, base + LUA_LOAD_SITE) == base + LUA_LOADBUFFERX and

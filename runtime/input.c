@@ -573,6 +573,7 @@ static int blocked(volatile int32_t *flag, uint64_t buttons) {
 
 void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
     poll_merged(buttons, lx, ly, rx, ry);
+    rewind_input_hook(buttons, lx, ly, rx, ry);   // the rewind: record the base window's input, replay it in the rerun
     int text = blocked(&g_block, *buttons), menu = blocked(&g_menu, *buttons);
     if (!text && !menu) return;
     *buttons = 0; *lx = *ly = *rx = *ry = 0;

@@ -30,6 +30,7 @@ _Static_assert(offsetof(Cpu, fpsr) == 328, "fpsr");
 _Static_assert(offsetof(Cpu, v) == 512, "v");
 
 typedef void (*GuestFn)(Cpu *);
+typedef struct { uint64_t pc; GuestFn fn; } RewindReturn;
 
 // ---- runtime services (runtime/*.c)
 void rt_dispatch(Cpu *c);                 // call function at c->pc
@@ -37,7 +38,7 @@ void rt_spin_gate(Cpu *c, uint64_t head);  // a pass of a spin wait loop (kernel
 void rt_plugin_hook_hit(uint64_t site);    // first run of an exefs plugin's hook site (plugin.c)
 void rt_svc(Cpu *c, uint32_t imm, uint64_t pc);
 void rt_brk(Cpu *c, uint32_t imm, uint64_t pc) __attribute__((noreturn));
-void rt_udf(Cpu *c, uint64_t pc) __attribute__((noreturn));
+void rt_udf(Cpu *c, uint64_t pc);    // NOT noreturn: the allocator's debug_break stub returns into the free path's heal (main.c)
 uint64_t rt_ticks(void);
 
 #if defined(__aarch64__)

@@ -519,6 +519,10 @@ static void relocate_table(Mod *m, const Elf64Rela *r, uint64_t n) {
             else m->sym_import++;
             Res s = resolve(m, si, type == R_JUMP_SLOT);
             v = s.kind == RES_WEAK ? 0 : s.value + (type == R_JUMP_SLOT ? 0 : (uint64_t)r[i].addend);
+            if (base + r[i].off == 0x7005ce0d10ull)   // one-shot: name the import the Break's thunk dispatches
+                rt_log("loader: slot 0x7005ce0d10 <- %s sym %s (%s) value %#llx", m->pub.name, sym_name(m, si),
+                       type == R_JUMP_SLOT ? "JUMP_SLOT" : type == R_GLOB_DAT ? "GLOB_DAT" : "ABS64",
+                       (unsigned long long)v);
         }
         ST64(base + r[i].off, v);
     }

@@ -649,6 +649,7 @@ class Emitter:
                 out.append('    ' + rp.decl())
             self.stats['local_reg_functions'] += bool(rp.regs)
             self.stats['reg_spills'] += sum(len(s) for s in rp.spill)
+            prologue = len(out)
             out += [line if i is None else rp.resolve(i, line) for i, line in body]
         else:
             out += [line for _, line in body]
@@ -658,9 +659,41 @@ class Emitter:
             # clang also refuses musttail in a function that calls setjmp. Plain calls and returns instead.
             out = [line.replace(MUSTTAIL, 'return') for line in out]
             self.stats['setjmp_functions'] += 1
+        # A restore supplies the full Cpu, including the callee-saved locals.
+        # Enter after the call with freshly initialized locals. A separate
+        # entry keeps the ordinary call path and its register plan unchanged.
+        if local and lo < 0x700537fb00 and end >= 0x7000783ff8:
+            normal = out[:]
+            for j, (i, _) in enumerate(body):
+                if i is None or i >= n:
+                    continue
+                pc = lo + 4 * (i + 1)
+                if pc not in CV_RETURNS or insns[i].kind not in ('bl', 'blr') or pc - 4 in self.patched:
+                    continue
+                cut = prologue + j + 1
+                out += ['#ifdef __linux__', f'static void resume_{pc:x}(Cpu *c) {{',
+                        *normal[1:prologue], '    goto resumed;', *normal[prologue:cut],
+                        'resumed:;', *normal[cut:],
+                        '__attribute__((used, section("rewind_returns"), aligned(8)))',
+                        f'static const RewindReturn ret_{pc:x} = {{ {hx(pc)}, resume_{pc:x} }};',
+                        '#endif']
         self.stats['functions'] += 1
         self.stats['instructions'] += len(insns)
         return out, refs
+
+
+# Verified BL/BLR return addresses on Linux and Deck CV stacks. Keep these
+# separate from the function table: ordinary guest calls cannot enter here.
+CV_RETURNS = frozenset({
+    0x7000783ff8, 0x700092d340, 0x7000b47594, 0x7000b47d18, 0x7000b47e24,
+    0x7000b49b98, 0x7000b85d28, 0x7000c54c1c, 0x7000c54ce0, 0x7000d31b74,
+    0x7000d64ae8, 0x7000d64afc, 0x7000d64f14, 0x7000d7a544, 0x700130412c,
+    0x700165cb7c, 0x700165e93c, 0x70019796a0, 0x7002b7aaf8, 0x70030bf2f8,
+    0x7003133e6c, 0x7003137a68, 0x7003344c44, 0x700339e3c8, 0x70033e5e2c,
+    0x7003413504, 0x7003415a40, 0x7003415b6c, 0x7005372274, 0x7005372528,
+    0x700537263c, 0x7005373128, 0x7005376398, 0x7005378428, 0x700537ea44,
+    0x700537fa4c, 0x700537fb00,
+})
 
 
 def chunk_text(name, number, emitter, fns):

@@ -2,7 +2,10 @@
 // render-thread blocked time per perf kind, event counts) and a 320x180 thumbnail each (gfx_present.c, blitted on the
 // GPU by the present thread). A dump goes to <dir>/<YYYYMMDD-HHMMSS>-f<frame>/: frames.tsv and f<frame>.png per
 // thumbnail, written by a background thread. Triggers: F8 while the game window has focus, a frame interval over
-// TOTK_FLIGHT_SPIKE_MS (100; 0 off; at most one dump per 10 s), and TOTK_FLIGHT_AT=<frame>[,<frame>...]. A dump holds
+// TOTK_FLIGHT_SPIKE_MS (100; 0 off; at most one dump per 10 s), TOTK_FLIGHT_AT=<frame>[,<frame>...], and the storm
+// guard's window close (flight_event from cmd_trace.c: "storm window" / "storm watchdog" - a visual event with no
+// frame spike still gets its dump, and the FLIGHT_POST delay starts the SD writes after the event's own frames).
+// A dump holds
 // the frames up to FLIGHT_POST presents after the trigger, so the aftermath is in it too. tools/flight_view.py reads it.
 //
 // Records come from perf_present (prof_win.c) on the render thread; the counts are differences of the TOTK_TRACE=perf
@@ -36,6 +39,7 @@ _Static_assert(PERF_CNT_N == 12, "count_names follows the PERF_CNT_* list");
 typedef struct {
     uint64_t frame, t_ns;
     uint32_t interval_us, replay_us, blocked_us[PERF_N], n[C_N];
+    float cam[20];              // vk_cam_height_log: the raw block's candidates + eyeA/eyeB + dirA/dirB + inv flag
 } Rec;
 
 typedef struct {
@@ -273,6 +277,9 @@ static void dump_main(void *arg) {
     fprintf(f, "frame\tt_ms\tinterval_ms\treplay_ms");
     for (int k = 0; k < PERF_N; k++) fprintf(f, "\t%s", blocked_names[k]);
     for (int k = 0; k < C_N; k++) fprintf(f, "\t%s", count_names[k]);
+    fprintf(f, "\tch_r3x\tch_r3y\tch_r3z\tch_c3x\tch_c3y\tch_c3z\tch_w");
+    fprintf(f, "\tch_eax\tch_eay\tch_eaz\tch_ebx\tch_eby\tch_ebz");
+    fprintf(f, "\tch_dax\tch_day\tch_daz\tch_dbx\tch_dby\tch_dbz\tch_inv");
     fprintf(f, "\tthumb\n");
     for (int i = 0; i < j->n; i++) {
         const Rec *r = &j->r[i];
@@ -280,6 +287,10 @@ static void dump_main(void *arg) {
                 r->interval_us / 1000.0, r->replay_us / 1000.0);
         for (int k = 0; k < PERF_N; k++) fprintf(f, "\t%.2f", r->blocked_us[k] / 1000.0);
         for (int k = 0; k < C_N; k++) fprintf(f, "\t%u", r->n[k]);
+        fprintf(f, "\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.6g", r->cam[0], r->cam[1], r->cam[2], r->cam[3],
+                r->cam[4], r->cam[5], r->cam[6]);
+        for (int k = 7; k < 19; k++) fprintf(f, "\t%.3f", r->cam[k]);
+        fprintf(f, "\t%.0f", r->cam[19]);
         fprintf(f, "\t%d\n", have ? have[i] : 0);
     }
     fclose(f);
@@ -317,6 +328,15 @@ static void trigger(uint64_t frame, uint64_t interval_ns, const char *why) {
     dump_at = frame + (FLIGHT_POST < ring_n / 4 ? FLIGHT_POST : (uint64_t)ring_n / 4);
 }
 
+// Event sources on other threads (cmd_trace.c's storm guard closes) drop a request here; flight_frame consumes
+// it, so the trigger and all flight state stay on the render thread. A static-pointer exchange doubles as the
+// pending flag: non-NULL means a request is waiting.
+static const char *event_why;
+
+void flight_event(const char *why) {
+    __atomic_exchange_n(&event_why, why, __ATOMIC_SEQ_CST);
+}
+
 // ---------------------------------------------------------------- per frame (render thread)
 void flight_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const uint64_t blocked_ns[],
                   uint64_t replay_ns, const volatile int64_t counts[]) {
@@ -327,6 +347,7 @@ void flight_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const u
     r->t_ns = now_ns - t0_ns;
     r->interval_us = (uint32_t)(interval_ns / 1000);
     r->replay_us = (uint32_t)(replay_ns / 1000);
+    memcpy(r->cam, vk_cam_height_log, sizeof r->cam);   // zeros when TOTK_CAM_HEIGHT is off
     for (int k = 0; k < PERF_N; k++) r->blocked_us[k] = (uint32_t)(blocked_ns[k] / 1000);
     // vk_exec_frame grows until vk_exec_frame_log resets it, which TOTK_TRACE=gfx does right after this call
     const VkExecFrame *x = &vk_exec_frame;
@@ -354,9 +375,14 @@ void flight_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const u
     int key = input_flight_key();
     if (key && !key_was) trigger(frame, interval_ns, "F8");
     key_was = key;
+    const char *event = __atomic_exchange_n(&event_why, (const char *)0, __ATOMIC_SEQ_CST);
+    // The rewind's rerun suppresses the automatic dumps (rewind_flight_ok, TOTK_REWIND_FLIGHT): a controlled
+    // copy of the base window would only double the disk use. F8 and the TOTK_FLIGHT_AT frames stay live.
+    if (event && rewind_flight_ok()) trigger(frame, interval_ns, event);   // event dumps win over a same-frame spike trigger
     for (int i = 0; i < n_at; i++)
         if (at_frames[i] == frame) trigger(frame, interval_ns, "TOTK_FLIGHT_AT");
-    if (spike_ns && interval_ns > spike_ns && recorded > 30 && (!last_spike_ns || now_ns - last_spike_ns >= FLIGHT_SPIKE_GAP_NS)) {
+    if (spike_ns && interval_ns > spike_ns && recorded > 30 && rewind_flight_ok() &&
+        (!last_spike_ns || now_ns - last_spike_ns >= FLIGHT_SPIKE_GAP_NS)) {
         if (!dump_at) last_spike_ns = now_ns;
         trigger(frame, interval_ns, "spike");
     }

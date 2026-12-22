@@ -742,6 +742,24 @@ static void probe_commands(void) {
           n, nexpect + 2, barriers);
     CHECK(nvn_op_first(h2)->op == OP_BEGIN && nvn_op_next(nvn_op_first(h2))->op == OP_BARRIER, "the first op before the call stays first");
 
+    size_t archive_size = 0;
+    uint64_t original_bytes = nvn_handle_bytes(h);
+    uint8_t *archive = nvn_recordings_save(&archive_size);
+    CHECK(archive && archive_size > 16, "capture live recordings");
+    if (archive) {
+        CHECK(!nvn_recordings_load(archive, archive_size - 1, 0), "reject truncated recordings");
+        archive[archive_size - 1] ^= 1;
+        CHECK(!nvn_recordings_load(archive, archive_size, 0), "reject corrupted recordings");
+        archive[archive_size - 1] ^= 1;
+        CHECK(nvn_recordings_load(archive, archive_size, 1), "relocate recordings and texture pins");
+        free(archive);
+        CHECK(nvn_handle_live(h2) && nvn_handle_live(h), "restored handles are live");
+        CHECK(nvn_handle_bytes(h) == original_bytes, "restored recording length");
+        CALL(nvnCommandBufferBeginRecording, U(&cmd2));
+        CALL(nvnCommandBufferCallCommands, U(&cmd2), 1, U(&h));
+        uint64_t fresh = CALL(nvnCommandBufferEndRecording, U(&cmd2));
+        CHECK(nvn_handle_bytes(fresh) == original_bytes, "inline a relocated recording by its old guest handle");
+    }
     // adding the control memory again retires the recordings made in it
     CALL(nvnCommandBufferAddControlMemory, U(&cmd2), U(ctlmem2), 0x1000);
     CHECK(!nvn_handle_live(h2) && nvn_handle_live(h), "reusing control memory retires only the handles recorded in it");

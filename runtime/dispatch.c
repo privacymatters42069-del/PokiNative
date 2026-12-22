@@ -186,6 +186,12 @@ __attribute__((noinline, noreturn, cold)) static void dispatch_fail(Cpu *c) {
     char at[64], lr[64];
     uint64_t pc = c->pc;
     if (!g_ready) rt_fatal("rt_dispatch to %#llx before rt_dispatch_init", (unsigned long long)pc);
+    // The fault-continue's last net (run 88): an indirect call through a garbage pointer lands here with
+    // a nonsense pc (0x9100c00839408403 = ARM instruction bytes read as an address) - the crash handler
+    // never sees it (no signal), so without this route the run dies where every access violation was
+    // survived. The recover redoes the thread's captured continuation (bounded by its skip cap -> park)
+    // or fabricates the call-returned-0 state; it returns only unarmed, and the fatal stands then.
+    if (rewind_fault_skip_active()) kern_rewind_fault_recover(c);
     const char *why = (pc & 3) ? "misaligned address"
                     : module_at(pc) ? "not a function start"
                     : "outside every module, no host function registered";
@@ -222,6 +228,7 @@ static __attribute__((noinline)) void dispatch_preempt(Cpu *c) {
 void rt_dispatch(Cpu *c) {
     if (__builtin_expect(c->thread && kern_preempt_pending(c->thread), 0))
         __attribute__((musttail)) return dispatch_preempt(c);
+    if (__builtin_expect(kern_rewind_launch_gate(c), 0)) kern_rewind_launch_park(c);
     uint64_t i = __builtin_rotateright64(c->pc - D.lo, 2);
     uint32_t off = i < D.slots ? D.slot[i] : 0;
     if (__builtin_expect(!off, 0)) __attribute__((musttail)) return dispatch_slow(c);

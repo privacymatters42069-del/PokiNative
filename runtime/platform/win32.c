@@ -609,48 +609,87 @@ void plat_mem_fault_hook(int (*fn)(uint64_t addr)) {
     AddVectoredExceptionHandler(1, fault_veh);
 }
 
-// ---- PokiNative write watch (plat_write_watch): the page is read-only; a write to it faults, ww_fn learns who wrote, and
-// the writing instruction runs once more with the page writable and the trap flag set, whose single-step exception
-// protects the page again. Writes another thread makes in that short window are missed (it is a diagnostic).
-static volatile uint64_t ww_page;
+// bar368: the fault hook's one-instruction window would want a VectoredExceptionHandler trap
+// (_SINGLE_STEP); the folded trials run on Linux, so Windows keeps the hook's own fallback
+// (the wide window) and reports "not armed".
+int plat_fault_step(uint64_t page) { (void)page; return 0; }
+
+// ---- PokiNative write watch (plat_write_watch): the watched pages are read-only; a write into one faults, ww_fn learns
+// who wrote, and the writing instruction runs once more with the page writable and the trap flag set, whose
+// single-step exception re-protects the page. Writes another thread makes in that short window are missed (it is a
+// diagnostic). plat_write_watch replaces the watch set (0 ends it), plat_write_watch_add appends, up to four pages.
+#define WW_PAGES 4
+static uint64_t ww_pages[WW_PAGES];
+static DWORD ww_orig[WW_PAGES];   // the protection each page had when it was armed
+static int ww_n;
 static DWORD ww_prot = PAGE_READONLY;   // PAGE_NOACCESS when reads are watched too
 static void (*ww_fn)(uint64_t addr, uintptr_t rip, int write);
-static _Thread_local int ww_step;
+static _Thread_local int ww_step, ww_open;   // ww_open: the watched page index this thread opened for its step
 
 static LONG CALLBACK ww_veh(EXCEPTION_POINTERS *ep) {
     const EXCEPTION_RECORD *er = ep->ExceptionRecord;
-    uint64_t pg = ww_page;
     DWORD old;
     if (er->ExceptionCode == EXCEPTION_SINGLE_STEP && ww_step) {
         ww_step = 0;
-        if (pg) VirtualProtect((void *)(uintptr_t)pg, 4096, ww_prot, &old);
+        int open = ww_open;
+        ww_open = -1;
+        if (open >= 0) VirtualProtect((void *)(uintptr_t)ww_pages[open], 4096, ww_prot, &old);
         ep->ContextRecord->EFlags &= ~0x100u;
         return EXCEPTION_CONTINUE_EXECUTION;
     }
-    if (!pg || er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || er->NumberParameters < 2 ||
+    if (er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || er->NumberParameters < 2 ||
         er->ExceptionInformation[0] > 1 || (!er->ExceptionInformation[0] && ww_prot != PAGE_NOACCESS))
         return EXCEPTION_CONTINUE_SEARCH;
     uint64_t a = (uint64_t)er->ExceptionInformation[1];
-    if ((a & ~0xFFFull) != pg) return EXCEPTION_CONTINUE_SEARCH;
-    if (ww_fn) ww_fn(a, (uintptr_t)ep->ContextRecord->Rip, (int)er->ExceptionInformation[0]);
-    VirtualProtect((void *)(uintptr_t)pg, 4096, PAGE_READWRITE, &old);
-    ep->ContextRecord->EFlags |= 0x100u;
-    ww_step = 1;
-    return EXCEPTION_CONTINUE_EXECUTION;
+    for (int i = 0; i < ww_n; i++)
+        if ((a & ~0xFFFull) == ww_pages[i]) {
+            if (ww_fn) ww_fn(a, (uintptr_t)ep->ContextRecord->Rip, (int)er->ExceptionInformation[0]);
+            if (er->ExceptionInformation[0] && fault_hook && fault_hook(a))
+                ww_orig[i] = PAGE_READWRITE;   // a frozen page thaws through the passthrough: the disarm must restore
+                                               // read-write, not the read-only it had at arm time
+            if (!VirtualProtect((void *)(uintptr_t)ww_pages[i], 4096, PAGE_READWRITE, &old))
+                return EXCEPTION_CONTINUE_SEARCH;
+            ww_step = 1;
+            ww_open = i;
+            ep->ContextRecord->EFlags |= 0x100u;
+            return EXCEPTION_CONTINUE_EXECUTION;
+        }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static int ww_add(uint64_t page) {
+    page &= ~0xFFFull;
+    if (ww_n >= WW_PAGES) return 0;
+    for (int i = 0; i < ww_n; i++)
+        if (ww_pages[i] == page) return 1;
+    MEMORY_BASIC_INFORMATION mi;
+    if (!VirtualQuery((LPCVOID)(uintptr_t)page, &mi, sizeof mi) || mi.State != MEM_COMMIT ||
+        mi.Protect == PAGE_NOACCESS || (mi.Protect & PAGE_GUARD))
+        return 0;   // an untracked page: the disarm could not restore it, so refuse the watch
+    ww_orig[ww_n] = mi.Protect;
+    ww_pages[ww_n++] = page;
+    return 1;
 }
 
 int plat_write_watch(uint64_t page, int reads, void (*fn)(uint64_t addr, uintptr_t rip, int write)) {
     static int added;
     DWORD old;
-    uint64_t prev = ww_page;
-    page &= ~0xFFFull;
-    if (prev && prev != page) VirtualProtect((void *)(uintptr_t)prev, 4096, PAGE_READWRITE, &old);
-    ww_fn = fn;
+    // the old set back to the protection each page had when it was armed (a frozen page stays read-only)
+    for (int i = 0; i < ww_n; i++) VirtualProtect((void *)(uintptr_t)ww_pages[i], 4096, ww_orig[i], &old);
+    ww_n = 0;
     ww_prot = reads ? PAGE_NOACCESS : PAGE_READONLY;
-    ww_page = page;
+    ww_fn = fn;
     if (!page) return 1;
     if (!added) added = AddVectoredExceptionHandler(1, ww_veh) != NULL;   // first: ahead of the thaw and crash handlers
-    return added && VirtualProtect((void *)(uintptr_t)page, 4096, ww_prot, &old);
+    return added && ww_add(page) && VirtualProtect((void *)(uintptr_t)page, 4096, ww_prot, &old);
+}
+
+int plat_write_watch_add(uint64_t page) {
+    DWORD old;
+    if (!ww_fn) return 0;
+    page &= ~0xFFFull;
+    if (!ww_add(page)) return 0;
+    return VirtualProtect((void *)(uintptr_t)page, 4096, ww_prot, &old);
 }
 
 static void (*crash_fn)(const PlatCrash *c);
@@ -847,6 +886,22 @@ int plat_mem_readable(uint64_t addr, uint64_t n) {
         if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return 0;
         a = (uint64_t)(uintptr_t)mbi.BaseAddress + mbi.RegionSize;
         if (a >= end) return 1;
+    }
+    return 1;
+}
+
+// Every page of [addr, addr + n) committed writable: the mirror of plat_mem_readable for the heartbeat's
+// lock-word writes - a page the restore re-protected read-only refuses before the write faults the
+// process (the linux side probes the runtime's own page-state view; here the committed protection).
+int plat_mem_writable(uint64_t addr, uint64_t n) {
+    for (uint64_t a = addr, end = addr + (n ? n : 1); a < end;) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (!VirtualQuery((void *)(uintptr_t)a, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT) return 0;
+        if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD) ||
+            !(mbi.Protect &
+              (PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+            return 0;
+        a = (uint64_t)(uintptr_t)mbi.BaseAddress + mbi.RegionSize;
     }
     return 1;
 }

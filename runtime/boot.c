@@ -357,6 +357,10 @@ static uint64_t cb_addr[3];
 
 static void guest_main(Cpu *c) {
     uint32_t handle = kern_main_thread(&c);
+    rt_log("boot: the guest main host thread entered (replay %s)", rewind_replay_active() ? "on" : "off");
+    // --rewind-replay no longer bypasses the boot: the captured world references kernel state (sessions,
+    // ports, events, TLS contents) only a real nn::init::Start creates, and the replay instead restores the
+    // captured snapshot over the booted world from the present hook (rewind.c, TOTK_REPLAY_AT).
     uint64_t start = ldr_symbol(SYM_INIT_START);
     if (!start) rt_fatal("boot: %s is not exported", SYM_INIT_START);
     char d[128];

@@ -304,7 +304,12 @@ void lua_mod_command(const char *text, uint64_t n) {
 
 void lua_mod_init(void) {
     int set = rt_patch_set("lua_mod");
-    if (set < 0 || !rt_patch_page()) return;
+    if (set < 0 || !rt_patch_page()) {
+        rt_log("lua mod: patch set lua_mod %s - the mod stays INERT (no page host: "
+               "generated/patches.h does not match the lift's patch table)",
+               set < 0 ? "is missing" : "has no patch page");
+        return;
+    }
     // The entry exists whenever the set does: with the set off the site keeps its original call and never comes here.
     rt_register_host((uint64_t)(uintptr_t)rt_patch_page() + PAGE_HOST, host_run_main);
     base = ldr_module(0)->base;

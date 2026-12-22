@@ -183,7 +183,13 @@ void vk_exec_frame_written(const tex_t *t);                    // vk_texture_gpu
 void vk_exec_note_written(VkExec *ex, uint64_t addr, uint64_t size);
 uint64_t vk_exec_recording_fence(void);                        // fence of the submission this thread records, else 0
 void vk_exec_frame_log(const tex_t *presented, uint64_t frame);
+void vk_exec_forget_targets(void);
 void vk_cam_probe_frame(const tex_t *shown, uint64_t frame);   // vk_exec_draw.c, PokiNative TOTK_CAM_PROBE=1: camera matrix candidates
+void vk_cam_height_frame(const tex_t *shown, uint64_t frame);  // vk_exec_draw.c, PokiNative TOTK_CAM_HEIGHT=1: the camera's
+                                                               // eye/direction candidates per frame (storm-window lines)
+extern float vk_cam_height_log[20];                            // r3 xyz, c3 xyz, w (raw), eyeA xyz, eyeB xyz (VP^-1's
+                                                               // column/row 3 divided by the shared element), dirA xyz,
+                                                               // dirB xyz (the near-plane normal, normalized), inv flag
 
 // TOTK_DUMP=<frame> (vk_dump.c): between presents frame-1 and frame, every pass's targets and every dispatch's storage
 // images are copied out and written as PNGs to TOTK_DUMP_DIR (default "dump"), with passes.txt (targets, pipelines,

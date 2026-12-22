@@ -187,6 +187,8 @@ static void handle(const SDL_Event *e) {
             cfg_save();
             note_applied();
         }
+        if (e->key.scancode == SDL_SCANCODE_F5 && !e->key.repeat) rewind_hotkey(5);   // the savestate save
+        if (e->key.scancode == SDL_SCANCODE_F7 && !e->key.repeat) rewind_hotkey(7);   // the savestate load
         break;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     case SDL_EVENT_WINDOW_RESIZED:

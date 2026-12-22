@@ -1940,6 +1940,47 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
     ImGui::End();
 }
 
+// ---- the toast (rewind status, any thread): a top-center card for a few seconds. menu_toast stores the
+// text from any thread; toast_draw paints it inside the present path's ImGui frame (the foreground draw
+// list, over everything). A live toast keeps the frame machinery running even with the menu closed and
+// the perf overlay off - the early return below yields to it.
+static PlatMutex toast_lock = PLAT_MUTEX_INIT;
+static char toast_text[192];
+static uint64_t toast_until;
+
+extern "C" void menu_toast(const char *text) {
+    if (!text || !*text) return;
+    plat_mutex_lock(&toast_lock);
+    snprintf(toast_text, sizeof toast_text, "%s", text);
+    toast_until = plat_now_ns() + 5ull * 1000000000ull;
+    plat_mutex_unlock(&toast_lock);
+}
+
+static int toast_live(void) {
+    plat_mutex_lock(&toast_lock);
+    int live = plat_now_ns() < toast_until;
+    plat_mutex_unlock(&toast_lock);
+    return live;
+}
+
+static void toast_draw(float scale) {
+    char text[192];
+    plat_mutex_lock(&toast_lock);
+    int live = plat_now_ns() < toast_until;
+    if (live) memcpy(text, toast_text, sizeof text);
+    plat_mutex_unlock(&toast_lock);
+    if (!live) return;
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    ImVec2 sz = ImGui::CalcTextSize(text);
+    float pad = 10 * scale;
+    float w = ImGui::GetIO().DisplaySize.x;
+    ImVec2 p(w * 0.5f - (sz.x + pad * 2) * 0.5f, 64 * scale);
+    dl->AddRectFilled(p, ImVec2(p.x + sz.x + pad * 2, p.y + sz.y + pad * 2), IM_COL32(8, 8, 14, 205), 8 * scale);
+    dl->AddRect(p, ImVec2(p.x + sz.x + pad * 2, p.y + sz.y + pad * 2), IM_COL32(110, 190, 255, 230), 8 * scale, 0,
+                1.5f * scale);
+    dl->AddText(ImVec2(p.x + pad, p.y + pad), IM_COL32(235, 242, 255, 255), text);
+}
+
 static void perf_draw(const MenuTarget *t, float scale) {
     if (g_perf_mode == 2) return perf_full_draw(t, scale);
     float w = (float)t->width;
@@ -1999,7 +2040,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, int sample_game_frame, const M
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !text_entry) {
-            return 0;
+            if (!toast_live()) return 0;   // a live toast keeps the ImGui frame running (toast_draw below)
         }
     }
     if (g_failed_flag()) {
@@ -2053,10 +2094,12 @@ extern "C" int menu_overlay_frame(uint64_t frame, int sample_game_frame, const M
     ImGui::NewFrame();
     if (text_entry) {
         perf_draw(t, scale);
+        toast_draw(scale);
         layout_text_entry(t->width, t->height, scale);
     } else {
         if (open) layout_menu(t->width, t->height, scale);
         perf_draw(t, scale);
+        toast_draw(scale);
     }
     ImGui::Render();
     if (open) g_save_pending = opt_save_tick(0);

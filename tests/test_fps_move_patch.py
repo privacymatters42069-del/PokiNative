@@ -27,6 +27,16 @@ class FakeModule:
 
 
 class MoveHookCheck(unittest.TestCase):
+    def test_move_and_lod_hooks_have_distinct_runtime_addresses(self):
+        hooks = [
+            ('sv_move_arrival.c', 'PAGE_HOST', fps.PAGE_MOVE_HOST),
+            ('lod.c', 'PAGE_LOD_FREEZE_HOST', fps.PAGE_LOD_FREEZE_HOST),
+        ]
+        self.assertNotEqual(fps.PAGE_MOVE_HOST, fps.PAGE_LOD_FREEZE_HOST)
+        for source, name, offset in hooks:
+            runtime = (ROOT / 'runtime' / source).read_text(encoding='utf-8')
+            self.assertRegex(runtime, rf'(?m)^#define\s+{name}\s+{offset:#x}\b')
+
     def test_context_and_call_must_match(self):
         m = FakeModule()
         context = (m.image[fps.MOVE_SITE - 24:fps.MOVE_SITE + 24] +
