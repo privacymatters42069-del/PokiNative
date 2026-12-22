@@ -835,13 +835,26 @@ static void ready(void) {
     plat_once(&once, storage_init, NULL);
 }
 
-// Keep snapshots beside the account directory, outside the tree swapped
-// by save commits. Use the same slot and mod-pack choice as the mount.
+// Keep snapshots beside the save folder, outside the tree swapped by save
+// commits, mirroring its name: "savestate", "savestate@2" for slots,
+// "savestate-<pack>" for mod packs (slot_dir_name yields "save..."; the saved
+// suffix rides the same choice). Pre-2026-12 releases wrote into
+// "<profile>/<save>/PokiNative-savestate": that folder still resolves while it
+// is the only one with data, so an upgrade never hides a written savestate.
 int fs_savestate_dir(char *out, size_t cap) {
     ready();
-    char slot[120];
+    char slot[120], path[PLAT_PATH_MAX], old[PLAT_PATH_MAX];
     slot_dir_name(slot_active, slot, sizeof slot);
-    int n = snprintf(out, cap, "%s/%s/PokiNative-savestate", profile, slot);
+    const char *suffix = !strncmp(slot, "save", 4) ? slot + 4 : "";
+    if (snprintf(path, sizeof path, "%s/savestate%s", profile, suffix) >= (int)sizeof path ||
+        snprintf(old, sizeof old, "%s/%s/PokiNative-savestate", profile, slot) >= (int)sizeof old)
+        return 0;
+    if (plat_dir_exists(old) && !plat_dir_exists(path)) {
+        rt_log("fs: using the previous savestate directory %s (its successor %s does not have data yet)", old, path);
+        snprintf(out, cap, "%s", old);
+        return 1;
+    }
+    int n = snprintf(out, cap, "%s", path);
     return n >= 0 && (size_t)n < cap;
 }
 
