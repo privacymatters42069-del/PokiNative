@@ -36,6 +36,23 @@ Violet trinity_config (game policy; main+0x146e5f0)
 
 The top runtime ceiling is an application-memory accounting limit, not 3285 MiB of host VRAM. The 64 GiB alias reservation is virtual address space, not committed RAM. Host Vulkan allocations have their own VMA and driver budget. All these numbers describe different layers and must not be added together.
 
+## Long-session diagnostics
+
+For a travel-and-return test, enable runtime logging and put these keys in the existing `[diagnostics]` section of `build/game/pokinative.ini` (or the equivalent path in a custom installation), then restart the game. Note any existing values so they can be restored afterward:
+
+```ini
+trace = perf,sched
+flight = 1
+flight_spike_ms = 100
+flight_thumbs = 0
+```
+
+In the updated game, `people shown` reports a frame number, GlobalHeap, quality slots, process working set and private memory, and device-local VRAM together every 600 valid samples when the expected game structures are present. This also works at the default people limit. Windows private memory is private commit; Linux reports resident anonymous memory instead. The VRAM line distinguishes the driver's estimated usage and budget from the fallback VMA block allocations and heap size. The values overlap and are not a measure of memory exclusively outside GlobalHeap. A missing value is reported as unavailable. The structure offsets were established for Violet 4.0.0; the line is only emitted when its existing checks succeed, and Scarlet still needs verification.
+
+The flight recorder saves `frames.tsv` in a `flight` directory next to the game executable's parent directory (`build/flight` for the default installation) for frames over 100 ms (at most one automatic spike trigger per 10 seconds) and after F8. It waits for 30 more presents before writing, so a crash or exit immediately after a spike can leave no dump. `flight_thumbs = 0` prevents game screenshots from being included; confirm the startup log says `no thumbnails`. Scheduler reports are aggregates over 120 presents, not a per-frame thread trace, so they may not identify the cause of an individual spike. Tracing itself has overhead and repeated dumps consume disk space.
+
+Record a repeatable scene and route at the beginning, travel and return after the slowdown, then restart and repeat the same scene. Save the game log and relevant `frames.tsv` files before another run rotates the log; check for the 64 MiB log-cap warning, which means later file output is missing. Restore the previous diagnostic values and restart after testing. Share reports only after checking them for personal paths or other sensitive information; do not share game files, keys, or screenshots.
+
 ## Proven links and their evidence
 
 | Link | Evidence | Scope |

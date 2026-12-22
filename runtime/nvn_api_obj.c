@@ -893,7 +893,7 @@ NVN_API(nvnQueuePresentTexture) {
     coverage_present(o->presents);           // PokiNative coverage.c: TOTK_COVERAGE
     rbw_present(o->presents);                // PokiNative readback_watch.c: TOTK_READBACK_WATCH
     frame_dt_present();                      // PokiNative frame_dt.c: the measured frame time for set fps_dt
-    sv_detail_present();                     // Violet: people and Pokemon model detail after field reloads
+    sv_detail_present(o->presents);          // Violet: people and Pokemon model detail after field reloads
     lod_freeze_present(o->presents);         // Violet: skip the LOD-selection calls in the throw window (lod.c)
     cmd_cam_height_present(o->presents);     // TOTK_CAM_HEIGHT: sample the camera candidates in the window
     rt_frame_presented(t, o->presents);

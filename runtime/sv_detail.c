@@ -3,10 +3,13 @@
 // Model LOD thresholds and the number of simultaneously modeled town people are separate.
 // No guest-visible memory capacity or GPU pool size is changed.
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "cfg.h"
 #include "host.h"
+#include "platform/platform.h"
+#include "vk.h"
 
 #define LOD_GLOBAL 0x46d4e00ull
 #define LOD_MGR_VTABLE 0x44a00b8ull
@@ -48,10 +51,41 @@ static int level(const char *key, int maximum) {
     return value < maximum ? value : maximum;
 }
 
+static void log_heap_sample(uint64_t frame, uint32_t limit, uint64_t used, uint64_t total, uint64_t slots) {
+    if (rt_trace & RT_TRACE_PERF) {
+        uint64_t resident, private_bytes, vram_used, vram_budget;
+        int exact;
+        char working[32], private_mem[32], vram[128];
+        plat_process_memory(&resident, &private_bytes);
+        if (resident) snprintf(working, sizeof working, "%.0f MiB", resident / 1048576.0);
+        else snprintf(working, sizeof working, "unavailable");
+        if (private_bytes) snprintf(private_mem, sizeof private_mem, "%.0f MiB", private_bytes / 1048576.0);
+        else snprintf(private_mem, sizeof private_mem, "unavailable");
+        if (vk_mem_vram(&vram_used, &vram_budget, &exact))
+            snprintf(vram, sizeof vram, "%.0f / %.0f MiB (%s)", vram_used / 1048576.0, vram_budget / 1048576.0,
+                     exact ? "driver estimate and budget" : "VMA blocks and heap size");
+        else snprintf(vram, sizeof vram, "unavailable");
+        rt_log("people shown: frame %llu; limit %u; GlobalHeap used %.0f / %.0f MiB; quality slots %llu%s; "
+               "process working set %s; %s %s; device-local VRAM %s",
+               (unsigned long long)frame, limit, used / 1048576.0, total / 1048576.0, (unsigned long long)slots,
+               used > total ? " (over total; no capacity change)" : "", working,
+#ifdef _WIN32
+               "private commit",
+#else
+               "resident anonymous",
+#endif
+               private_mem, vram);
+    } else {
+        rt_log("people shown: limit %u; GlobalHeap used %.0f / %.0f MiB; quality slots %llu%s",
+               limit, used / 1048576.0, total / 1048576.0, (unsigned long long)slots,
+               used > total ? " (over total; no capacity change)" : "");
+    }
+}
+
 // The game's GlobalHeap can underflow its unsigned used counter when it subtracts the
 // free sizes of two allocators. Only this wrapped-negative case is corrected; a real
 // used value above total is left alone. The last valid quality-slot count is restored.
-static void fix_heap_counter(const RtLoaded *main, uint64_t manager, uint32_t limit, uint64_t *good_slots) {
+static void fix_heap_counter(const RtLoaded *main, uint64_t manager, uint32_t limit, uint64_t *good_slots, uint64_t frame) {
     uint64_t heap = main->base + GLOBAL_HEAP;
     uint64_t slots_at = manager + 0xc58;
     if (GLOBAL_HEAP + 0x40 > main->size || read_ptr(heap) != main->base + GLOBAL_HEAP_VTABLE ||
@@ -76,13 +110,11 @@ static void fix_heap_counter(const RtLoaded *main, uint64_t manager, uint32_t li
         used = 0, slots = restored;
     }
     static uint64_t samples;
-    if (limit > 12 && ++samples % 600 == 0)
-        rt_log("people shown: limit %u; GlobalHeap used %.0f / %.0f MiB; quality slots %llu%s",
-               limit, used / 1048576.0, total / 1048576.0, (unsigned long long)slots,
-               used > total ? " (over total; no capacity change)" : "");
+    if ((limit > 12 || (rt_trace & RT_TRACE_PERF)) && ++samples % 600 == 0)
+        log_heap_sample(frame, limit, used, total, slots);
 }
 
-static void update_people_shown(const RtLoaded *main) {
+static void update_people_shown(const RtLoaded *main, uint64_t frame) {
     static int wanted;
     static uint64_t manager, good_slots;
     static uint32_t original, written;
@@ -116,7 +148,7 @@ static void update_people_shown(const RtLoaded *main) {
         logged = (int)target;
         rt_log("people shown: %u town people at once (game %u); this setting does not resize memory pools", target, original);
     }
-    fix_heap_counter(main, manager, target, &good_slots);
+    fix_heap_counter(main, manager, target, &good_slots, frame);
 }
 
 static void update_entry(uint64_t map, Detail *entry, int multiplier) {
@@ -169,7 +201,7 @@ static void update_entry(uint64_t map, Detail *entry, int multiplier) {
     }
 }
 
-void sv_detail_present(void) {
+void sv_detail_present(uint64_t frame) {
     static int people_level, pokemon_level;
     if (!people_level) {
         people_level = level("TOTK_PEOPLE_DETAIL", 10);
@@ -180,7 +212,7 @@ void sv_detail_present(void) {
     }
     const RtLoaded *main = ldr_module(0);
     if (!main) return;
-    update_people_shown(main);
+    update_people_shown(main, frame);
     if (people_level == 1 && pokemon_level == 1) return;
     if (LOD_GLOBAL + 8 > main->size || LOD_MGR_VTABLE >= main->size) return;
     uint64_t p = read_ptr(main->base + LOD_GLOBAL);

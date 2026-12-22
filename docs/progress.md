@@ -1,5 +1,13 @@
 # Progress
 
+## Add correlated long-session memory diagnostics (#163) (2026-12-22)
+
+- With `trace = perf`, the existing `people shown` sample now includes the frame number, process working set and private memory, and device-local VRAM next to GlobalHeap and quality slots, including at the default people limit. The driver-budget and VMA fallback cases and unavailable values are distinguished. Without performance tracing the previous logging behavior remains unchanged. Documented the requested flight/scheduler capture and its limits in `docs/memory-hierarchy.md`.
+- Changed: `runtime/sv_detail.c`, `runtime/host.h`, `runtime/nvn_api_obj.c`, `tests/sv_detail_memory.c`, `docs/memory-hierarchy.md`, and this entry. Shared runtime changes apply on Windows and Linux; Linux's anonymous-resident metric differs from Windows private commit.
+- Verification: the Windows Zig-compiled synthetic test passed sample formatting, both VRAM sources, unavailable values, default-limit sampling cadence, invalid structures, and the tracing-off path. The changed present hook compiled for Windows and Linux; the shared source cross-compiled for Linux. `python -B tools/check_content.py` and `git diff --check` passed. `python tools/check_compile.py` could not run because Clang is not on PATH.
+- Limitations: no rebuilt game, actual Scarlet session, affected AMD GPU, Linux gameplay, or long-running test was available. Structure validation may prevent the heap line on Scarlet. Thread scheduler reports are 120-present aggregates, not a precise trace of an individual hitch. The 64 MiB log cap can truncate long captures. These diagnostics do not establish or fix the cause of the slowdown or 563 ms spike.
+- Next: rebuild the game and run the documented identical-location travel, return, and restart comparison with `trace = perf,sched` and thumbnails disabled; check the heap line and log cap, then compare the affected frames and host memory.
+
 ## Start the Windows game without a console (2026-12-22)
 
 - Added the Windows launcher preference **Settings > Game console > Start game without a console window**. It is saved immediately, defaults off, and applies to the next game started from that launcher. The game keeps its existing file logging; showing a console again requires turning the preference off and restarting. The launcher disables the old runtime console-hiding setting for its own starts, including older game builds.

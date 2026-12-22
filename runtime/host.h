@@ -288,7 +288,7 @@ void vk_tex_watch_report(void);                            // storm window close
 void vk_tex_watch_finalize(uint64_t caller, uint64_t bytes); // TextureFinalize: count + caller while a window is open
 void vk_cam_ubo_note(uint64_t addr);                       // ch_draw: the render camera UBO's guest address per frame
 int vk_cam_ubo_match(uint64_t dst, uint64_t n);            // UpdateUniformBuffer: dst covers the camera block?
-void sv_detail_present(void);                              // Violet model detail thresholds, once per presented frame
+void sv_detail_present(uint64_t frame);                    // Violet model detail thresholds, once per presented frame
 void lod_freeze_present(uint64_t frame);                   // Violet: skip the LOD-selection calls in the throw window
 void data_patch_init(void);                                // PokiNative data_patch.c: from romfs.c init
 void data_patch_read(uint64_t off, void *buf, uint64_t n);  // PokiNative data_patch.c: after each RomFS image read
