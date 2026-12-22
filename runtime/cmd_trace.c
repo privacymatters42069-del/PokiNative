@@ -98,7 +98,7 @@ static uint64_t cmd_rd64_guarded(uint64_t a);        // defined below (guarded g
 // 1 when the record's resource block carries the named track ('CAM\0', u32 length, name). Guarded reads
 // throughout; a different layout simply never matches (fail-open: the animation plays).
 static int camanim_named(uint64_t rec, const char *want) {
-    uint64_t base = rd64(rec);
+    uint64_t base = cmd_rd64_guarded(rec);
     if (base < 0x100000000ull || base >= RT_ADDRESS_LIMIT) return 0;
     for (uint64_t off = 0; off + 16 < 0x400; off += 4) {
         if ((uint32_t)cmd_rd64_guarded(base + off) != 0x004d4143) continue;   // 'CAM\0'
@@ -803,7 +803,57 @@ static void host_cmd_camanim_play(Cpu *c) {
     rt_dispatch(c);
 }
 
+// A throw can briefly supply a world pose while the attachment composer
+// still treats it as local. Applying the parent again moves the camera far
+// enough to unload the scene. Keep this independent of command tracing.
+enum { THROW_PLAY, THROW_PARENT };
+static RtDispatchHook throw_hooks[2];
+static uint64_t throw_until_ns;
+
+static void throw_play(Cpu *c) {
+    // Bound the handoff to this track. A different Play cancels it immediately.
+    uint64_t until = 0;
+    if (c->x[2] && (camanim_named(c->x[1], "NoRideFall") || camanim_named(c->x[1], "NoRide Fall")))
+        until = plat_now_ns() + 3000000000ull;
+    __atomic_store_n(&throw_until_ns, until, __ATOMIC_RELAXED);
+    __attribute__((musttail)) return throw_hooks[THROW_PLAY].original(c);
+}
+
+static void throw_parent(Cpu *c) {
+    GuestFn original = throw_hooks[THROW_PARENT].original;
+    if (c->x[30] != main_base + 0xb68d70)
+        __attribute__((musttail)) return original(c);
+    uint64_t until = __atomic_load_n(&throw_until_ns, __ATOMIC_RELAXED);
+    if (!until)
+        __attribute__((musttail)) return original(c);
+    if (plat_now_ns() >= until) {
+        __atomic_compare_exchange_n(&throw_until_ns, &until, 0, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED);
+        __attribute__((musttail)) return original(c);
+    }
+
+    // The attachment composer keeps the child in x19 and its node in x22.
+    uint64_t child = c->x[19], node = c->x[22];
+    original(c);
+    if (cmd_rd64_guarded(node) != main_base + 0x44e8f38 ||
+        cmd_rd64_guarded(child) != main_base + 0x44a2bf0 ||
+        cmd_rd64_guarded(child + 0x398) != node) return;
+
+    // Only the detach sample copies the cached world translation verbatim
+    // into the local slot. Exclude ordinary short offsets, including zero.
+    float pos[3];
+    memcpy(pos, (const void *)(uintptr_t)(child + 0xe0), sizeof pos);
+    if (memcmp(pos, (const void *)(uintptr_t)(child + 0xb0), sizeof pos) ||
+        !(pos[0] * pos[0] + pos[1] * pos[1] + pos[2] * pos[2] > 64.f * 64.f)) return;
+    // Return identity in v0-v3 for this composition only; preserve the hierarchy.
+    static const float identity[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    memcpy(c->v, identity, sizeof identity);
+}
+
 void cmd_trace_init(void) {
+    main_base = ldr_module(0)->base;
+    throw_hooks[THROW_PLAY] = (RtDispatchHook){main_base + 0x2141b9c, throw_play, NULL};
+    throw_hooks[THROW_PARENT] = (RtDispatchHook){main_base + 0x2a5d1c8, throw_parent, NULL};
+    rt_dispatch_set_hooks(throw_hooks, 2);
     int set = rt_patch_set("cmd_trace");
     if (set < 0 || !rt_patch_page()) {
         rt_log("cmd: patch set cmd_trace %s - the instrumentation stays INERT (no CameraAnimation/Play page host: "
@@ -811,7 +861,6 @@ void cmd_trace_init(void) {
                set < 0 ? "is missing" : "has no patch page");
         return;
     }
-    main_base = ldr_module(0)->base;
     reg_target = main_base + CMD_REGISTRAR;
     pop_target = main_base + CMD_POP;
     aux_target = main_base + CMD_AUX;
