@@ -15,6 +15,7 @@ partial class MainForm : Form
                     repairButton = Theme.Button("Repair", glyph: Theme.GlyphRepair),
                     cancelButton = Theme.Button("Cancel", glyph: Theme.GlyphStop),
                     cleanupButton = Theme.Button("Clean setup files", glyph: Theme.GlyphSetup),
+                    steamButton = Theme.Button("Set up Steam shortcut and artwork", glyph: Theme.GlyphSetup),
                     playButton = Theme.Button("Play", true, Theme.GlyphPlay),
                     openGameFolder = Theme.Button("Open game folder", glyph: Theme.GlyphFolder);
     readonly Bar progress = new();
@@ -245,6 +246,7 @@ partial class MainForm : Form
         buildButton.Click += async (_, _) => await Build(repair: false);
         repairButton.Click += async (_, _) => await Build(repair: true);
         cleanupButton.Click += async (_, _) => await Cleanup();
+        steamButton.Click += async (_, _) => await SteamSetup();
         cancelButton.Click += (_, _) => cancel?.Cancel();
         cancelButton.Enabled = false;
         playButton.Click += (_, _) => Play();
@@ -571,6 +573,22 @@ partial class MainForm : Form
         page.Controls.Add(CardOf(buttons, Spacer(16, Theme.Card), progress, statusPanel));
         page.Controls.Add(Spacer(8));
         page.Controls.Add(cleanupCard);
+        page.Controls.Add(Spacer(8));
+        var steamText = Theme.Label(
+            "Adds the launcher to Steam as a non-Steam game and writes the library artwork. Close Steam first; " +
+            "Steam keeps the shortcut list in memory and rewrites it on exit.",
+            9.5f, muted: true);
+        steamText.Dock = DockStyle.Fill;
+        var steamRow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            BackColor = Theme.Card,
+            Padding = new Padding(8),
+        };
+        steamRow.Controls.Add(steamText);
+        steamRow.Controls.Add(steamButton);
+        page.Controls.Add(CardOf(steamRow));
         page.Controls.Add(Spacer(8));
         var filesCard = CardOf(grid);
         filesCard.Padding = new Padding(18, 10, 18, 10);
@@ -1444,9 +1462,34 @@ partial class MainForm : Form
         }
     }
 
+    async Task SteamSetup()
+    {
+        if (cancel != null) return;
+        steamButton.Enabled = false;
+        try
+        {
+            // The artwork follows the edition the launcher shows: the colour choice, or the game in the target
+            // folder when the choice is automatic.
+            string choice = colour.SelectedIndex >= 0 ? Value(colour) : "auto";
+            string target = targetBox.Text;
+            string game = choice == "auto" ? (target != "" ? Builder.Game(target) : "unknown") : choice;
+            string message = await Task.Run(() => Steam.Setup(target, () => game == "scarlet"));
+            MessageBox.Show(this, message, "Steam", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(this, e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            steamButton.Enabled = true;
+            Refresh_();
+        }
+    }
+
     void SetBusy(bool busy)
     {
-        buildButton.Enabled = repairButton.Enabled = cleanupButton.Enabled = checkUpdate.Enabled = installUpdate.Enabled = !busy;
+        buildButton.Enabled = repairButton.Enabled = cleanupButton.Enabled = steamButton.Enabled = checkUpdate.Enabled = installUpdate.Enabled = !busy;
         cancelButton.Enabled = busy;
         playButton.Enabled = !busy && File.Exists(Builder.Exe(targetBox.Text));
         foreach (var t in new[] { baseBox, updateBox, dlcBox, keysBox, targetBox }) t.ReadOnly = busy;
@@ -1461,6 +1504,7 @@ partial class MainForm : Form
         buildButton.Enabled = cancel == null;
         cleanupCard.Visible = built;
         cleanupButton.Enabled = cancel == null;
+        steamButton.Enabled = cancel == null;
         buildButton.Text = built ? "Rebuild" : "Build";
         if (cancel == null && status.ForeColor == Theme.Muted)
             status.Text = built ? "Ready to play. Rebuild or Repair only when something is missing or after a change."

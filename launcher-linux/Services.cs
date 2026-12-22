@@ -25,7 +25,9 @@ sealed class UserState
     }
     public static string DirectoryPath => Path.Combine(
         Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"), "pokinative-linux");
-    static string LauncherPath
+    // Where the launcher itself runs from: the AppImage's path, or the process path of a folder build. Steam
+    // starts this, so a shortcut created for the player points here.
+    internal static string LauncherPath
     {
         get
         {
@@ -605,10 +607,17 @@ static class Install
                 Path.GetFileName(d).All(Uri.IsHexDigit) && File.Exists(Path.Combine(d, "main"))).ToArray();
             if (existing.Length == 1) return existing[0];
         }
-        byte[] uid = File.ReadAllBytes(Path.Combine(profile, "account.uid"));
+        string uidPath = AccountUid(profile);
+        if (!File.Exists(uidPath))
+            throw new InvalidDataException("No account folder yet. Start the game once (quitting right away is enough) so it creates its account folder, then import the save.");
+        byte[] uid = File.ReadAllBytes(uidPath);
         if (uid.Length != 16) throw new InvalidDataException("No valid user ID yet. Start the game once.");
         return Path.Combine(saves, Convert.ToHexString(uid.Reverse().ToArray()).ToLowerInvariant());
     }
+
+    // The game writes its 16-byte account id on first start; the save folder name comes from it, so a save
+    // cannot be imported before the game has run once.
+    static string AccountUid(string profile) => Path.Combine(profile, "account.uid");
 
     public static void ExportSave(string root, string destination)
     {

@@ -2,8 +2,7 @@
 
 ![PokiNative](docs/images/pokinative-logo.png)
 
-# WARNING TO ALL PLAYERS! DO NOT RUN CODE IF YOU DONT UNDERSTAND ITS AFFECTS!!! You assume the risk of following or running code posted by strangers on Github issues postings, The contributors or
-maintainer may ask you to apply targeted fixes to your configuration .ini file but we will never ask you to download files or run powershell commands without building a rapport first, 99 percent of the time we will push fixes to the games code and ask you to either download a test version we made through github actions or a fresh release which you can verify on this projects page first, again we will not redirect you to external sites or ask you to run code on your machine!!!
+# WARNING TO ALL PLAYERS! DO NOT RUN CODE IF YOU DONT UNDERSTAND ITS EFFECTS!!! You assume the risk of following or running code posted by strangers on Github issues postings, The contributors or maintainer may ask you to apply targeted fixes to your configuration .ini file but we will never ask you to download files or run powershell commands without building a rapport first, 99 percent of the time we will push fixes to the games code and ask you to either download a test version we made through github actions or a fresh release which you can verify on this projects page first, again we will not redirect you to external sites or ask you to run code on your machine!!!
 
 # Read the following before install or if you have any questions, it may solve your issue and clarify the projects goals,limitations and its future
 ## Join the discussion on [github!](https://github.com/privacymatters42069-del/PokiNative/discussions) or post an issue [here](https://github.com/privacymatters42069-del/PokiNative/issues)
@@ -40,7 +39,7 @@ maintainer may ask you to apply targeted fixes to your configuration .ini file b
 
 PokiNative is an independent, non-commercial fan project. It takes the ARM64 code of *Pokémon Scarlet & Violet* (Nintendo Switch, 2022) and translates it into C code, which it compiles into a native Windows or Linux program. The Switch system and its graphics API are replaced by a runtime of our own, and the game draws its pictures through Vulkan.
 
-# All credits to @Grunttanamo for making PokiNative
+# All credits to @Grunttanamo for making KarPur
 
 In practice that means:
 

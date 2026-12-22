@@ -9,14 +9,13 @@
 - Limitations: no rebuilt game or interactive Windows Terminal gameplay was available. Runtime logging must be enabled; the existing 64 MiB log cap remains. Older game binaries do not show the new log-open warning or remove the F1 switch until rebuilt. The existing console-policy test was skipped because Clang was unavailable.
 - Next: update the launcher and rebuild the game, enable the new option, press Play, and confirm no terminal appears and `build/game/logs/pokinative.log` contains the run; disable the option and restart to confirm the console returns.
 
-## Prepare experimental Windows savestates (2026-12-22)
+## Steam shortcuts and library artwork (2026-12-22)
 
-- Added Windows F5/F7 game-window handling and generated Windows continuation entries for the existing savestate system. Windows snapshots use a separate `windows` subfolder; writes replace the snapshot rather than truncating an active mapped view. The Windows fault-hook interface now matches the shared memory runtime.
-- The Linux-only forced release of another thread's kernel lock and Linux sleep-syscall redirection are not used on Windows: an SRW lock must be released by its owner, and Windows sleep recovery is not established. Windows capture and restore are refused if guest threads do not settle.
-- Changed: `recomp/gen.py`, `runtime/gfx_window_win.c`, `runtime/kernel.c`, `runtime/memory.c`, `runtime/platform/win32.c`, `runtime/rewind.c`, `runtime/rewind_returns.h`, `tests/rewind_returns.c`, `README.md`, and this entry. No launcher button was added.
-- Verification: Windows Zig compilation passed for the kernel, savestate runtime, window, platform and memory source (the latter with a synthetic layout); the changed Linux runtime sources also cross-compiled. A generated synthetic continuation linked across files and executed on Windows, and the continuation-table test passed. Synthetic Windows tests passed for snapshot overwrite while the old file remains mapped, snapshot integrity, and fault address/instruction reporting. `python -B tools/check_launcher.py` and `python -B tools/check_content.py` passed. The repository compile check could not run because Clang is not on PATH.
-- Limitations: no Windows game build or gameplay was available. Saving, restoring, repeated loads and overwriting a real savestate are unverified; restoring may stall or crash.
-- Next: rebuild the Windows game, keep a separate regular in-game save, test F5 then F7, and report the result and relevant log lines before testing overwrite and repeated loads.
+- `launcher-linux/MainWindow.cs`, `launcher/MainForm.cs` and both `Steam.cs` files add Steam setup for the launcher and, when built, direct play. Setup prefers the installed launcher, skips profile zero, refuses changes while Steam runs and backs up `shortcuts.vdf` before replacing it. Existing IDs and custom icon paths stay intact. The launcher refreshes the edition artwork and preserves existing grid icons and logo positions.
+- Steam Deck testing confirmed the library list icons appeared with unquoted `icon` paths in build 439. Setup repairs quoted launcher-generated paths in place. Review also corrected Windows Direct detection to use `Builder.Exe(target)` and made both launchers reject incomplete or lossy shortcut files before writing.
+- `launcher-linux/Services.cs` and `launcher/SavesPage.cs` explain how to initialize a profile before importing a save. Starting and quitting once is sufficient. See `docs/launcher-linux.md` and `docs/launcher.md`.
+- `launcher-linux/SelfCheck.cs` and `tools/check_launcher.py` cover shortcut setup and first-run guidance. The reviewed code passed 78 Linux development checks, 90 packaged-folder checks, 91 AppImage checks, the Windows cross-build, launcher checks and 136 compile checks.
+- Next: exercise setup and Direct on Windows with a custom installation path, then repeat setup on Steam Deck with the reviewed build. Windows runtime and the post-review build on hardware remain unverified.
 
 ## Register camera trace setting (2026-12-22)
 

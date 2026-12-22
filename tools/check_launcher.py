@@ -195,6 +195,78 @@ def shortcut_icon_problems():
     return problems
 
 
+def steam_artwork_problems():
+    problems = []
+    for edition in ('violet', 'scarlet'):
+        for asset in (f'banner-{edition}.jpg', f'logo-{edition}.png', f'icon-{edition}.png'):
+            if not (LAUNCHER / 'assets' / asset).is_file():
+                problems.append(f'the {edition} Steam artwork asset {asset} is missing')
+    marker = 'internal static VdfMap ParseVdf(byte[] data, string origin)'
+    tails = {}
+    for platform, path in (('Linux', ROOT / 'launcher-linux' / 'Steam.cs'),
+                           ('Windows', LAUNCHER / 'Steam.cs')):
+        source = path.read_text(encoding='utf-8')
+        tails[platform] = source[source.index(marker):]
+        # Steam keeps the shortcut list in memory and rewrites shortcuts.vdf on exit, and grid files only show
+        # for the id the library computes from the exe and display name; these are the parts that silently
+        # break both.
+        for expected in (
+            'return "Steam is running. Close Steam',
+            'uint gridId = entry != null && entry.Find("appid") is VdfNumber stored',
+            'File.Copy(shortcutsPath, shortcutsPath + ".pokinative-backup", true)',
+            '(double focalX, double focalY) = isScarlet ? (0.72, 0.4) : (0.28, 0.3);',
+            'RenderCrop(banner, 600, 900, Path.Combine(gridDir, id + "p.png"), focalX, focalY)',
+            'RenderCrop(banner, 1920, 620, Path.Combine(gridDir, id + "_hero.png"), focalX, focalY)',
+            'RenderCrop(banner, 920, 430, Path.Combine(gridDir, id + ".png"), focalX, focalY)',
+            'CopyAsset("logo-" + edition + ".png", Path.Combine(gridDir, id + "_logo.png"))',
+            'string icon = Path.Combine(gridDir, id + "_icon.png");',
+        ):
+            if expected not in source:
+                problems.append(f'{platform} Steam artwork setup is missing: {expected}')
+        folder = 'iconDir' if platform == 'Linux' else 'gridDir'
+        if (f'string iconPath = Path.Combine({folder}, id + "_icon.png");' not in source
+                or 'entry.Set("icon", iconPath);' not in source):
+            problems.append(f'{platform} shortcut needs an unquoted grid icon path')
+        if 'portrait capsule, wide banner, hero background, logo, and icon' not in source:
+            problems.append(f'{platform} Steam result message does not use the grid files\' Steam names')
+        if 'entry.Set("appid", new VdfNumber(0x02, unchecked((int)gridId)));' not in source:
+            problems.append(f'{platform} new shortcuts do not carry the appid field Steam itself writes')
+        if 'string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase)' not in source:
+            problems.append(f'{platform} VDF keys are matched case-sensitively, unlike Steam\'s rewrites')
+        if 'logoPosition' not in source:
+            problems.append(f'{platform} artwork does not write the logo position Steam needs to show the logo')
+        if 'Path.GetFileName(profile) != "0"' not in source:
+            problems.append(f'{platform} Steam setup does not skip the accountless userdata/0 cache profile')
+    if tails['Linux'] != tails['Windows']:
+        # The Linux self-check pins the binary VDF code byte for byte against Python's vdf library; the Windows
+        # launcher has no self-check, so its copy must stay identical to stay correct.
+        problems.append('the Windows binary VDF code diverged from the Linux one the self-check pins')
+    window = (ROOT / 'launcher-linux' / 'MainWindow.cs').read_text(encoding='utf-8')
+    main_form = (LAUNCHER / 'MainForm.cs').read_text(encoding='utf-8')
+    if 'Action("Set up Steam shortcut and artwork", SteamSetup)' not in window:
+        problems.append('Linux Steam button is missing: Action("Set up Steam shortcut and artwork", SteamSetup)')
+    if 'Apply(root, launcherExe, scarlet)' not in (ROOT / 'launcher-linux' / 'Steam.cs').read_text(encoding='utf-8'):
+        problems.append('Linux Steam setup does not pass the launcher path on to every Steam installation')
+    if 'Path.Combine(state.Target, "PokiNative-Linux-Launcher.AppImage")' not in window:
+        problems.append('Linux Steam button does not prefer the pinned launcher beside the game')
+    if 'steamButton = Theme.Button("Set up Steam shortcut and artwork", glyph: Theme.GlyphSetup)' not in main_form:
+        problems.append('Windows Steam button is missing')
+    if 'Steam.Setup(target, () => game == "scarlet")' not in main_form:
+        problems.append('Windows Steam button does not follow the shown edition')
+    windows = (LAUNCHER / 'Steam.cs').read_text(encoding='utf-8')
+    if ('File.Exists(Builder.Exe(target))' not in windows
+            or r'--play --target \"{target}\"' not in windows
+            or 'Path.Combine(target, "PokiNative-Launcher.exe")' not in windows
+            or 'string target = targetBox.Text;' not in main_form):
+        problems.append('Windows Steam setup must use the selected installation')
+    saves = (LAUNCHER / 'SavesPage.cs').read_text(encoding='utf-8')
+    if 'importSave.Enabled = built;' not in saves:
+        problems.append('Windows save import cannot show its first-run guidance')
+    if 'Steam.StartHeadless();' not in (ROOT / 'launcher-linux' / 'SelfCheck.cs').read_text(encoding='utf-8'):
+        problems.append('the self-check does not start the Steam artwork rendering headlessly')
+    return problems
+
+
 def settings_dropdown_problems():
     source = (LAUNCHER / 'MainForm.cs').read_text(encoding='utf-8')
     problems = []
@@ -509,6 +581,8 @@ def main():
           "both launchers start the game with the data paths they resolve (a moved folder keeps working, issue #62)")
     check('Windows shortcut icons', shortcut_icon_problems(),
           'Violet and Scarlet shortcuts use their matching embedded edition artwork')
+    check('Steam library artwork', steam_artwork_problems(),
+          'both launchers add the shortcut and write the grid files a non-Steam library page shows')
     check('Windows settings dropdowns', settings_dropdown_problems(),
           'probe values reuse matching formatted choices instead of adding raw duplicates')
     check('Build elapsed timer', build_elapsed_problems(),
