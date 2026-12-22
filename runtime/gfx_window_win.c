@@ -17,6 +17,7 @@
 #include "fs.h"
 #include "gfx.h"
 #include "gfx_wsys.h"
+#include "host.h"
 #include "input.h"
 #include "input_win.h"
 #include "nvn_api.h"
@@ -206,6 +207,8 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (menu_window_msg(h, m, w, l, &input_res)) return input_res;
     switch (m) {
     case WM_KEYDOWN:
+        if (!(l & (1 << 30)) && (w == VK_F5 || w == VK_F7))
+            rewind_hotkey(w == VK_F5 ? 5 : 7);
         if (w == VK_F11 && !(l & (1 << 30))) {   // bit 30: auto-repeat
             input_cursor_suspend(1);
             toggle_fullscreen(h);

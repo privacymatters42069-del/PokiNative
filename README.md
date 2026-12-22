@@ -2,8 +2,7 @@
 
 ![PokiNative](docs/images/pokinative-logo.png)
 
-# WARNING TO ALL PLAYERS! DO NOT RUN CODE IF YOU DONT UNDERSTAND ITS AFFECTS!!! You assume the risk of following or running code posted by strangers on Github issues postings, The contributors or
-maintainer may ask you to apply targeted fixes to your configuration .ini file but we will never ask you to download files or run powershell commands without building a rapport first, 99 percent of the time we will push fixes to the games code and ask you to either download a test version we made through github actions or a fresh release which you can verify on this projects page first, again we will not redirect you to external sites or ask you to run code on your machine!!!
+# WARNING TO ALL PLAYERS! DO NOT RUN CODE IF YOU DONT UNDERSTAND ITS EFFECTS!!! You assume the risk of following or running code posted by strangers on Github issues postings, The contributors or maintainer may ask you to apply targeted fixes to your configuration .ini file but we will never ask you to download files or run powershell commands without building a rapport first, 99 percent of the time we will push fixes to the games code and ask you to either download a test version we made through github actions or a fresh release which you can verify on this projects page first, again we will not redirect you to external sites or ask you to run code on your machine!!!
 
 # Read the following before install or if you have any questions, it may solve your issue and clarify the projects goals,limitations and its future
 ## Join the discussion on [github!](https://github.com/privacymatters42069-del/PokiNative/discussions) or post an issue [here](https://github.com/privacymatters42069-del/PokiNative/issues)
@@ -40,7 +39,7 @@ maintainer may ask you to apply targeted fixes to your configuration .ini file b
 
 PokiNative is an independent, non-commercial fan project. It takes the ARM64 code of *Pokémon Scarlet & Violet* (Nintendo Switch, 2022) and translates it into C code, which it compiles into a native Windows or Linux program. The Switch system and its graphics API are replaced by a runtime of our own, and the game draws its pictures through Vulkan.
 
-# All credits to @Grunttanamo for making PokiNative
+# All credits to @Grunttanamo for making KarPur
 
 In practice that means:
 
@@ -168,7 +167,7 @@ Its texts are in English, German and Russian.
 - **The launcher itself works with a controller** too (#30): the sidebar's tabs and Play follow the stick or D-pad, A
   opens a page or presses a button, B goes back.
 
-### 💾 Experimental savestates (Linux and Steam Deck)
+### 💾 Experimental savestates
 
 Savestates let you return to a moment in gameplay. They're enabled by default without an INI file. On Steam Deck, you can assign **F5** and **F7** to two buttons in Steam Input.
 
@@ -176,6 +175,8 @@ Savestates let you return to a moment in gameplay. They're enabled by default wi
 2. Press **F7** to load the latest savestate for the active save slot. You'll lose any progress made since that snapshot.
 
 Each **F5** replaces the previous savestate for that slot. Look for the `savestate` folder beside your savegame folder (by default, `<profile>/savestate/`; slots use `savestate@2`, mod packs `savestate-<pack>`). Allow several GiB of free space. Gameplay pauses while saving or loading.
+
+On Windows, savestates are stored in the `windows` subfolder and cannot be shared with Linux. Windows support has not yet been tested in gameplay.
 
 **Keep a regular in-game save.** Some game states can't be restored, and loading can stall. If that happens, restart the game and use your regular save. Only load savestates you created yourself.
 
@@ -194,7 +195,7 @@ Each **F5** replaces the previous savestate for that slot. Look for the `savesta
 
 ## Getting started
 
-1. **Download** `PokiNative-Launcher.exe` for Windows or `PokiNative-Linux-Launcher.AppImage` for Linux from the [0.7.7 release notes](docs/releases/0.7.7.md) · [releases page](https://github.com/privacymatters42069-del/PokiNative/releases). Windows may warn that the file is unknown, because it is not signed: choose *More info* → *Run anyway*. Linux instructions are in the [AppImage guide](docs/launcher-linux.md).
+1. **Download** `PokiNative-Launcher.exe` for Windows or `PokiNative-Linux-Launcher.AppImage` for Linux from the [0.7.9 release notes](docs/releases/0.7.9.md) · [releases page](https://github.com/privacymatters42069-del/PokiNative/releases). Windows may warn that the file is unknown, because it is not signed: choose *More info* → *Run anyway*. Linux instructions are in the [AppImage guide](docs/launcher-linux.md).
 2. **Choose your files** in the *Setup* tab:
    - the base game (`.xci`, an eShop `.nsp` or a `.nup`; for `.nsp` and `.nup` optionally your console's firmware as a folder or a `.zip`, for the console's own fonts with the button icons)
    - the update and DLC (`.nsp`)

@@ -2102,27 +2102,66 @@ int mem_rewind_stream(const char *path) {
     return mem_rewind_stream_extra(path, NULL, 0);
 }
 
+#ifdef _WIN32
+static int rewind_write(PlatFile *f, const void *buf, uint64_t n, uint64_t *offset) {
+    const uint8_t *p = buf;
+    while (n) {
+        uint32_t chunk = n < (8u << 20) ? (uint32_t)n : 8u << 20;
+        int64_t put = plat_file_pwrite(f, p, chunk, *offset);
+        if (put <= 0) return 0;
+        p += put;
+        n -= (uint64_t)put;
+        *offset += (uint64_t)put;
+    }
+    return 1;
+}
+#endif
+
 int mem_rewind_stream_extra(const char *path, const void *extra, size_t bytes) {
     if (!snap_head || !snap_head->run_count) return 0;
     const uint64_t start = plat_now_ns();
     uint64_t used = sizeof(SnapHead) + snap_head->mperm_bytes + snap_head->run_count * sizeof(SnapRun) +
                     snap_head->content_bytes;
+#ifdef _WIN32
+    char tmp[PLAT_PATH_MAX + 48];
+    int len = snprintf(tmp, sizeof tmp, "%s.%u.%u.tmp", path, plat_process_id(), plat_thread_id());
+    if (len < 0 || (size_t)len >= sizeof tmp) return 0;
+    PlatFile *f = plat_fs_create(tmp, NULL);
+#else
     FILE *f = fopen(path, "wb");
+#endif
     if (!f) return 0;
     const uint8_t *p = (const uint8_t *)snap_head;
     int ok = 1;
+#ifdef _WIN32
+    uint64_t offset = 0;
+    ok = rewind_write(f, p, used, &offset);
+#else
     for (uint64_t off = 0; ok && off < used; off += 8 << 20)
         ok = fwrite(p + off, 1, used - off < 8 << 20 ? (size_t)(used - off) : 8 << 20, f) ==
              (used - off < 8 << 20 ? (size_t)(used - off) : 8 << 20);
+#endif
     const uint64_t written = plat_now_ns();
     if (ok) {   // the P0 integrity footer: {RWCR magic, CRC-32 of everything before it} - a truncated or
                 // bit-rotted SD write is caught at load instead of restoring garbage silently
         uint64_t foot[2] = {RW_SNAP_FOOT_MAGIC, rt_crc32(p, used, 0)};
+#ifdef _WIN32
+        ok = rewind_write(f, foot, sizeof foot, &offset);
+        if (ok && bytes) ok = rewind_write(f, extra, bytes, &offset);
+#else
         ok = fwrite(foot, 1, sizeof foot, f) == sizeof foot;
         if (ok && bytes) ok = fwrite(extra, 1, bytes, f) == bytes;
+#endif
     }
     const uint64_t checked = plat_now_ns();
+#ifdef _WIN32
+    const int closed = plat_file_fsync(f);
+    plat_file_close(f);
+    if (ok && closed) ok = plat_file_replace(tmp, path);
+    if (!ok || !closed) plat_file_delete(tmp);
+#else
     const int closed = fclose(f) == 0;
+#endif
     rt_log("rewind: save ms: write %llu, integrity+footer %llu, close %llu",
            (unsigned long long)((written - start) / 1000000),
            (unsigned long long)((checked - written) / 1000000),

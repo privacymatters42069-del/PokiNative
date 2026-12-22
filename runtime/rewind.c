@@ -209,7 +209,7 @@ static uint32_t rw_input_n, rw_input_at;
 static int rw_live_input;
 
 int rewind_requested(void) {
-#ifdef __linux__
+#if defined(__linux__) || defined(_WIN32)
     int mode = rt_knob("REWIND", "1");
 #else
     int mode = rt_knob("REWIND", "0");
@@ -221,7 +221,16 @@ static void resolve_slot(void *unused) {
     (void)unused;
     const char *dir = cfg_get("TOTK_REWIND_DIR");
     char dirbuf[PLAT_PATH_MAX];
-    if (!dir || !*dir) dir = fs_savestate_dir(dirbuf, sizeof dirbuf) ? dirbuf : NULL;
+    if (!dir || !*dir) {
+        dir = fs_savestate_dir(dirbuf, sizeof dirbuf) ? dirbuf : NULL;
+#ifdef _WIN32
+        if (dir) {
+            size_t len = strlen(dirbuf);
+            if (len + sizeof "/windows" > sizeof dirbuf) dir = NULL;
+            else memcpy(dirbuf + len, "/windows", sizeof "/windows");
+        }
+#endif
+    }
     if (!dir || strlen(dir) >= sizeof rw_dir || !plat_full_path(dir, rw_dir, sizeof rw_dir) ||
         strlen(rw_dir) + sizeof "/recap/snapshot.bin" > sizeof rw_dir) {
         rw_dir[0] = 0;
@@ -584,9 +593,23 @@ static int rewind_arm_run(Cpu *c) {
         unwedged += rw_unwedge_round();
         settled = kern_rewind_poll(rw_roster, rw_ids, rw_roster_n, 500);
     }
+#ifdef _WIN32
+    if (rounds)
+        rt_log("rewind: the park needed %d extra quiesce round(s) (%d spin word(s) freed) - %s", rounds,
+               unwedged, settled ? "settled" : "NOT settled");
+    if (!settled) {
+        rt_log("rewind: capture refused because the Windows threads did not settle");
+        kern_rewind_phase(0);
+        kern_rewind_set_controller(NULL);
+        rw_f5_window = 0;
+        rw_finish(RW_LABEL "Game still active. Try saving again.");
+        return 0;
+    }
+#else
     if (rounds)
         rt_log("rewind: the park needed %d extra quiesce round(s) (%d spin word(s) freed) - %s", rounds,
                unwedged, settled ? "settled" : "NOT settled - the snapshot runs anyway");
+#endif
     uint64_t runs = 0;
     uint64_t bytes = 0;
     // The snapshot attempt loop: the stability probe refuses a capture when a thread moved under the
@@ -2719,7 +2742,11 @@ void rewind_present(Cpu *c, uint64_t presents) {
         rw_replay_disarm();   // the refusal disarms (the review #11 F3)
         return;
     }
+#ifdef _WIN32
+    PlatFile *f = plat_fs_open(path, 0, NULL);
+#else
     PlatFile *f = plat_file_open(path);
+#endif
     if (!f)
     {
         rt_log("rewind: replay: REFUSED: %s cannot be opened",
@@ -2798,9 +2825,23 @@ void rewind_present(Cpu *c, uint64_t presents) {
         unwedged += rw_unwedge_round();
         settled = kern_rewind_poll(rw_roster, rw_ids, rw_roster_n, 500);
     }
+#ifdef _WIN32
+    if (rounds)
+        rt_log("rewind: replay: the park needed %d extra quiesce round(s) (%d spin word(s) freed) - %s",
+               rounds, unwedged, settled ? "settled" : "NOT settled");
+    if (!settled) {
+        rt_log("rewind: restore refused because the Windows threads did not settle");
+        kern_rewind_phase(0);
+        kern_rewind_set_controller(NULL);
+        rw_finish(RW_LABEL "Game still active. Try loading again.");
+        rw_replay_disarm();
+        return;
+    }
+#else
     if (rounds)
         rt_log("rewind: replay: the park needed %d extra quiesce round(s) (%d spin word(s) freed) - %s",
                rounds, unwedged, settled ? "settled" : "NOT settled - the restore runs anyway");
+#endif
     // BUILD 3: every captured thread continues here. Match each record to the local thread whose TLR block
     // sits at the record's address; the records without one are born now (parked at birth), and the locals
     // without a record are held across the release - their own continuations were built against a world the
