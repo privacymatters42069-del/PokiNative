@@ -70,6 +70,14 @@ The **Controls** page can disable the preset, change stick and camera options, a
 
 The launcher itself also supports SDL-mapped controllers. Use the D-pad or left stick to move through the sidebar, including **Open game folder**, press the controller's confirm button to enter a page or activate the focused button, choice, or slider, and press **Start** to launch the game from anywhere. On Home, confirm focuses the available page actions, including **Set up now** before installation or **Play** afterward; **B** returns to the sidebar, and **LB/RB** switch pages. The confirm button is the standard bottom face button (Xbox A, Nintendo Switch B, or PlayStation Cross). Controller input is ignored until the launcher is focused and all buttons have been released, preventing a held button from triggering an action when the window opens. Typing paths and choosing files still require a keyboard and mouse.
 
+## Steam shortcut and library artwork
+
+Exit Steam (Steam menu → Exit), then select **Setup → Set up Steam shortcut and artwork**. Steam keeps shortcuts in memory and rewrites them on exit. The launcher checks native and Flatpak Steam installations and backs up each account's existing `shortcuts.vdf` as `shortcuts.vdf.pokinative-backup` before changing it.
+
+**PokiNative Launcher** opens the launcher. When the game is installed, **PokiNative (Direct)** starts it without the launcher window. Each shortcut gets its own edition artwork in `userdata/<account>/config/grid`: portrait `<id>p.png` (600×900), banner `<id>.png` (920×430), background `<id>_hero.png` (1920×620), logo `<id>_logo.png`, logo position `<id>.json`, and icon `<id>_icon.png`.
+
+Run setup again to repair missing icon paths or remove quotes from launcher-generated paths. Setup keeps existing shortcut IDs and custom icon paths. Restart Steam to check the library list.
+
 ## Updates
 
 **Update** checks public GitHub releases for a Linux AppImage. When one is available, the launcher can download it, verify its SHA-256 file when provided, and install a runnable copy in the game folder. Restart the launcher afterwards. Until a Linux AppImage is published, the page says so.
@@ -106,7 +114,7 @@ Settings also offers six **People detail** distances (the game's 8 m through 80 
 
 **Audio driver** sets how the game connects to the system's sound server (`audio_driver` in `build/game/pokinative.ini`). On Linux it defaults to `pulseaudio`, which works on Bazzite, SteamOS and other PipeWire desktops through the bundled `pipewire-pulse` compatibility layer, because SDL's own `pipewire` driver stays silent on some current PipeWire versions (issue #3). `pipewire` restores SDL's native connection, `alsa` addresses the sound hardware directly. The game logs the driver it actually uses at start-up, and `pokinative --probe-audio` in `build/game` plays a test tone without the game. On Windows the setting has no default and can stay unset.
 
-Save export creates a ZIP with `main` at its top level. Import checks the archive before replacing anything and backs up the current save under `build/profile/save-backup`. Import and export are disabled while the game is running. Let the game finish any pending save before exporting.
+Save export creates a ZIP with `main` at its top level. Import checks the archive before replacing anything and backs up the current save under `build/profile/save-backup`; a profile that has never saved receives the import without a backup. Start the game once before the first import — quitting right away is enough, saving in-game is not — because the game creates its account folder (the save folder's name) on its first run. Import and export are disabled while the game is running. Let the game finish any pending save before exporting.
 
 ## Build the AppImage yourself (developers only)
 

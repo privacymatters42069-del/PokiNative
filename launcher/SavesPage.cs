@@ -110,7 +110,7 @@ partial class MainForm
         saveInfo.Text = !built ? "Build the game first" : last != null ? $"Saved {last.Value:dddd, d MMMM yyyy, HH:mm}" : "No save yet: start a new game first";
         saveWhere.Text = dir ?? "";
         exportSave.Enabled = built && last != null;
-        importSave.Enabled = built && dir != null;
+        importSave.Enabled = built;
         openSaves.Enabled = built && dir != null;
         backups.Items.Clear();
         string? profile = ProfileDir();
@@ -210,9 +210,17 @@ partial class MainForm
 
     void ImportSave()
     {
-        string? profile = ProfileDir(), dir = SaveDir();
-        if (profile == null || dir == null) return;
+        string? profile = ProfileDir();
+        if (profile == null) return;
         if (GameRunning()) { SaveMessage("Close the game first.", true); return; }
+        // The save folder is named after the game's account id, which only exists after the game ran once;
+        // importing before that would place the save where the game never looks for it.
+        string? dir = SaveDir();
+        if (dir == null)
+        {
+            SaveMessage("No save folder yet. Start the game once (quitting right away is enough) so it creates its account folder, then import the save.", true);
+            return;
+        }
         using var dlg = new OpenFileDialog { Filter = "Save archive|*.zip" };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         try

@@ -1,5 +1,13 @@
 # Progress
 
+## Steam shortcuts and library artwork (2026-12-22)
+
+- `launcher-linux/MainWindow.cs`, `launcher/MainForm.cs` and both `Steam.cs` files add Steam setup for the launcher and, when built, direct play. Setup prefers the installed launcher, skips profile zero, refuses changes while Steam runs and backs up `shortcuts.vdf` before replacing it. Existing IDs and custom icon paths stay intact. The launcher refreshes the edition artwork and preserves existing grid icons and logo positions.
+- Steam Deck testing confirmed the library list icons appeared with unquoted `icon` paths in build 439. Setup repairs quoted launcher-generated paths in place. Review also corrected Windows Direct detection to use `Builder.Exe(target)` and made both launchers reject incomplete or lossy shortcut files before writing.
+- `launcher-linux/Services.cs` and `launcher/SavesPage.cs` explain how to initialize a profile before importing a save. Starting and quitting once is sufficient. See `docs/launcher-linux.md` and `docs/launcher.md`.
+- `launcher-linux/SelfCheck.cs` and `tools/check_launcher.py` cover shortcut setup and first-run guidance. The reviewed code passed 78 Linux development checks, 90 packaged-folder checks, 91 AppImage checks, the Windows cross-build, launcher checks and 136 compile checks.
+- Next: exercise setup and Direct on Windows with a custom installation path, then repeat setup on Steam Deck with the reviewed build. Windows runtime and the post-review build on hardware remain unverified.
+
 ## Register camera trace setting (2026-12-22)
 
 - Added `CAMERA_TRACE` to the known settings and settings table with tracing off by default. This preserves the camera diagnostic while preventing a fatal missing-default error when it is unset.
