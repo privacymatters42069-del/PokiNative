@@ -1,5 +1,9 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Reflection;
+using Avalonia;
+using Avalonia.Media.Imaging;
+using Avalonia.Skia;
 using PokiNativeLauncher;
 
 namespace PokiNativeLinux;
@@ -450,6 +454,184 @@ static class SelfCheck
             Install.ImportSave(install, export);
             Check(File.ReadAllText(Path.Combine(save, "main")) == "first synthetic save", "save import round trip");
             Check(Directory.GetFiles(Path.Combine(profile, "save-backup"), "main", SearchOption.AllDirectories).Any(f => File.ReadAllText(f) == "second synthetic save"), "prior save preserved in backup");
+
+            // A started profile that never saved has no save folder yet: the account id alone names it, so the
+            // import must work, and a profile without a started game must report what to do instead of failing
+            // on its missing account file.
+            string freshProfile = Path.Combine(root, "fresh-profile", "build", "profile");
+            Directory.CreateDirectory(freshProfile);
+            File.WriteAllBytes(Path.Combine(freshProfile, "account.uid"), Enumerable.Range(16, 16).Select(i => (byte)i).ToArray());
+            Install.ImportSave(Path.Combine(root, "fresh-profile"), export);
+            Check(File.ReadAllText(Path.Combine(Install.SaveDirectory(Path.Combine(root, "fresh-profile")), "main")) == "first synthetic save",
+                "save import into a started but never-saved profile");
+            bool refusedWithoutAccount = false;
+            try { Install.ImportSave(Path.Combine(root, "never-started-profile"), export); }
+            catch (InvalidDataException e) { refusedWithoutAccount = e.Message.Contains("Start the game once", StringComparison.Ordinal); }
+            Check(refusedWithoutAccount, "importing before the first game start reports starting the game once");
+
+            // Steam shortcut and library artwork. shortcuts.vdf is Valve's binary "KeyValues" format; the two
+            // reference files below come from Python's vdf library, which produces exactly the bytes Steam reads
+            // and writes. Drawing the artwork needs Avalonia's rasterizer and resource loader, which the
+            // windowed launcher starts with the application; this section runs without a window, so Steam's
+            // headless start brings up the same services first.
+            Steam.StartHeadless();
+            byte[] otherShortcuts = Convert.FromHexString(
+                "0073686f72746375747300003000014170704e616d6500536f6d652047616d65000165786500222f7573722f67616d65732f6f746865722e657865220001537461727444697200222f7573722f67616d657322000169636f6e00000153686f7274637574506174680000014c61756e63684f7074696f6e73000002497348696464656e000000000002416c6c6f774465736b746f70436f6e6669670001000000024f70656e5652000000000000746167730008080808");
+            byte[] deckShortcuts = Convert.FromHexString(
+                "0073686f72746375747300003000014170704e616d6500506f6b694e6174697665000165786500222f686f6d652f6465636b2f506f6b694e61746976652d4c61756e636865722d4c696e7578220001537461727444697200222f686f6d652f6465636b22000169636f6e00000153686f7274637574506174680000014c61756e63684f7074696f6e73000002497348696464656e000000000002416c6c6f774465736b746f70436f6e6669670001000000024f70656e5652000000000000746167730008080808");
+            string deckId = Steam.ShortcutId("\"/home/deck/PokiNative-Launcher-Linux\"", "PokiNative")
+                .ToString(CultureInfo.InvariantCulture);
+            Check(deckId == "2579335746",
+                "a non-Steam shortcut id is the CRC-32 of the quoted exe path and the display name");
+            VdfMap deckRoot = Steam.ParseVdf(deckShortcuts, "deck shortcuts.vdf");
+            VdfMap deckEntry = (deckRoot.Find("shortcuts") as VdfMap ?? throw new InvalidOperationException("shortcuts"))
+                .Select(pair => pair.Value).OfType<VdfMap>().FirstOrDefault()
+                ?? throw new InvalidOperationException("shortcut entry");
+            Check(Steam.SerializeVdf(deckRoot).SequenceEqual(deckShortcuts) &&
+                (deckEntry.Find("exe") as string) == "\"/home/deck/PokiNative-Launcher-Linux\"" &&
+                (deckEntry.Find("IsHidden") as VdfNumber)?.Value == 0,
+                "binary shortcuts.vdf parses field by field and serializes back to the same bytes");
+
+            string brokenRoot = Path.Combine(root, "broken Steam");
+            string brokenConfig = Path.Combine(brokenRoot, "userdata", "42", "config");
+            Directory.CreateDirectory(brokenConfig);
+            string brokenPath = Path.Combine(brokenConfig, "shortcuts.vdf");
+            byte[] truncated = deckShortcuts[..^1];
+            File.WriteAllBytes(brokenPath, truncated);
+            bool refusedTruncated = false;
+            try { Steam.Apply(brokenRoot, Path.Combine(root, "launcher"), () => true); }
+            catch (IOException) { refusedTruncated = true; }
+            Check(refusedTruncated && File.ReadAllBytes(brokenPath).SequenceEqual(truncated) &&
+                !Directory.Exists(Path.Combine(brokenConfig, "grid")),
+                "incomplete shortcut files are refused before changing the profile");
+
+            string steamRoot = Path.Combine(root, "Steam Library");
+            string otherConfig = Path.Combine(steamRoot, "userdata", "123", "config");
+            string deckConfig = Path.Combine(steamRoot, "userdata", "456", "config");
+            string freshConfig = Path.Combine(steamRoot, "userdata", "789", "config");
+            Directory.CreateDirectory(otherConfig);
+            Directory.CreateDirectory(deckConfig);
+            Directory.CreateDirectory(freshConfig);
+            string otherShortcutsPath = Path.Combine(otherConfig, "shortcuts.vdf");
+            string deckShortcutsPath = Path.Combine(deckConfig, "shortcuts.vdf");
+            string freshShortcutsPath = Path.Combine(freshConfig, "shortcuts.vdf");
+            File.WriteAllBytes(otherShortcutsPath, otherShortcuts);
+            File.WriteAllBytes(deckShortcutsPath, deckShortcuts);
+            string gameRoot = Path.Combine(root, "PokiNative");
+            string launcherExe = Path.Combine(gameRoot, "PokiNative-Linux-Launcher.AppImage");
+            Directory.CreateDirectory(Path.Combine(gameRoot, "build", "game"));
+            File.WriteAllText(Path.Combine(gameRoot, "build", "game", "pokinative"), "synthetic game");
+            File.WriteAllText(Path.Combine(gameRoot, "pokinative-launcher-icon.png"), "icon");
+            string cacheConfig = Path.Combine(steamRoot, "userdata", "0", "config");
+            Directory.CreateDirectory(cacheConfig);
+            string report = Steam.Apply(steamRoot, launcherExe, () => true);
+            Check(!Directory.EnumerateFileSystemEntries(cacheConfig).Any(), "Steam profile zero stays untouched");
+            string addedId = Steam.ShortcutId("\"" + launcherExe + "\"", "PokiNative Launcher")
+                .ToString(CultureInfo.InvariantCulture);
+            string directId = Steam.ShortcutId("\"" + launcherExe + "\"", "PokiNative (Direct)")
+                .ToString(CultureInfo.InvariantCulture);
+            VdfMap addedRoot = Steam.ParseVdf(File.ReadAllBytes(otherShortcutsPath), "shortcuts.vdf after adding");
+            VdfMap addedShortcuts = addedRoot.Find("shortcuts") as VdfMap ?? throw new InvalidOperationException("shortcuts");
+            List<VdfMap> entries = [.. addedShortcuts.Select(pair => pair.Value).OfType<VdfMap>()];
+            VdfMap addedPoki = entries.Count == 3 ? entries[1] : throw new InvalidOperationException("entry count " + entries.Count);
+            VdfMap addedDirect = entries.Count == 3 ? entries[2] : throw new InvalidOperationException("entry count " + entries.Count);
+            Check(report.Contains("shortcut \"PokiNative Launcher\" added") &&
+                report.Contains("shortcut \"PokiNative (Direct)\" added") &&
+                File.ReadAllBytes(otherShortcutsPath + ".pokinative-backup").SequenceEqual(otherShortcuts) &&
+                (addedPoki.Find("AppName") as string) == "PokiNative Launcher" &&
+                (addedDirect.Find("AppName") as string) == "PokiNative (Direct)" &&
+                (addedDirect.Find("LaunchOptions") as string) == "--play --target \"" + gameRoot + "\"" &&
+                (addedPoki.Find("appid") as VdfNumber)?.Value ==
+                    unchecked((int)uint.Parse(addedId, CultureInfo.InvariantCulture)) &&
+                (addedPoki.Find("exe") as string) == "\"" + launcherExe + "\"" &&
+                (addedPoki.Find("StartDir") as string) == "\"" + gameRoot + "\"" &&
+                (addedPoki.Find("icon") as string) == Path.Combine(otherConfig, "grid", addedId + "_icon.png") &&
+                (addedDirect.Find("icon") as string) == Path.Combine(otherConfig, "grid", directId + "_icon.png") &&
+                (addedPoki.Find("AllowDesktopConfig") as VdfNumber)?.Value == 1 &&
+                !File.Exists(freshShortcutsPath + ".pokinative-backup"),
+                "new shortcuts use unquoted grid icons and quoted executable paths");
+            Check(File.ReadAllBytes(deckShortcutsPath + ".pokinative-backup").SequenceEqual(deckShortcuts) &&
+                Steam.ParseVdf(File.ReadAllBytes(deckShortcutsPath), "legacy").Find("shortcuts") is VdfMap legacy &&
+                legacy.Count == 2 && (legacy[0].Value as VdfMap)?.Find("icon") as string ==
+                    Path.Combine(deckConfig, "grid", deckId + "_icon.png") &&
+                (legacy[1].Value as VdfMap)?.Find("AppName") as string == "PokiNative (Direct)",
+                "legacy shortcut gets its missing icon and remains distinct from Direct");
+            VdfMap freshRoot = Steam.ParseVdf(File.ReadAllBytes(freshShortcutsPath), "fresh shortcuts.vdf");
+            VdfMap freshShortcuts = freshRoot.Find("shortcuts") as VdfMap ?? throw new InvalidOperationException("shortcuts");
+            Check(freshShortcuts.Count == 2 &&
+                ((freshShortcuts[0].Value as VdfMap)?.Find("exe") as string) == "\"" + launcherExe + "\"" &&
+                ((freshShortcuts[1].Value as VdfMap)?.Find("LaunchOptions") as string) == "--play --target \"" + gameRoot + "\"",
+                "a fresh Steam profile receives a complete shortcuts.vdf with both shortcuts");
+            byte[] stable = File.ReadAllBytes(otherShortcutsPath);
+            addedPoki.Set("icon", "\"" + addedPoki.Find("icon") + "\"");
+            addedDirect.Set("icon", "\"" + addedDirect.Find("icon") + "\"");
+            byte[] quoted = Steam.SerializeVdf(addedRoot);
+            File.WriteAllBytes(otherShortcutsPath, quoted);
+            string customIcon = Path.Combine(root, "custom icon.png");
+            File.Copy(Path.Combine(otherConfig, "grid", addedId + "_icon.png"), customIcon);
+            ((VdfMap)freshShortcuts[0].Value).Set("icon", customIcon);
+            byte[] customized = Steam.SerializeVdf(freshRoot);
+            File.WriteAllBytes(freshShortcutsPath, customized);
+            string secondReport = Steam.Apply(steamRoot, launcherExe, () => true);
+            Check(File.ReadAllBytes(otherShortcutsPath + ".pokinative-backup").SequenceEqual(quoted) &&
+                File.ReadAllBytes(otherShortcutsPath).SequenceEqual(stable) &&
+                File.ReadAllBytes(freshShortcutsPath).SequenceEqual(customized) &&
+                !File.Exists(freshShortcutsPath + ".pokinative-backup"),
+                "repair removes only the two icon quote pairs and preserves custom icons");
+            Steam.Apply(steamRoot, launcherExe, () => true);
+            Check(File.ReadAllBytes(otherShortcutsPath).SequenceEqual(stable) &&
+                File.ReadAllBytes(otherShortcutsPath + ".pokinative-backup").SequenceEqual(quoted) &&
+                Steam.ParseVdf(File.ReadAllBytes(otherShortcutsPath), "shortcuts.vdf again")
+                    .Find("shortcuts") is VdfMap again && again.Count == 3 &&
+                secondReport.Contains("existing shortcut") && secondReport.Contains("kept"),
+                "a second pass finds the shortcuts instead of duplicating them, and leaves the file alone");
+
+            // Steam rewrites shortcut keys in its own casing ("Exe"), and entries it made itself carry an appid
+            // field whose value is the authority for the grid file names even when exe and name would hash to
+            // something else (a renamed entry keeps its id).
+            string caseConfig = Path.Combine(steamRoot, "userdata", "321", "config");
+            Directory.CreateDirectory(caseConfig);
+            VdfMap casedRoot = [];
+            VdfMap casedShortcuts = [];
+            VdfMap casedEntry = [];
+            casedEntry.Set("appid", new VdfNumber(0x02, 12345));
+            casedEntry.Set("Exe", "\"" + launcherExe + "\"");
+            casedEntry.Set("AppName", "PokiNative Launcher");
+            casedShortcuts.Set("1", casedEntry);
+            casedRoot.Set("shortcuts", casedShortcuts);
+            string casePath = Path.Combine(caseConfig, "shortcuts.vdf");
+            File.WriteAllBytes(casePath, Steam.SerializeVdf(casedRoot));
+            Steam.Apply(steamRoot, launcherExe, () => true);
+            VdfMap casedAfter = Steam.ParseVdf(File.ReadAllBytes(casePath), "steam-cased shortcuts.vdf");
+            VdfMap casedList = casedAfter.Find("shortcuts") as VdfMap ?? throw new InvalidOperationException("shortcuts");
+            Check(casedList.Count == 2 &&
+                ((casedList[0].Value as VdfMap)?.Find("Exe") as string) == "\"" + launcherExe + "\"" &&
+                ((casedList[0].Value as VdfMap)?.Find("appid") as VdfNumber)?.Value == 12345 &&
+                ((casedList[0].Value as VdfMap)?.Find("icon") as string) == Path.Combine(caseConfig, "grid", "12345_icon.png") &&
+                File.Exists(Path.Combine(caseConfig, "grid", "12345" + ".png")) &&
+                !File.Exists(Path.Combine(caseConfig, "grid", Steam.ShortcutId("\"" + launcherExe + "\"", "PokiNative Launcher")
+                    .ToString(CultureInfo.InvariantCulture) + "p.png")),
+                "a Steam-cased entry with an appid field is kept, its casing untouched, and its appid names the artwork");
+
+            // Artwork: the banner is cropped to Steam's portrait, hero, and banner sizes; the last pass
+            // switches the edition and must overwrite the previous logo.
+            var portrait = new Bitmap(Path.Combine(otherConfig, "grid", addedId + "p.png"));
+            var hero = new Bitmap(Path.Combine(otherConfig, "grid", addedId + "_hero.png"));
+            var banner = new Bitmap(Path.Combine(otherConfig, "grid", addedId + ".png"));
+            Check(portrait.PixelSize == new PixelSize(600, 900) && hero.PixelSize == new PixelSize(1920, 620) &&
+                banner.PixelSize == new PixelSize(920, 430),
+                "library artwork is written in Steam's portrait, hero, and banner sizes");
+            var logo = new Bitmap(Path.Combine(otherConfig, "grid", addedId + "_logo.png"));
+            var icon = new Bitmap(Path.Combine(otherConfig, "grid", addedId + "_icon.png"));
+            Check(logo.PixelSize == new PixelSize(284, 128) && icon.PixelSize == new PixelSize(256, 256) &&
+                File.ReadAllText(Path.Combine(otherConfig, "grid", addedId + ".json")).Contains("logoPosition") &&
+                File.ReadAllText(Path.Combine(otherConfig, "grid", addedId + ".json")).Contains("BottomLeft"),
+                "edition logo, icon, and the logo position Steam shows it at are written next to the capsules");
+            Steam.Apply(steamRoot, launcherExe, () => false);
+            var violetLogo = new Bitmap(Path.Combine(otherConfig, "grid", addedId + "_logo.png"));
+            Check(violetLogo.PixelSize == new PixelSize(300, 161) &&
+                File.Exists(Path.Combine(deckConfig, "grid", deckId + "p.png")),
+                "switching the edition rewrites the logo; artwork also lands in the existing-shortcut profile");
             Console.WriteLine($"Linux launcher checks passed: {checks}");
             return 0;
         }

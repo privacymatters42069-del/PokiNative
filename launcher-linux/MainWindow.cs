@@ -1018,6 +1018,9 @@ sealed partial class MainWindow : Window
             sections.Add(Card(Stack(Text("Free disk space", 20),
                 Text("Remove generated code, compiler files, and build-only source files. The game, game data, settings, saves, and shader caches stay.", 14, "#C1B7D1"),
                 Action("Clean setup files", ConfirmCleanupBuildFiles))));
+        sections.Add(Card(Stack(Text("Steam", 20),
+            Text("Add this launcher as a non-Steam game with its PokiNative library artwork, or fill in the artwork of the PokiNative shortcut that already exists. Close Steam first: it rewrites the shortcut list when it exits. The game itself keeps running as before.", 14, "#C1B7D1"),
+            Action("Set up Steam shortcut and artwork", SteamSetup))));
         Page("Setup", "Build your game on Linux", sections.ToArray());
     }
 
@@ -1192,6 +1195,29 @@ sealed partial class MainWindow : Window
         }
     }
     Task Build() => Build(fromSavedState: false);
+
+    // The Steam button runs without a build: finding Steam, reading shortcuts.vdf, and drawing the artwork are
+    // all local work, so one Report line names what was done for each Steam profile.
+    async Task SteamSetup()
+    {
+        if (busy) return;
+        busy = true;
+        foreach (Control c in operations) c.IsEnabled = false;
+        try
+        {
+            // The shortcut has to keep working after this launcher copy is gone (a test copy from Downloads,
+            // an updated AppImage): point it at the pinned launcher beside the game when one is installed,
+            // which is also where the desktop shortcuts lead.
+            string pinned = Path.Combine(state.Target, "PokiNative-Linux-Launcher.AppImage");
+            string launcher = File.Exists(pinned) ? pinned : UserState.LauncherPath;
+            Report("Steam: " + await Task.Run(() => Steam.Setup(launcher, Scarlet)));
+        }
+        finally
+        {
+            busy = false;
+            foreach (Control c in operations) c.IsEnabled = true;
+        }
+    }
 
     async Task Build(bool fromSavedState)
     {
