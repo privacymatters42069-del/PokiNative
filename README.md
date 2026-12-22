@@ -175,7 +175,7 @@ Savestates let you return to a moment in gameplay. They're enabled by default wi
 1. Press **F5** to save. Wait for the on-screen confirmation before loading or quitting.
 2. Press **F7** to load the latest savestate for the active save slot. You'll lose any progress made since that snapshot.
 
-Each **F5** replaces the previous savestate for that slot. Look for `PokiNative-savestate` beside your regular savegame folder (by default, `<profile>/save/PokiNative-savestate/`). Allow several GiB of free space. Gameplay pauses while saving or loading.
+Each **F5** replaces the previous savestate for that slot. Look for the `savestate` folder beside your savegame folder (by default, `<profile>/savestate/`; slots use `savestate@2`, mod packs `savestate-<pack>`). Allow several GiB of free space. Gameplay pauses while saving or loading.
 
 On Windows, savestates are stored in the `windows` subfolder and cannot be shared with Linux. Windows support has not yet been tested in gameplay.
 
