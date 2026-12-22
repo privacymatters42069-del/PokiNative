@@ -68,6 +68,16 @@ class Builder
         return start;
     }
 
+    public static ProcessStartInfo GameStartInfo(string target, bool hideConsole)
+    {
+        var start = GameStartInfo(target);
+        start.CreateNoWindow = hideConsole;
+        start.Environment["TOTK_HIDE_CONSOLE"] = "0";
+        if (hideConsole) start.Environment["POKINATIVE_WINDOWLESS"] = "1";
+        else start.Environment.Remove("POKINATIVE_WINDOWLESS");
+        return start;
+    }
+
     // The steps of tools/setup_build.py: their names here and their weight (rough share of a first build's time).
     static readonly Dictionary<string, (string Text, int Weight)> Steps = new()
     {

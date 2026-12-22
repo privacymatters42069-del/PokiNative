@@ -1,5 +1,14 @@
 # Progress
 
+## Start the Windows game without a console (2026-12-22)
+
+- Added the Windows launcher preference **Settings > Game console > Start game without a console window**. It is saved immediately, defaults off, and applies to the next game started from that launcher. The game keeps its existing file logging; showing a console again requires turning the preference off and restarting. The launcher disables the old runtime console-hiding setting for its own starts, including older game builds.
+- Removed the F1 console switch and its translations. The existing runtime console policy remains for direct game starts, so the Windows-specific launcher option does not change Linux launcher behavior. A rebuilt Windows game warns if a windowless start cannot open its log.
+- Changed: `launcher/Builder.cs`, `launcher/MainForm.cs`, `runtime/main.c`, `runtime/platform/platform.h`, `runtime/platform/win32.c`, `runtime/ui/menu.cpp`, `runtime/ui_text.c`, `runtime/ui_text.h`, `tests/launcher_console.cs`, `tests/test_launcher_console.py`, `tests/test_windowless_logging.py`, `docs/launcher.md`, and this entry.
+- Verification: Windows launcher Release build passed; a synthetic launcher integration test checked preference saving, old-profile defaults and an actual child process without a console. An isolated test of the runtime log-opening code, with platform file operations stubbed, checked logging enabled and disabled and the log-open warning. Changed Windows C sources and the F1 menu compiled with Zig; shared runtime C sources cross-compiled for Linux. `tools/check_launcher.py` and `tools/check_content.py` passed. The repository-wide `tools/check_compile.py` could not run because Clang is not on PATH.
+- Limitations: no rebuilt game or interactive Windows Terminal gameplay was available. Runtime logging must be enabled; the existing 64 MiB log cap remains. Older game binaries do not show the new log-open warning or remove the F1 switch until rebuilt. The existing console-policy test was skipped because Clang was unavailable.
+- Next: update the launcher and rebuild the game, enable the new option, press Play, and confirm no terminal appears and `build/game/logs/pokinative.log` contains the run; disable the option and restart to confirm the console returns.
+
 ## Prepare experimental Windows savestates (2026-12-22)
 
 - Added Windows F5/F7 game-window handling and generated Windows continuation entries for the existing savestate system. Windows snapshots use a separate `windows` subfolder; writes replace the snapshot rather than truncating an active mapped view. The Windows fault-hook interface now matches the shared memory runtime.

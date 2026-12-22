@@ -1221,9 +1221,6 @@ static void tab_logs(float scale) {
     static ActionNote log_note;
     opt_begin("##logs", scale);
     opt_group(UI_MENU_GROUP_LOGS);
-#ifdef _WIN32
-    opt_toggle("TOTK_HIDE_CONSOLE", UI_MENU_HIDE_CONSOLE, UI_MENU_HIDE_CONSOLE_DESC);
-#endif
     opt_text(UI_MENU_LOGS_HELP);
     char dir[512];
     if (sysinfo_log_folder(dir, sizeof dir)) {

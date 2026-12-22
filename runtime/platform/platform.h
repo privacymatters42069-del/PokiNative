@@ -391,6 +391,7 @@ int plat_stderr_path(char *out, size_t cap);
 #ifdef _WIN32
 // Hide or restore only this game's own console; never change a console shared with another process.
 void plat_console_hide(int hide);
+void plat_console_log_failure(void);
 #endif
 
 // ---- desktop: the in-game menu's "Copy system info" and "Open log folder"

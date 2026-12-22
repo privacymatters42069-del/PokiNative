@@ -29,6 +29,7 @@ partial class MainForm : Form
     };
     // Settings
     readonly CheckBox fullscreen = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, Text = "Start in fullscreen", BackColor = Theme.Card };
+    readonly CheckBox hideGameConsole = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, Text = "Start game without a console window", BackColor = Theme.Card };
     readonly Label windowSizeNote = Theme.Label(
         "Window size applies in windowed mode. Choose 800 x 450 or 854 x 480 for a small window while keeping Render scale at 720p or higher; fullscreen uses the monitor.",
         9.5f, muted: true);
@@ -296,6 +297,7 @@ partial class MainForm : Form
             UpdateRows();
         };
         colour.SelectedIndexChanged += (_, _) => { ApplyColour(); if (!loading) SaveSettings(); };
+        hideGameConsole.CheckedChanged += (_, _) => { if (!loading) SaveSettings(); };
         gpu.SelectedIndexChanged += (_, _) => { if (!loadingGame) UpdateGpuLock(); };
         checkUpdate.Click += async (_, _) => await CheckUpdate();
         installUpdate.Click += async (_, _) => await InstallUpdate();
@@ -745,6 +747,13 @@ partial class MainForm : Form
         look.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         look.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         SettingRow(look, "Launcher colour", colour);
+        SettingRow(look, "Game console", hideGameConsole);
+        var consoleNote = Theme.Label(
+            "Applies next time you start the game from this launcher. Runtime logging must be enabled to write the game log; turn this off and restart to see the console.",
+            9.5f, muted: true);
+        consoleNote.MaximumSize = new Size(560, 0);
+        consoleNote.AutoSize = true;
+        SettingRow(look, "", consoleNote);
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Theme.Back };
         settingsNote.Margin = new Padding(6, 10, 0, 0);
         bottom.Controls.Add(defaultSettings);
@@ -1477,7 +1486,7 @@ partial class MainForm : Form
         string exe = Builder.Exe(targetBox.Text);
         if (!File.Exists(exe)) return;
         DisableOrphanedModList();
-        var start = Builder.GameStartInfo(targetBox.Text);
+        var start = Builder.GameStartInfo(targetBox.Text, hideGameConsole.Checked);
         try
         {
             var game = Process.Start(start);
@@ -1888,7 +1897,8 @@ partial class MainForm : Form
 
     // ---- remembered choices
 
-    record Saved(string Base, string Update, string Dlc, string Keys, string Target, string? Colour, string? Firmware = null);
+    record Saved(string Base, string Update, string Dlc, string Keys, string Target, string? Colour, string? Firmware = null,
+                 bool HideGameConsole = false);
 
     bool loading;   // LoadSettings fills the controls: their change events must not save half-filled settings
 
@@ -1922,6 +1932,7 @@ partial class MainForm : Form
                 (baseBox.Text, updateBox.Text, dlcBox.Text, keysBox.Text, targetBox.Text) = (s.Base, s.Update, s.Dlc, s.Keys, s.Target);
                 firmwareBox.Text = s.Firmware ?? "";
                 Select(colour, s.Colour, "auto");
+                hideGameConsole.Checked = s.HideGameConsole;
             }
         }
         catch { }
@@ -1941,8 +1952,9 @@ partial class MainForm : Form
             Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!);
             File.WriteAllText(settingsFile, JsonSerializer.Serialize(new Saved(baseBox.Text, updateBox.Text, dlcBox.Text,
                                                                                  keysBox.Text, targetBox.Text, Value(colour),
-                                                                                 firmwareBox.Text)));
+                                                                                 firmwareBox.Text, hideGameConsole.Checked)));
         }
-        catch { }
+        catch (Exception e) { MessageBox.Show(this, "Could not save launcher settings. Your changes will not be remembered.\n\n" + e.Message,
+                                             Text, MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 }

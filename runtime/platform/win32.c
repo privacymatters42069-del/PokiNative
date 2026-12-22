@@ -58,6 +58,12 @@ void plat_console_hide(int hide) {
     hidden_by_game = 1;
 }
 
+void plat_console_log_failure(void) {
+    MessageBoxW(NULL, L"The game could not open its log file. Turn off 'Start game without a console window' "
+                      L"in the launcher and restart the game to see diagnostic messages.",
+                L"PokiNative log unavailable", MB_OK | MB_ICONERROR);
+}
+
 // ---- threads
 
 struct PlatThread {

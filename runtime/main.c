@@ -202,6 +202,9 @@ static void log_open(int game) {
         __atomic_store_n(&g_log_state, LOG_OFF, __ATOMIC_RELEASE);
         plat_mutex_unlock(&g_log_open_lock);
         if (cut) fprintf(stderr, "[host] log: could not open %s; continuing on stderr\n", g_log_path);
+#ifdef _WIN32
+        if (getenv("POKINATIVE_WINDOWLESS")) plat_console_log_failure();
+#endif
         return;
     }
     size_t n = __atomic_load_n(&g_log_early_n, __ATOMIC_RELAXED);
