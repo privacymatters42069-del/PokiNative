@@ -39,7 +39,7 @@
 
 PokiNative is an independent, non-commercial fan project. It takes the ARM64 code of *Pokémon Scarlet & Violet* (Nintendo Switch, 2022) and translates it into C code, which it compiles into a native Windows or Linux program. The Switch system and its graphics API are replaced by a runtime of our own, and the game draws its pictures through Vulkan.
 
-# All credits to @Grunttanamo for making PokiNative
+# All credits to @Grunttanamo for making KarPur
 
 In practice that means:
 
