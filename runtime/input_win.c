@@ -195,6 +195,7 @@ int ikb_foreground(void) {
 }
 
 int ikb_down(int key) {
+    if (key == KEY_F2 || key == KEY_F3) return 0;
     int vk = key_vk(key);
     return vk && key_down(vk);
 }

@@ -167,6 +167,20 @@ Its texts are in English, German and Russian.
 - **The launcher itself works with a controller** too (#30): the sidebar's tabs and Play follow the stick or D-pad, A
   opens a page or presses a button, B goes back.
 
+### Windows input recording
+
+Press **F2** to start or stop recording gameplay inputs. Recordings are saved in the `recordings` folder inside the
+profile folder; if the profile is not yet available, the folder is beside the game executable. Press **F3** to choose
+a `.pkr` file and replay it. F2 and F3 are reserved for these controls on Windows, even if assigned to gameplay.
+
+The game keeps running while the file picker is open. Start playback from the same in-game situation as the recording;
+no save or savestate is restored. Playback can change your save, so use a backup. It replaces live gameplay buttons and
+sticks until it finishes; there is no stop-playback hotkey. It uses elapsed real time, so pauses, loading and randomness
+can make it diverge. A crash is not
+guaranteed to repeat. Motion sensors and text entry are not recorded. If the game crashes during recording, the latest
+input changes are kept when possible, but the recording can end up to a second early or be incomplete. This feature has
+not been tested in gameplay yet.
+
 ### 💾 Experimental savestates
 
 Savestates let you return to a moment in gameplay. They're enabled by default without an INI file. On Steam Deck, you can assign **F5** and **F7** to two buttons in Steam Input.

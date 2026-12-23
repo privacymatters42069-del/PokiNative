@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#include <commdlg.h>
 #include <imm.h>
 
 #include "cfg.h"
@@ -19,6 +20,7 @@
 #include "gfx_wsys.h"
 #include "host.h"
 #include "input.h"
+#include "input_replay.h"
 #include "input_win.h"
 #include "nvn_api.h"
 #include "ui/menu.h"
@@ -201,12 +203,106 @@ int gfx_window_monitor_size(int *w, int *h) {
     return 1;
 }
 
+static int input_record_directory(char *dir, size_t cap) {
+    if (!fs_profile_dir(dir, cap)) {
+        if (!plat_exe_path(dir, cap)) return 0;
+        char *sep = plat_last_sep(dir);
+        if (!sep) return 0;
+        *sep = 0;
+    }
+    size_t len = strlen(dir);
+    return snprintf(dir + len, cap - len, "\\recordings") < (int)(cap - len);
+}
+
+static void input_record_toggle(void) {
+    if (input_replay_recording()) {
+        input_replay_stop_recording();
+        return;
+    }
+    char dir[PLAT_PATH_MAX], path[PLAT_PATH_MAX];
+    if (!input_record_directory(dir, sizeof dir)) {
+        rt_log("input replay: cannot find the recording directory");
+        menu_toast("Could not find input recording directory.");
+        return;
+    }
+    plat_file_mkdir_p(dir);
+    if (snprintf(path, sizeof path, "%s\\input-%llu.pkr", dir,
+                 (unsigned long long)plat_now_ns()) >= (int)sizeof path) {
+        rt_log("input replay: recording path is too long");
+        menu_toast("Input recording path is too long.");
+        return;
+    }
+    input_replay_record(path);
+}
+
+static void input_replay_choose(HWND h) {
+    if (input_replay_recording()) {
+        menu_toast("Stop input recording before choosing a replay.");
+        return;
+    }
+    HMODULE library = LoadLibraryExW(L"comdlg32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!library) {
+        rt_log("input replay: cannot load the Windows file dialog (%lu)", (unsigned long)GetLastError());
+        menu_toast("Could not open the replay file picker.");
+        return;
+    }
+    BOOL (WINAPI *open_file)(LPOPENFILENAMEW) = (BOOL (WINAPI *)(LPOPENFILENAMEW))GetProcAddress(library, "GetOpenFileNameW");
+    DWORD (WINAPI *dialog_error)(void) = (DWORD (WINAPI *)(void))GetProcAddress(library, "CommDlgExtendedError");
+    if (!open_file || !dialog_error) {
+        rt_log("input replay: Windows file dialog functions are unavailable");
+        menu_toast("Could not open the replay file picker.");
+        FreeLibrary(library);
+        return;
+    }
+    wchar_t selected[32768] = {0};
+    OPENFILENAMEW dialog = {0};
+    dialog.lStructSize = sizeof dialog;
+    dialog.hwndOwner = h;
+    dialog.lpstrFilter = L"Input recordings (*.pkr)\0*.pkr\0All files\0*.*\0";
+    dialog.lpstrFile = selected;
+    dialog.nMaxFile = sizeof selected / sizeof *selected;
+    dialog.lpstrTitle = L"Choose an input recording (the game keeps running)";
+    dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER;
+    char dir[PLAT_PATH_MAX];
+    wchar_t initial[PLAT_PATH_MAX];
+    if (input_record_directory(dir, sizeof dir) && plat_dir_exists(dir) &&
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, dir, -1, initial, sizeof initial / sizeof *initial))
+        dialog.lpstrInitialDir = initial;
+    input_cursor_suspend(1);
+    int chosen = open_file(&dialog);
+    DWORD error = chosen ? 0 : dialog_error();
+    input_cursor_suspend(0);
+    FreeLibrary(library);
+    if (!chosen) {
+        if (error) {
+            rt_log("input replay: file dialog failed (%lu)", (unsigned long)error);
+            menu_toast("Could not open the replay file picker.");
+        }
+        return;
+    }
+    char path[PLAT_PATH_MAX];
+    if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, selected, -1, path, sizeof path, NULL, NULL)) {
+        rt_log("input replay: selected path is invalid or too long");
+        menu_toast("Selected replay path is invalid or too long.");
+        return;
+    }
+    input_replay_play(path);
+}
+
 static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     LRESULT input_res;
     if (input_window_msg(h, m, w, l, &input_res)) return input_res;
     if (menu_window_msg(h, m, w, l, &input_res)) return input_res;
     switch (m) {
     case WM_KEYDOWN:
+        if (!(l & (1 << 30)) && w == VK_F2) {
+            input_record_toggle();
+            return 0;
+        }
+        if (!(l & (1 << 30)) && w == VK_F3) {
+            input_replay_choose(h);
+            return 0;
+        }
         if (!(l & (1 << 30)) && (w == VK_F5 || w == VK_F7))
             rewind_hotkey(w == VK_F5 ? 5 : 7);
         if (w == VK_F11 && !(l & (1 << 30))) {   // bit 30: auto-repeat

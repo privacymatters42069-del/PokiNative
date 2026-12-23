@@ -1,5 +1,13 @@
 # Progress
 
+## Add Windows input recording and playback (2026-12-23)
+
+- Added Windows-only F2 recording start/stop and F3 replay-file selection. The game continues while the picker is open. F2 and F3 are reserved even when mapped to gameplay. Recording writes the final game-facing button and stick states, with elapsed real-time timestamps and periodic checkpoints; playback replaces live gameplay input. It does not use or change savestates.
+- Changed: `runtime/input_replay.c`, `runtime/input_replay.h`, `runtime/input.c`, `runtime/input_win.c`, `runtime/gfx_window_win.c`, `tests/input_replay.c`, `README.md`, and this entry. The shared input path retains its previous Linux behavior; the hotkeys and playback integration are Windows-only.
+- Verification: the Zig-compiled Windows synthetic test passed recording, timed replay, delayed input events, stopping, duplicate-file protection, incomplete files and write errors. The four changed Windows C sources compiled with Zig; the shared input sources cross-compiled for Linux. `python -B tools/check_content.py` and `git diff --check` passed. `python -B tools/check_compile.py` could not run because Clang is not on PATH.
+- Limitations: no rebuilt game, actual game input, long session, crash, or interactive Windows file-picker test was available. There is no stop-playback hotkey. Replays use elapsed real time and do not capture game state, motion sensors or text entry; timing, loading and randomness can cause divergence. A crash can leave an incomplete recording or lose its final interval.
+- Next: rebuild the Windows game, record with F2, return to the same in-game starting situation, choose the recording with F3, and compare the resulting inputs and behavior.
+
 ## Investigate long-session stalls and shop abort (#163, #165) (2026-12-23)
 
 - Compared the 0.8.33 test log and flight capture with the original report and the scheduler/submit implementation. Six 207-214 ms spikes at frames 4502, 8502, 74645, 92681, 93043 and 177224 each fall in a 120-frame scheduler window with 8-14% render-thread core wait. Across 1,643 windows the median was 3%, and 23 windows reached at least 8%. For frame 177224, the flight capture reports 8.87 ms replay in a 212.71 ms interval; its scheduler window reports 9% core wait over 2.68 s. These aggregate, rounded values are consistent with a core-wait stall but do not prove the duration or owner of an individual wait.

@@ -15,6 +15,9 @@
 #include "cfg.h"
 #include "host.h"
 #include "input.h"
+#ifdef _WIN32
+#include "input_replay.h"
+#endif
 #include "input_map.h"
 #include "input_wsys.h"
 #include "nvn_api.h"
@@ -575,8 +578,11 @@ void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_
     poll_merged(buttons, lx, ly, rx, ry);
     rewind_input_hook(buttons, lx, ly, rx, ry);   // the rewind: record the base window's input, replay it in the rerun
     int text = blocked(&g_block, *buttons), menu = blocked(&g_menu, *buttons);
-    if (!text && !menu) return;
-    *buttons = 0; *lx = *ly = *rx = *ry = 0;
+    if (text || menu) *buttons = 0, *lx = *ly = *rx = *ry = 0;
+#ifdef _WIN32
+    input_replay_poll(buttons, lx, ly, rx, ry);
+    if (text || menu) *buttons = 0, *lx = *ly = *rx = *ry = 0;
+#endif
 }
 
 void input_poll_ui(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
