@@ -1,5 +1,13 @@
 # Progress
 
+## Reduce render-thread work while recording a frame (2026-12-23)
+
+- `runtime/vk_usnap.c`, `runtime/vk_memory.c`, `runtime/vk.h`, `runtime/cfg.c`: uniform ranges of 8 to 128 KiB keep their copy across submissions while the write watch reports no write to their pages, and a changed range takes only the pages written since. `TOTK_UBO_KEEP=0` copies every range each time as before; `=check` compares every kept copy with guest memory and logs differences. With `trace = perf`, the `vk_usnap:` summary comes every 600 submissions.
+- `runtime/nvn_api_cmd.c`, `runtime/nvn_rewind.inc`: released recording copies are freed after `copy_lock` is dropped, and emptied index buckets stay for reuse. `runtime/vk_exec_xfer.c`: occlusion report segments are reused. `runtime/vk_memory.c`: base copies of GPU-written ranges are reused (at most 32 MiB kept). `runtime/vk_exec_draw.c`: `TOTK_DYN_DELTA` is looked up only when the settings change, not per draw.
+- Verification: savestate replays on Linux with RADV's null Van Gogh device (real driver CPU cost, no GPU), 900 presents, two interleaved runs: command recording 19.5/20.8 ms per frame before, 17.4/17.7 ms after. Uniform bytes copied per submission fell from about 6.4 MiB to about 1.5 MiB. A 1,200-present `check` run with all writing threads stopped during each write scan found no differences; pool records got a unique serial after that run. `tools/check_compile.py` (137 files) and `tools/check_content.py` passed. Software-rendered replays of the final version (35 consecutive battle frames, two runs each with and without kept copies): one run with kept copies matched the old path as closely as the old path matches itself (mean pixel difference 0.50-0.55 against 0.49); the other differed by 1.6 through a small camera and animation offset, without missing or misplaced objects in the frames viewed.
+- Limits: the container blocks userfaultfd, so the replays used a test stand-in for the write watch that makes copies more expensive than on a Deck. The saving on a Deck is unknown and may be smaller. Windows and a real GPU were not tested.
+- Next: Deck run with `trace = perf,sched`; compare the `submit split` line with build 442, and look for flicker or wrong object positions. If any appear, repeat with `TOTK_UBO_KEEP=0`.
+
 ## Fix a stack overflow while restoring a savestate (2026-12-23)
 
 - `runtime/rewind.c`: the `rw-osd` thread uses the default stack size. It compiles the menu pipeline and overflowed 128 KiB inside RADV's shader compiler during a restore.

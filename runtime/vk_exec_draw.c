@@ -3869,7 +3869,11 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart) {
     if (!p || !info) return warn_once(W_PIPELINE, "a graphics pipeline could not be created: draws with it are skipped"), skip_note(SK_PIPE_FAIL);
     bind_pipeline(ex, VK_PIPELINE_BIND_POINT_GRAPHICS, p);
     if (!B.st_valid || memcmp(&B.st, &s, sizeof s)) {
-        if (cfg_bool("TOTK_DYN_DELTA") && B.st_valid) {
+        static unsigned delta_seen = ~0u;   // the setting, looked up again only when the settings change
+        static int delta;
+        unsigned version = cfg_version();
+        if (version != delta_seen) delta_seen = version, delta = cfg_bool("TOTK_DYN_DELTA");
+        if (delta && B.st_valid) {
             uint32_t saved = 0;
             uint32_t commands = vk_pipeline_set_dynamic_delta(ex->cb, &s, &B.st, &saved);
             ex->recorded += commands != 0;

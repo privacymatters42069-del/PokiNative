@@ -230,6 +230,7 @@ int vk_mem_hot_refresh_record(VkCommandBuffer cb);   // records those copies (ou
 void vk_mem_shadow_sync(void);
 int vk_mem_shadow_end(VkCommandBuffer cb);
 int vk_mem_shadow_active(void);
+uint64_t vk_mem_pool_serial(const VkMemSpan *sp);   // of the imported pool behind the span, unique over the run; 0: none
 int vk_mem_span_shadowed(const VkMemSpan *sp);
 void vk_mem_gpu_pending(uint64_t addr, uint64_t size, uint64_t fence);
 void vk_gpu_written(uint64_t addr, uint64_t size);
@@ -255,6 +256,9 @@ uint64_t vk_mem_gen(void);
 // range was written after generation `since`, 0 when not, -1 when the range is not write-watched (treat as written);
 // *now is the generation to pass next time.
 int vk_mem_changed(uint64_t addr, uint64_t size, uint32_t since, uint32_t *now);
+typedef struct { uint64_t lo, hi; uint32_t since; } VkMemCheck;
+uint32_t vk_mem_changed_runs(const VkMemCheck *r, uint8_t *changed, int n);   // many ranges, sorted and disjoint
+uint64_t vk_mem_copy_newer(uint8_t *dst, uint64_t lo, uint64_t hi, uint32_t since);   // only pages written after since
 // The same answer from per-epoch write-watch snapshots of 2 MiB regions: no system call once the regions were queried in
 // this epoch (a guest submission). For checks that may see writes made during the epoch one epoch late.
 int vk_mem_changed_snap(uint64_t addr, uint64_t size, uint32_t since, uint32_t epoch, uint32_t *now);

@@ -193,14 +193,25 @@ static void zombie_add(copy_prefix *pf) {   // copy_lock held
     zombies[nzombies++] = pf;
 }
 
-static void zombie_sweep(uint64_t replayed) {   // copy_lock held
+// copy_lock held. Returns the copies no submission reads any more: free_chain them after the unlock.
+static copy_prefix *zombie_sweep(uint64_t replayed) {
+    copy_prefix *dead = NULL;
     for (uint32_t i = 0; i < nzombies;) {
         if (zombies[i]->used_at <= replayed) {
-            free(zombies[i]);
+            zombies[i]->made_at = (uintptr_t)dead, dead = zombies[i];
             zombies[i] = zombies[--nzombies];
         } else {
             i++;
         }
+    }
+    return dead;
+}
+
+static void free_chain(copy_prefix *pf) {   // released copies linked through made_at
+    while (pf) {
+        copy_prefix *next = (copy_prefix *)(uintptr_t)pf->made_at;
+        free(pf);
+        pf = next;
     }
 }
 
@@ -333,12 +344,15 @@ static uint64_t copy_add(uintptr_t lo, uintptr_t hi, uint8_t *copy, uint64_t han
     return handle;
 }
 
-// Adding control memory again retires every recording copy made in it (the driver's handle lived there).
+// Adding control memory again retires every recording copy made in it (the driver's handle lived there). The copies are
+// freed after the unlock and an emptied bucket stays for the next recording there: the recording threads and the
+// replay wait on copy_lock, and allocator work under it cost the render thread futex sleeps.
 static void release_copies(uintptr_t lo, uintptr_t hi) {
     if (hi <= lo) return;
     uint64_t replayed = gfx_replayed_submits();
+    copy_prefix *dead = NULL;
     plat_mutex_lock(&copy_lock);
-    if (nzombies) zombie_sweep(replayed);
+    if (nzombies) dead = zombie_sweep(replayed);
     for (uintptr_t pg = lo >> COPY_PAGE_SHIFT; pg <= (hi - 1) >> COPY_PAGE_SHIFT; pg++) {
         copy_bucket *b = nvn_hm_get(&copy_pages, &pg);
         if (!b) continue;
@@ -352,16 +366,12 @@ static void release_copies(uintptr_t lo, uintptr_t hi) {
             copy_bytes -= pf->bytes;
             pf->magic = 0;
             if (pf->used_at > replayed) zombie_add(pf);   // a queued submission still reads it
-            else free(pf);
+            else pf->made_at = (uintptr_t)dead, dead = pf;
             b->v[i] = b->v[--b->n];
-        }
-        if (!b->n) {
-            nvn_hm_del(&copy_pages, &pg);
-            free(b->v);
-            free(b);
         }
     }
     plat_mutex_unlock(&copy_lock);
+    free_chain(dead);
 }
 
 #include "nvn_rewind.inc"
@@ -1073,7 +1083,7 @@ void nvn_submit_prepare_async(const uint64_t *handles, uint64_t *out, int n) {
     uint64_t now = __atomic_add_fetch(&nsubmits, 1, __ATOMIC_RELAXED);
     uint64_t replayed = gfx_replayed_submits();
     plat_mutex_lock(&copy_lock);
-    if (nzombies) zombie_sweep(replayed);
+    copy_prefix *dead = nzombies ? zombie_sweep(replayed) : NULL;
     for (int i = 0; i < n; i++) {
         copy_prefix *pf = copy_find(handles[i]);
         if (!pf) {
@@ -1105,6 +1115,7 @@ void nvn_submit_prepare_async(const uint64_t *handles, uint64_t *out, int n) {
         }
     }
     plat_mutex_unlock(&copy_lock);
+    free_chain(dead);
     for (int i = 0; i < n; i++) {
         int nd = resolve_deferred((const uint8_t *)(uintptr_t)out[i], 0);
         if (out[i] == handles[i]) ((copy_prefix *)(uintptr_t)out[i] - 1)->deferred = nd ? 2 : 1;
