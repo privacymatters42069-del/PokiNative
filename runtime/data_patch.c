@@ -478,11 +478,14 @@ void data_patch_prompts_pad(int layout, int south, int east) {
 }
 
 // The four letters for archives that have only the one they show, from a small archive of the game that has them all.
-// Read through the game's own files and decoder at the first decodes, before the game unpacks a UI archive; without
-// them (prompts_icons_ready 0) those archives keep the game's letters, as they do when it fails.
+// Read through the game's own files and decoder right after the game's first decode (the decoder's arguments come from
+// that call), which is one of its tables and came before any UI archive in every log, mod pack files included.
+// Another thread with a UI archive meanwhile waits for them (prompts_icons_get). Without them those archives keep the
+// game's letters.
 #define PROMPTS_ICONS_FILE "appli/data/hud_announce/hud_announce_00.arc"
 static PadPromptsIcons prompts_icons;
-static volatile int32_t prompts_icons_ready;
+enum { ICONS_NOT_YET, ICONS_LOADING, ICONS_READY, ICONS_FAILED };
+static volatile int32_t prompts_icons_state;
 
 // n bytes at off of a RomFS file (to its end with n 0) in a new buffer; *n the size read. At most 64 MiB.
 static uint8_t *prompts_read(const char *path, uint64_t off, uint64_t *n) {
@@ -543,22 +546,33 @@ static const char *prompts_icons_load(Cpu *c, uint64_t decoder, const uint64_t a
 
 // data_watch.c, after each decode: the letters, once.
 void data_patch_prompts_icons(Cpu *c, uint64_t decoder, const uint64_t a[8]) {
-    static volatile int32_t tried;
-    if (plat_cas32(&prompts_on, 0, 0) != 1 || plat_xchg32(&tried, 1)) return;
+    if (plat_cas32(&prompts_on, 0, 0) != 1 || plat_cas32(&prompts_icons_state, ICONS_LOADING, ICONS_NOT_YET) != ICONS_NOT_YET)
+        return;
     uint64_t t0 = plat_now_ns();
     const char *err = prompts_icons_load(c, decoder, a);
+    plat_xchg32(&prompts_icons_state, err ? ICONS_FAILED : ICONS_READY);
     if (err) {
         rt_log("pad prompts: %s: %s; screens with only one of two letters keep the game's", PROMPTS_ICONS_FILE, err);
         return;
     }
-    plat_xchg32(&prompts_icons_ready, 1);
     rt_log("pad prompts: the four letters read from %s in %.1f ms", PROMPTS_ICONS_FILE, (plat_now_ns() - t0) / 1e6);
+}
+
+// The letters, or NULL. While another thread loads them (some 10 ms) it waits, without its virtual core, which the
+// loading thread may need; not longer than 2 s.
+static const PadPromptsIcons *prompts_icons_get(void) {
+    if (plat_cas32(&prompts_icons_state, 0, 0) == ICONS_LOADING) {
+        int away = kern_core_away();
+        for (int i = 0; i < 2000 && plat_cas32(&prompts_icons_state, 0, 0) == ICONS_LOADING; i++) plat_sleep_ms(1);
+        kern_core_back(&away);
+    }
+    return plat_cas32(&prompts_icons_state, 0, 0) == ICONS_READY ? &prompts_icons : NULL;
 }
 
 static void prompts_file(uint8_t *b, uint64_t n) {
     if (plat_cas32(&prompts_on, 0, 0) != 1 || n < 4 || memcmp(b, "SARC", 4)) return;
     PadPromptsResult res;
-    int r = pad_prompts_rename(b, n, 1, plat_cas32(&prompts_icons_ready, 0, 0) ? &prompts_icons : NULL, &res);
+    int r = pad_prompts_rename(b, n, 1, prompts_icons_get(), &res);
     if (!r || plat_inc64(&prompts_logged) > 512) return;
     const char *name = res.layout[0] ? res.layout : "an archive";
     if (r > 0 && res.redrawn) rt_log("pad prompts: %s: %d names swapped, %d redrawn", name, r - res.redrawn, res.redrawn);

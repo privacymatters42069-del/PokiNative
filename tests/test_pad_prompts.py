@@ -519,6 +519,79 @@ def main():
             r, _, _, out = redraw(bytes(bad))
             check(r == -2 and out == bad, f'{what}: {r}')
 
+        # Redrawn images that overlap something else of the archive: nothing changes. The first is an archive whose first
+        # image runs over the header of its second texture and rewrites its size (to 65535 pixel bytes, if that header
+        # were read again after the first image was redrawn).
+        def overlapping():
+            n1, n2 = b'icon_key_a_40px_00^s', b'icon_key_x_52px_00^t'
+            s = bytearray(0x40000)
+            s[:0x20] = bntx([])[:0x20]
+            s[0x20:0x24] = b'NX  '
+            struct.pack_into('<IQ', s, 0x24, 2, 0x40)
+            image, second = 0x1000, 0x1000 + 768 - 0x50
+            struct.pack_into('<QQ', s, 0x40, 0x100, second)
+            data = small_icon('a', 40, 1)[4]
+            s[image:image + len(data)] = data
+
+            def brti(at, w, h, fmt, size, name, mips):
+                s[at:at + 4] = b'BRTI'
+                struct.pack_into('<HHHII', s, at + 0x12, 0, 0, 1, 1, fmt)
+                struct.pack_into('<IIIII', s, at + 0x24, w, h, 1, 1, 1)
+                struct.pack_into('<I', s, at + 0x50, size)
+                struct.pack_into('<Q', s, at + 0x60, name)
+                struct.pack_into('<Q', s, at + 0x70, mips)
+
+            for at, name in ((0x300, n1), (0xFEFE, n2)):
+                s[at:at + 2 + len(name)] = struct.pack('<H', len(name)) + name
+            struct.pack_into('<Q', s, 0x200, image)
+            brti(0x100, 40, 40, BC4, 2048, 0x300, 0x200)
+            struct.pack_into('<Q', s, 0xFFFF, 0x14000)
+            s[0x14000:0x14000 + 8192] = letters[n2][4]
+            brti(second, 52, 70, BC5, 8192, 0xFEFE, 0xFFFF)
+            return sarc([('blyt/t.bflyt', flyt([n1, n2])), ('timg/t.bntx', bytes(s))])
+
+        def moved(what):
+            """A sheet with a lone A and another texture; one thing of the sheet moved into the A's image."""
+            name, own = b'icon_key_a_40px_00^s', small_icon('a', 40)
+            s = bytearray(image_sheet({name: own, b'other_00^s': small_icon('b', 24)}))
+            at = bytes(s).index(own[4])
+            hole = at + own[4].index(b'\0' * 0x100) // 8 * 8 + 8   # unused by the image's pixels, but inside its bytes
+            first, second = 0x50, 0xD0   # their BRTI blocks
+            if what == 'name':
+                old = struct.unpack_from('<Q', s, second + 0x60)[0]
+                s[hole:hole + 12] = s[old:old + 12]
+                struct.pack_into('<Q', s, second + 0x60, hole)
+            elif what == 'mip table':
+                s[hole:hole + 8] = s[struct.unpack_from('<Q', s, second + 0x70)[0]:][:8]
+                struct.pack_into('<Q', s, second + 0x70, hole)
+            elif what == 'pixels':
+                struct.pack_into('<Q', s, struct.unpack_from('<Q', s, second + 0x70)[0], at + 512)
+            elif what == 'header':
+                s[hole:hole + 0x78] = s[second:second + 0x78]
+                struct.pack_into('<Q', s, 0x48, hole)
+            elif what == 'table of headers':
+                s[hole:hole + 16] = s[0x40:0x50]
+                struct.pack_into('<Q', s, 0x28, hole)
+            return sarc([('blyt/t.bflyt', flyt([name])), ('timg/t.bntx', bytes(s))])
+
+        blob = overlapping()
+        for apply in (0, 1):
+            r, n, _, out = redraw(blob, apply)
+            check((r, n) == (-2, 0) and out == blob, f'an image over the next header, apply {apply}: {r}, {n}')
+        r, n, _, _ = redraw(moved(None))
+        check((r, n) == (1, 1), f'a sheet with nothing moved: {r}, {n}')
+        for what in ('name', 'mip table', 'pixels', 'header', 'table of headers'):
+            blob = moved(what)
+            r, n, miss, out = redraw(blob)
+            check((r, n) == (-2, 0) and out == blob and miss == 'icon_key_b_40px_00^s',
+                  f'{what} inside a redrawn image: {r}, {n}, {miss!r}, changed {out != blob}')
+        blob = bytearray(sarc([('blyt/t.bflyt', flyt([b'icon_key_a_40px_00^s'])), ('misc/x.bin', b'\1' * 64),
+                               ('timg/t.bntx', image_sheet({b'icon_key_a_40px_00^s': small_icon('a', 40)}))]))
+        start = blob.index(small_icon('a', 40)[4]) - struct.unpack_from('<I', blob, 0x0C)[0]
+        struct.pack_into('<II', blob, 0x14 + 0xC + 16 + 8, start + 64, start + 128)   # the second file's place
+        r, _, _, out = redraw(bytes(blob))
+        check(r == -2 and out == blob, f'another file inside a redrawn image: {r}')
+
         # Where the letters come from: all four, at their size and format.
         for what, source in (('no archive', b''), ('three letters', {k: v for k, v in letters.items() if b'_b_' not in k}),
                              ('another size', {**letters, PROMPTS[1]: (52, 52) + big_icon('b')[2:]}),

@@ -53,7 +53,7 @@ int pad_prompts_icons(const uint8_t *b, uint64_t n, PadPromptsIcons *icons);
 // (n bytes), nested archives included. Names are only touched in the parsed name lists, by exact prefix, when the
 // archive's image sheets have the swapped name. A name without it keeps its name, and its texture is redrawn with the
 // other letter from icons, provided it is the game's own image of its letter (so not a mod's art, nor one redrawn
-// before). Returns the number of names, 0 for an archive without them, -1 when anything in it does not parse, -2 when
+// before) and shares no byte with anything else in the archive. Returns the number of names, 0 for an archive without them, -1 when anything in it does not parse, -2 when
 // a swapped name is missing and its texture can't be redrawn (always with icons NULL); then nothing was changed. res
 // may be NULL.
 int pad_prompts_rename(uint8_t *b, uint64_t n, int apply, const PadPromptsIcons *icons, PadPromptsResult *res);
