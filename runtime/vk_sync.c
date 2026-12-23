@@ -347,9 +347,34 @@ static struct { volatile int on; uint64_t fence, t; int slot, recorded; } pend;
 static __thread int in_sub;   // this thread holds sub_lock
 static uint64_t defer_n, defer_by_next, defer_by_other, defer_by_timer;
 
+// Where the render thread's submit time goes (trace=perf): summed per 60-frame window, logged by perf.c through
+// vk_sync_window_log. All values are wall ns on the calling thread, waits included.
+static volatile int64_t ws_lock_ns, ws_dirty_ns, ws_record_ns, ws_end_ns, ws_queue_ns, ws_upload_ns, ws_sleep_ns,
+    ws_submits, ws_sleeps, ws_max_record_ns;
+
+static uint64_t ws_now(void) { return (rt_trace & RT_TRACE_PERF) ? plat_now_ns() : 0; }
+static void ws_add(volatile int64_t *slot, uint64_t t0) {
+    if (t0) plat_add64(slot, (int64_t)(plat_now_ns() - t0));
+}
+
+void vk_sync_window_log(uint64_t frame, double frames) {
+    if (frames <= 0) return;
+    double sub = (double)plat_xchg64(&ws_submits, 0), k = 1e6 * frames;
+    rt_log("perf: frame %llu: submit split per frame (wall time of the submitting threads): %.1f submits; wait for "
+           "submit lock %.2f ms, dirty scan %.2f ms, recording the commands %.2f ms (slowest submit %.2f ms), ending the "
+           "recording %.2f ms, upload flush %.2f ms, vkQueueSubmit %.2f ms (upload flush included), sleep before a "
+           "present (deferred submit) %.2f ms in %.1f presents",
+           (unsigned long long)frame, sub / frames, plat_xchg64(&ws_lock_ns, 0) / k, plat_xchg64(&ws_dirty_ns, 0) / k,
+           plat_xchg64(&ws_record_ns, 0) / k, plat_xchg64(&ws_max_record_ns, 0) / 1e6, plat_xchg64(&ws_end_ns, 0) / k,
+           plat_xchg64(&ws_upload_ns, 0) / k, plat_xchg64(&ws_queue_ns, 0) / k, plat_xchg64(&ws_sleep_ns, 0) / k,
+           (double)plat_xchg64(&ws_sleeps, 0) / frames);
+}
+
 static void submit_now_locked(VkCtx *c, uint64_t fence, int slot, int recorded) {
+    uint64_t w0 = ws_now();
     // After the recording: the uploads it asked for (and every earlier one) precede it in queue order.
     vk_upload_flush(0);
+    ws_add(&ws_upload_ns, w0);
     VkCommandBuffer pro = prologue(c, fence);
     CmdSlot *s = &slots[slot];
     VkCommandBufferSubmitInfo cbi[2] = {{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = pro},
@@ -373,6 +398,7 @@ static void submit_now_locked(VkCtx *c, uint64_t fence, int slot, int recorded) 
     __atomic_store_n(&issued, fence, __ATOMIC_RELEASE);
     plat_cond_broadcast(&cv_work);
     plat_mutex_unlock(&st_lock);
+    ws_add(&ws_queue_ns, w0);
 }
 
 static void flush_locked(int why) {   // sub_lock held
@@ -404,7 +430,12 @@ void vk_sync_flush_for_present(void) {
     if (wait < 0) wait = rt_knob("DEFER_PRESENT", "1");
     if (wait && __atomic_load_n(&pend.on, __ATOMIC_ACQUIRE)) {
         uint64_t due = pend.t + defer_us * 1000, now = plat_now_ns();
-        if (due > now && due - now < 50000000ull) plat_sleep_ns(due - now);
+        if (due > now && due - now < 50000000ull) {
+            uint64_t w0 = ws_now();
+            plat_sleep_ns(due - now);
+            ws_add(&ws_sleep_ns, w0);
+            if (w0) plat_inc64(&ws_sleeps);
+        }
     }
     flush_pending(1);
 }
@@ -451,11 +482,16 @@ static void defer_init(void) {
 uint64_t vk_sync_submit(const uint64_t *handles, int n) {
     vk_sync_start();
     VkCtx *c = vk_ctx();
+    uint64_t w0 = ws_now();
     plat_mutex_lock(&sub_lock);
+    ws_add(&ws_lock_ns, w0);
     in_sub = 1;
     if (defer_mode < 0) defer_init();
     flush_locked(0);   // the previous submission, deferred: the game's writes since it was recorded are in
+    w0 = ws_now();
     vk_mem_dirty_submit();   // TOTK_TRACE=perf: what a mirror would upload before this submit
+    ws_add(&ws_dirty_ns, w0);
+    if (w0) plat_inc64(&ws_submits);
     uint64_t fence = __atomic_load_n(&issued, __ATOMIC_ACQUIRE) + 1;
     cur_fence = fence;
     CmdSlot *s = take_slot(c, fence);
@@ -466,12 +502,20 @@ uint64_t vk_sync_submit(const uint64_t *handles, int n) {
     vk_crumb(s->cb, VK_CRUMB_SUBMIT, fence);
     ts_begin(s->cb);
     rec_begin(s->cb);
+    uint64_t w1 = ws_now();
     int recorded = vk_exec_record(s->cb, handles, n, fence);
+    if (w1) {
+        int64_t d = (int64_t)(plat_now_ns() - w1), m = __atomic_load_n(&ws_max_record_ns, __ATOMIC_RELAXED);
+        plat_add64(&ws_record_ns, d);
+        if (d > m) __atomic_store_n(&ws_max_record_ns, d, __ATOMIC_RELAXED);
+    }
     s = &slots[cur_slot];   // the last part (vk_sync_split)
     if (recorded) ts_end(s->cb, fence);
     else ts_drop();
     // The recorder is done with the part: the end-of-submission crumb, then the end, by the recorder when it records.
+    w1 = ws_now();
     if (!rec_end_cb(s->cb, VK_CRUMB_SUBMIT_END, fence)) vkEndCommandBuffer(s->cb);
+    ws_add(&ws_end_ns, w1);
     perf_replay(t0);
     if (defer_mode > 0) {   // sent later (flush_locked); the slot keeps the value so nothing reuses it before then
         slots[cur_slot].fence = fence;

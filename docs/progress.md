@@ -1,5 +1,11 @@
 # Progress
 
+## Log hot guest code per window and the submit-time split (2026-12-23)
+
+- `runtime/kernel.c`: with `trace = sched`, a `pc-window:` report every 600 presents (`TOTK_PC_WINDOW` overrides) lists the hottest lifted code for the presenting thread, for the other guest threads holding a core, and through frame chains, then clears. Before, steady frames only appeared in the exit totals. `runtime/vk_sync.c`, `runtime/perf.c`: with `trace = perf`, a `perf: frame N: submit split` line per 60 presents (submit lock wait, dirty scan, command recording with slowest submit, end recording, upload flush, vkQueueSubmit, present sleep of the deferred submit).
+- Linux software-rendering replay: both lines appear. The vkQueueSubmit value includes llvmpipe's blocking and is not meaningful there.
+- Next step: Deck run with `trace = perf,sched` and `flight = 1`.
+
 ## Log field-promotion cost and heap fill for Deck captures (2026-12-23)
 
 - `runtime/sv_detail.c`: with `trace = perf`, a `field promotion:` line every 300 presents reports sensor calls (promoted, inner-only), total and per-frame cost, slowest call, and scene wake checks (woken, cost). The `people shown:` heap line (GlobalHeap fill, quality slots, RAM, VRAM) now appears every 120 presents instead of 600. Nothing changes with tracing off.

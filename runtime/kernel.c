@@ -951,9 +951,16 @@ static int pc_live(uint64_t pc) {
     return 0;
 }
 
+// Windowed copies of the three histograms (every 600 presents, see pc_window_report): the run-wide ones above only
+// print at exit and the slow-frame ones only for frames over ~100 ms, so a steady 25 ms frame never named its hot code.
+static PcSample g_win_render[PC_SLOTS], g_win_thr[PC_SLOTS], g_win_frames[PC_SLOTS];
+static uint64_t g_win_render_n, g_win_render_blocked, g_win_thr_n, g_win_frames_n;
+
 static void pc_sample_add(uint64_t pc) {
     if (!pc_live(pc)) return;
     if (pc_fn_start(pc)) g_pc_lift_start++; else g_pc_lift_body++;
+    pc_add_to(g_win_render, pc);
+    g_win_render_n++;
     pc_add_to(g_pc_samples, pc);
     pc_add_to(g_pc_slow, pc);
     g_pc_slow_n++;
@@ -975,6 +982,8 @@ static void pc_frames_add(RtThread *t, uint64_t pc) {
     Cpu *c = t->cur;
     uint64_t f = pc_fn_of(pc);
     if (f) {
+        pc_add_to(g_win_frames, f);
+        g_win_frames_n++;
         pc_add_to(g_pc_frames, f);
         pc_add_to(g_pc_slow_frames, f);
         g_pc_frames_n++;
@@ -986,6 +995,8 @@ static void pc_frames_add(RtThread *t, uint64_t pc) {
         uint64_t lr = LD64(fp + 8), nfp = LD64(fp);
         f = pc_fn_of(lr);
         if (!f) return;
+        pc_add_to(g_win_frames, f);
+        g_win_frames_n++;
         pc_add_to(g_pc_frames, f);
         pc_add_to(g_pc_slow_frames, f);
         g_pc_frames_n++;
@@ -1010,6 +1021,7 @@ static void pc_sampler(void *arg) {
                 g_pc_n++;
             } else {
                 g_pc_blocked++;
+                g_win_render_blocked++;
             }
         }
         // The other guest threads: the scene and battle loads run on the game's main thread, and this is
@@ -1024,6 +1036,8 @@ static void pc_sampler(void *arg) {
                 if (!pc_live(t->cur->pc)) continue;
                 if (pc_fn_start(t->cur->pc)) g_pc_lift_start++; else g_pc_lift_body++;
                 pc_add_to(g_pc_thr, t->cur->pc);
+                pc_add_to(g_win_thr, t->cur->pc);
+                g_win_thr_n++;
                 pc_add_to(g_pc_slow_thr, t->cur->pc);
                 pc_frames_add(t, t->cur->pc);
                 g_pc_thr_n++;
@@ -1037,6 +1051,37 @@ static void pc_sampler(void *arg) {
 static int pc_by_n(const void *a, const void *b) {
     uint64_t x = ((const PcSample *)a)->n, y = ((const PcSample *)b)->n;
     return x < y ? 1 : x > y ? -1 : 0;
+}
+
+static void pc_window_one(const char *what, PcSample *tab, uint64_t total, int top) {
+    static PcSample s[PC_SLOTS];   // called from one thread (the presenting thread), never concurrently
+    int n = 0;
+    lock();
+    for (int i = 0; i < PC_SLOTS; i++)
+        if (tab[i].pc) s[n++] = tab[i];
+    memset(tab, 0, sizeof(PcSample) * PC_SLOTS);
+    unlock();
+    if (!n || !total) return;
+    qsort(s, n, sizeof *s, pc_by_n);
+    rt_log("pc-window: %s, %llu samples:", what, (unsigned long long)total);
+    for (int i = 0; i < n && i < top; i++) {
+        char d[96];
+        rt_log("pc-window:   %5.1f%%  %s", 100.0 * s[i].n / total, ldr_describe(s[i].pc, d, sizeof d));
+    }
+}
+
+// Every 600 presents (trace=sched): the hottest lifted code of the last window, for the presenting thread, for all the
+// other guest threads that held a core, and through the frame chains (every function on those stacks), then cleared.
+static void pc_window_report(uint64_t frame, uint64_t window) {
+    lock();
+    uint64_t rn = g_win_render_n, rb = g_win_render_blocked, tn = g_win_thr_n, fnn = g_win_frames_n;
+    g_win_render_n = g_win_render_blocked = g_win_thr_n = g_win_frames_n = 0;
+    unlock();
+    rt_log("pc-window: frame %llu: last %llu presents; presenting thread %llu samples running, %llu blocked",
+           (unsigned long long)frame, (unsigned long long)window, (unsigned long long)rn, (unsigned long long)rb);
+    pc_window_one("presenting thread", g_win_render, rn, 16);
+    pc_window_one("all other guest threads holding a core", g_win_thr, tn, 24);
+    pc_window_one("frame chains, every function on those stacks (over stack depth)", g_win_frames, fnn, 24);
 }
 
 // The exit report: the hottest pcs of the presenting thread, named through the map. The histogram has a single
@@ -5563,6 +5608,12 @@ void kern_sched_report(uint64_t frame) {
     WaitRec rw[2][4] = {0};   // the render and the main thread's longest waits
     int nr = 0;
     RtThread *self = tcur;
+    static uint64_t window;   // TOTK_PC_WINDOW presents per hot-code report (default 600; a short value is for slow test runs)
+    if (!window) {
+        const char *e = cfg_get("TOTK_PC_WINDOW");
+        window = e && atoi(e) > 0 ? (uint64_t)atoi(e) : 600;
+    }
+    if (frame && frame % window == 0) pc_window_report(frame, window);
     lock();
     if (g_render != self) {
         g_render = self;

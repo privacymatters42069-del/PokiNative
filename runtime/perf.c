@@ -354,6 +354,7 @@ void perf_present(uint64_t frame) {
                plat_xchg64(&replay_ns, 0) / 1e6 / n, sp / 1e6 / n, sb / 1e6 / n, hostfn_ns_take() / 1e6 / n,
                (unsigned long long)ab_b, (unsigned long long)n, frame_step_world_us() / 1e6);
     if (n && span) perf_gpu_line(frame, sum / 1e6 / n, (double)wait_ns[PERF_PACE] / span, n);
+    if (n && span) vk_sync_window_log(frame, (double)n);
     sum = max = n = ab_b = 0;
     upload_peak = 0;
     memset(wait_ns, 0, sizeof wait_ns);
