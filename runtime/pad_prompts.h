@@ -4,6 +4,9 @@
 // each UI archive (SARC). A layout (FLYT) names the textures it uses in its txl1 list and an animation (FLAN) the ones
 // it switches between in its pai1 list; the panes refer to them by index. Swapping a<->b and x<->y in those name lists
 // makes every prompt show the other letter, while the image sheet and everything else stay as they are.
+// Many archives have only the letter they show (the map's X, the A of the status and shop screens). There the texture
+// itself is redrawn in memory with the other letter, from the four letters of one of the game's own archives
+// (PadPromptsIcons), and its name stays.
 // No allocation, no globals: data_patch.c calls it on archives the game unpacks or reads, tests/test_pad_prompts.py
 // on its own.
 #pragma once
@@ -30,10 +33,27 @@ int pad_prompts_decide(int style, int present, int layout, int south, int east);
 typedef struct {
     char layout[96];    // the path of the archive's first layout, "" without one
     char missing[64];   // with result -2: the texture a prompt name would be swapped to, which the archive lacks
+    int redrawn;        // of the names, those whose texture was redrawn because the archive lacks the other letter's
 } PadPromptsResult;
 
+// The game's four letters at 52x70 (icon_key_a_52px_00^t and b, x, y): as stored, and as brightness.
+#define PAD_PROMPTS_ICON_W 52
+#define PAD_PROMPTS_ICON_H 70
+#define PAD_PROMPTS_ICON_SIZE 8192
+typedef struct {
+    uint32_t gobs;   // log2 of the stored images' block height
+    uint8_t data[4][PAD_PROMPTS_ICON_SIZE];
+    uint8_t px[4][PAD_PROMPTS_ICON_W * PAD_PROMPTS_ICON_H];
+} PadPromptsIcons;
+
+// Fills icons from the archive at b (n bytes). 1 when it has all four letters, else 0 and icons is not to be used.
+int pad_prompts_icons(const uint8_t *b, uint64_t n, PadPromptsIcons *icons);
+
 // Swaps (apply 1) or counts (apply 0) the prompt texture names in every layout and animation of the SARC archive at b
-// (n bytes), nested archives included. Names are only touched in the parsed name lists, by exact prefix, and only when
-// the archive's image sheets have every swapped name. Returns the number of names, 0 for an archive without them, -1
-// when anything in it does not parse, -2 when a sheet lacks a swapped name; then nothing was changed. res may be NULL.
-int pad_prompts_rename(uint8_t *b, uint64_t n, int apply, PadPromptsResult *res);
+// (n bytes), nested archives included. Names are only touched in the parsed name lists, by exact prefix, when the
+// archive's image sheets have the swapped name. A name without it keeps its name, and its texture is redrawn with the
+// other letter from icons, provided it is the game's own image of its letter (so not a mod's art, nor one redrawn
+// before). Returns the number of names, 0 for an archive without them, -1 when anything in it does not parse, -2 when
+// a swapped name is missing and its texture can't be redrawn (always with icons NULL); then nothing was changed. res
+// may be NULL.
+int pad_prompts_rename(uint8_t *b, uint64_t n, int apply, const PadPromptsIcons *icons, PadPromptsResult *res);

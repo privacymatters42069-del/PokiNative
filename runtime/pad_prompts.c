@@ -37,6 +37,7 @@ int pad_prompts_decide(int style, int present, int layout, int south, int east) 
 typedef struct {
     uint32_t at[MAX_NAMES], len[MAX_NAMES];   // prompt names in the lists: start and length
     uint32_t tex[MAX_TEXTURES], tex_len[MAX_TEXTURES];   // texture names in the image sheets
+    uint32_t brti[MAX_TEXTURES], sheet[MAX_TEXTURES], sheet_len[MAX_TEXTURES];   // each texture's BRTI block and sheet
     int n, ntex;
     PadPromptsResult *res;
 } Found;
@@ -105,6 +106,8 @@ static int image_sheet(const uint8_t *b, uint64_t base, uint64_t n, Found *f) {
         uint64_t name = rd64(b, brti + 0x60);
         if (name > n || n - name < 2 || rd16(b, name) > n - name - 2) return -1;
         if (f->ntex == MAX_TEXTURES) return -1;
+        f->brti[f->ntex] = (uint32_t)(base + brti), f->sheet[f->ntex] = (uint32_t)base;
+        f->sheet_len[f->ntex] = (uint32_t)n;
         f->tex[f->ntex] = (uint32_t)(base + name + 2), f->tex_len[f->ntex++] = rd16(b, name);
     }
     return 0;
@@ -141,26 +144,185 @@ static int archive(const uint8_t *b, uint64_t base, uint64_t n, int depth, Found
     return 0;
 }
 
-// 1 when an image sheet of the archive has a texture named like the prompt name at `at` with the other letter.
+// 1 when texture t of the sheets is named like the prompt name at `at`, but with this letter.
+static int named(const uint8_t *b, const Found *f, int t, uint32_t at, uint32_t len, uint8_t letter) {
+    const uint8_t *s = b + f->tex[t];
+    return f->tex_len[t] == len && !memcmp(s, b + at, LETTER) && s[LETTER] == letter &&
+           !memcmp(s + LETTER + 1, b + at + LETTER + 1, len - LETTER - 1);
+}
+
 static int has_partner(const uint8_t *b, const Found *f, uint32_t at, uint32_t len) {
-    for (int t = 0; t < f->ntex; t++) {
-        const uint8_t *s = b + f->tex[t];
-        if (f->tex_len[t] == len && !memcmp(s, b + at, LETTER) && s[LETTER] == partner(b[at + LETTER]) &&
-            !memcmp(s + LETTER + 1, b + at + LETTER + 1, len - LETTER - 1))
-            return 1;
-    }
+    for (int t = 0; t < f->ntex; t++)
+        if (named(b, f, t, at, len, partner(b[at + LETTER]))) return 1;
     return 0;
 }
 
-int pad_prompts_rename(uint8_t *b, uint64_t n, int apply, PadPromptsResult *res) {
+// ---- pixels: a prompt texture without its partner in the archive gets the partner's letter drawn into it.
+// The game's prompt images are BC4 ("^s": the letter cut out of a white disc) or BC5 ("^t": the letter in the first
+// channel, the disc in the second), one mip level, block-linear (rows of 64x8 byte GOBs, 1 << gobs high).
+#define FMT_BC4 0x1d01
+#define FMT_BC5 0x1e01
+#define MAX_SIDE 64   // of a texture that is redrawn
+
+typedef struct { uint32_t w, h, format, gobs, size; uint64_t data; } Image;
+
+// Texture t's image, when it is one of the kind above and lies inside its sheet.
+static int image_of(const uint8_t *b, const Found *f, int t, Image *im) {
+    const uint8_t *s = b + f->sheet[t], *r = b + f->brti[t];
+    uint64_t n = f->sheet_len[t], brti = f->brti[t] - f->sheet[t];
+    if (n - brti < 0x78) return 0;
+    // tile mode 0 (block-linear), 1 mip level, 1 sample; depth 1, 1 layer
+    if (rd16(r, 0x12) || rd16(r, 0x16) != 1 || rd32(r, 0x18) != 1 || rd32(r, 0x2C) != 1 || rd32(r, 0x30) != 1) return 0;
+    im->format = rd32(r, 0x1C), im->w = rd32(r, 0x24), im->h = rd32(r, 0x28), im->gobs = rd32(r, 0x34);
+    im->size = rd32(r, 0x50);
+    if ((im->format != FMT_BC4 && im->format != FMT_BC5) || !im->w || !im->h || im->w > MAX_SIDE ||
+        im->h > PAD_PROMPTS_ICON_H || im->gobs > 5)
+        return 0;
+    uint64_t mips = rd64(r, 0x70);   // the offsets of its mip levels
+    if (mips > n || n - mips < 8) return 0;
+    uint64_t data = rd64(s, mips);
+    if (data > n || n - data < im->size) return 0;
+    uint32_t row = (im->w + 3) / 4 * (im->format == FMT_BC4 ? 8 : 16), lines = 8u << im->gobs;
+    uint32_t need = (row + 63) / 64 * 64 * (((im->h + 3) / 4 + lines - 1) / lines * lines);
+    if (im->size < need) return 0;
+    im->data = f->sheet[t] + data;
+    return 1;
+}
+
+// Offset of byte column x, block row y of a block-linear image.
+static uint32_t tiled(const Image *im, uint32_t x, uint32_t y) {
+    uint32_t row = ((im->w + 3) / 4 * (im->format == FMT_BC4 ? 8 : 16) + 63) / 64, lines = 8u << im->gobs;
+    uint32_t gob = (y / lines * row + x / 64) * (lines / 8) + y % lines / 8;
+    return gob * 512 + ((x & 0x20) << 3 | (y & 6) << 5 | (x & 0x10) << 1 | (y & 1) << 4 | (x & 0xF));
+}
+
+static void bc4_read(const uint8_t *b, uint8_t px[16]) {
+    int a = b[0], c = b[1], pal[8] = {a, c, 0, 0, 0, 0, 0, 255};
+    for (int i = 1; i < (a > c ? 7 : 5); i++) pal[i + 1] = a > c ? (a * (7 - i) + c * i) / 7 : (a * (5 - i) + c * i) / 5;
+    uint64_t bits = rd64(b, 0) >> 16;
+    for (int i = 0; i < 16; i++) px[i] = (uint8_t)pal[bits >> 3 * i & 7];
+}
+
+static void bc4_write(uint8_t *b, const uint8_t px[16]) {
+    int hi = 0, lo = 255;
+    for (int i = 0; i < 16; i++) hi = px[i] > hi ? px[i] : hi, lo = px[i] < lo ? px[i] : lo;
+    uint64_t bits = 0;
+    for (int i = 0; i < 16 && hi > lo; i++) {
+        int k = ((hi - px[i]) * 7 + (hi - lo) / 2) / (hi - lo);   // 0: hi .. 7: lo
+        bits |= (uint64_t)(k == 0 ? 0 : k == 7 ? 1 : k + 1) << 3 * i;
+    }
+    bits = bits << 16 | (uint64_t)lo << 8 | (uint64_t)hi;
+    for (int i = 0; i < 8; i++) b[i] = (uint8_t)(bits >> 8 * i);
+}
+
+static int letter_index(uint8_t c) { return c == 'a' ? 0 : c == 'b' ? 1 : c == 'x' ? 2 : 3; }
+
+int pad_prompts_icons(const uint8_t *b, uint64_t n, PadPromptsIcons *icons) {
+    static const char name[] = PREFIX "a_52px_00^t";
+    Found f;
+    PadPromptsResult own;
+    f.n = f.ntex = 0, f.res = &own;
+    memset(&own, 0, sizeof own);
+    if (!b || n > UINT32_MAX || archive(b, 0, n, 0, &f) < 0) return 0;
+    int have = 0;
+    for (int t = 0; t < f.ntex; t++) {
+        const uint8_t *s = b + f.tex[t];
+        Image im;
+        if (f.tex_len[t] != sizeof name - 1 || memcmp(s, name, LETTER) || !partner(s[LETTER]) ||
+            memcmp(s + LETTER + 1, name + LETTER + 1, sizeof name - 1 - LETTER - 1))
+            continue;
+        if (!image_of(b, &f, t, &im) || im.format != FMT_BC5 || im.w != PAD_PROMPTS_ICON_W ||
+            im.h != PAD_PROMPTS_ICON_H || im.size != PAD_PROMPTS_ICON_SIZE)
+            return 0;
+        int l = letter_index(s[LETTER]);
+        icons->gobs = im.gobs;
+        memcpy(icons->data[l], b + im.data, im.size);
+        for (uint32_t y = 0; y < im.h; y += 4)
+            for (uint32_t x = 0; x < im.w; x += 4) {
+                const uint8_t *block = b + im.data + tiled(&im, x * 4, y / 4);
+                uint8_t letter[16], disc[16];
+                bc4_read(block, letter), bc4_read(block + 8, disc);
+                for (uint32_t i = 0; i < 16; i++)
+                    if (x + i % 4 < im.w && y + i / 4 < im.h)
+                        icons->px[l][(y + i / 4) * im.w + x + i % 4] = (uint8_t)(letter[i] * disc[i] / 255);
+            }
+        have |= 1 << l;
+    }
+    return have == 15;
+}
+
+// Pixel (x, y) of letter l drawn side pixels wide: the disc and its margin take 53 pixels of the 52x70 image, whose
+// middle is (26, 35), in every size the game has (32, 40). Bilinear, in 1/256 pixels.
+static uint8_t letter_at(const PadPromptsIcons *icons, int l, int side, int x, int y) {
+    int u = (2 * x + 1 - side) * 53 * 128 / side + 26 * 256 - 128, v = (2 * y + 1 - side) * 53 * 128 / side + 35 * 256 - 128;
+    int umax = (PAD_PROMPTS_ICON_W - 1) * 256 - 1, vmax = (PAD_PROMPTS_ICON_H - 1) * 256 - 1;
+    u = u < 0 ? 0 : u > umax ? umax : u, v = v < 0 ? 0 : v > vmax ? vmax : v;
+    const uint8_t *p = icons->px[l] + v / 256 * PAD_PROMPTS_ICON_W + u / 256, *q = p + PAD_PROMPTS_ICON_W;
+    int fu = u & 255, fv = v & 255;
+    return (uint8_t)(((p[0] * (256 - fu) + p[1] * fu) * (256 - fv) + (q[0] * (256 - fu) + q[1] * fu) * fv) >> 16);
+}
+
+// Can texture t, which shows letter l, be redrawn: it is the game's own image of that letter, exactly (the size kept
+// in icons) or closely (a square one: a mean difference up to 10 of 255 from letter l drawn that size; the game's own
+// differ by 3 to 4, another letter by 17 or more). Anything else, such as a mod's own art, is not touched.
+static int can_redraw(const uint8_t *b, const PadPromptsIcons *icons, const Image *im, int l) {
+    if (im->format == FMT_BC5)
+        return im->w == PAD_PROMPTS_ICON_W && im->h == PAD_PROMPTS_ICON_H && im->size == PAD_PROMPTS_ICON_SIZE &&
+               im->gobs == icons->gobs && !memcmp(b + im->data, icons->data[l], im->size);
+    if (im->w != im->h || im->w < 16 || im->w % 4) return 0;
+    uint32_t diff = 0;
+    for (uint32_t y = 0; y < im->h; y += 4)
+        for (uint32_t x = 0; x < im->w; x += 4) {
+            uint8_t px[16];
+            bc4_read(b + im->data + tiled(im, x * 2, y / 4), px);
+            for (uint32_t i = 0; i < 16; i++) {
+                int d = px[i] - letter_at(icons, l, (int)im->w, (int)(x + i % 4), (int)(y + i / 4));
+                diff += (uint32_t)(d < 0 ? -d : d);
+            }
+        }
+    return diff <= 10 * im->w * im->h;
+}
+
+static void redraw(uint8_t *b, const PadPromptsIcons *icons, const Image *im, int l) {
+    if (im->format == FMT_BC5) {
+        memcpy(b + im->data, icons->data[l], im->size);
+        return;
+    }
+    for (uint32_t y = 0; y < im->h; y += 4)
+        for (uint32_t x = 0; x < im->w; x += 4) {
+            uint8_t px[16];
+            for (uint32_t i = 0; i < 16; i++)
+                px[i] = letter_at(icons, l, (int)im->w, (int)(x + i % 4), (int)(y + i / 4));
+            bc4_write(b + im->data + tiled(im, x * 2, y / 4), px);
+        }
+}
+
+// For the prompt name at `at`, whose partner the archive lacks: every texture of that name redrawn with the partner's
+// letter (apply 1) or checked (apply 0). The number of textures, 0 when there is none or one can't be redrawn.
+static int redraw_all(uint8_t *b, const Found *f, const PadPromptsIcons *icons, uint32_t at, uint32_t len, int apply) {
+    int count = 0;
+    uint8_t letter = b[at + LETTER];
+    for (int t = 0; icons && t < f->ntex; t++) {
+        Image im;
+        if (!named(b, f, t, at, len, letter)) continue;
+        if (!image_of(b, f, t, &im) || (!apply && !can_redraw(b, icons, &im, letter_index(letter)))) return 0;
+        if (apply) redraw(b, icons, &im, letter_index(partner(letter)));
+        count++;
+    }
+    return count;
+}
+
+int pad_prompts_rename(uint8_t *b, uint64_t n, int apply, const PadPromptsIcons *icons, PadPromptsResult *res) {
     Found f;
     f.n = f.ntex = 0;
     PadPromptsResult own;
     f.res = res ? res : &own;
     memset(f.res, 0, sizeof *f.res);
     if (!b || n > UINT32_MAX || archive(b, 0, n, 0, &f) < 0) return -1;
-    for (int i = 0; i < f.n; i++)
-        if (!has_partner(b, &f, f.at[i], f.len[i])) {
+    uint8_t alone[MAX_NAMES];   // names whose partner the archive lacks: their texture is redrawn instead
+    for (int i = 0; i < f.n; i++) {
+        alone[i] = !has_partner(b, &f, f.at[i], f.len[i]);
+        if (alone[i] && !redraw_all(b, &f, icons, f.at[i], f.len[i], 0)) {
             size_t k = 0;
             for (; k + 1 < sizeof f.res->missing && k < f.len[i]; k++) {
                 uint8_t c = b[f.at[i] + k];
@@ -168,9 +330,14 @@ int pad_prompts_rename(uint8_t *b, uint64_t n, int apply, PadPromptsResult *res)
             }
             f.res->missing[k] = 0;
             if (k > LETTER) f.res->missing[LETTER] = (char)partner(b[f.at[i] + LETTER]);
+            f.res->redrawn = 0;
             return -2;
         }
-    if (apply)
-        for (int i = 0; i < f.n; i++) b[f.at[i] + LETTER] = partner(b[f.at[i] + LETTER]);
+        f.res->redrawn += alone[i];
+    }
+    for (int i = 0; apply && i < f.n; i++) {
+        if (alone[i]) redraw_all(b, &f, icons, f.at[i], f.len[i], 1);
+        else b[f.at[i] + LETTER] = partner(b[f.at[i] + LETTER]);
+    }
     return f.n;
 }

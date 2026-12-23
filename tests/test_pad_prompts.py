@@ -1,13 +1,17 @@
 """Check the button prompts that follow the controller (runtime/pad_prompts.c) without game files.
 
-Compiles runtime/pad_prompts.c on its own with a small C harness (clang, or the compiler in $CC) and checks:
+Compiles runtime/pad_prompts.c and runtime/trpfs.c on their own with a small C harness (clang, or the compiler in $CC) and checks:
 - which pad_prompts value, layout and controller swap the prompts (every combination), and the choice from what
   input.c reports (no controller, a layout not picked yet);
 - that the A/B and X/Y prompt texture names are swapped only in the name lists of layouts (txl1) and animations (pai1),
   nested archives included, while every other byte of the archive stays as it was;
 - that the swap happens only when the archive's image sheets have every texture a name is swapped to;
+- that a texture whose partner the archive lacks is redrawn with the partner's letter from the four letters of another
+  archive, only when it is the game's own image of its letter, and that otherwise nothing in the archive changes;
+- that the file with those letters is found in tables like data.trpfd's and data.trpfs's, damaged ones included;
 - that a damaged archive or table is left exactly as it was, and an archive without prompts is unchanged.
-The archives are made here (SARC with FLYT, FLAN and other files laid out as the Switch UI files are); no game bytes.
+The archives are made here (SARC with FLYT, FLAN and other files laid out as the Switch UI files are) and the letters
+are simple shapes; no game bytes.
 
   python tests/test_pad_prompts.py
 """
@@ -23,12 +27,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # swap STYLE LAYOUT LABEL and decide STYLE PRESENT LAYOUT SOUTH EAST: print the choice.
-# rename IN OUT APPLY: prints "<result>|<first layout name>|<missing texture>" and writes OUT.
+# rename IN OUT APPLY [ICONS]: prints "<result>|<first layout name>|<missing texture>|<redrawn>" and writes OUT; ICONS is
+# the archive the four letters come from ("no icons" when it lacks them).
+# find TRPFD TABLE PACK PATH: prints "<offset> <pack size> <packed size> <unpacked size> <packed bytes in hex>" or "none".
 HARNESS = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "pad_prompts.h"
+#include "trpfs.h"
+static unsigned char *load(const char *path, size_t *n) {   // an allocation of just that size, for the sanitizer
+    FILE *f = fopen(path, "rb");
+    fseek(f, 0, SEEK_END);
+    *n = (size_t)ftell(f);
+    rewind(f);
+    unsigned char *b = malloc(*n ? *n : 1);
+    if (fread(b, 1, *n, f) != *n) exit(3);
+    fclose(f);
+    return b;
+}
 int main(int argc, char **argv) {
     if (argc == 5 && !strcmp(argv[1], "swap")) {
         printf("%d\n", pad_prompts_swap(pad_prompts_style(argv[2]), atoi(argv[3]), atoi(argv[4])));
@@ -39,17 +56,34 @@ int main(int argc, char **argv) {
                                           atoi(argv[6])));
         return 0;
     }
-    if (argc != 5 || strcmp(argv[1], "rename")) return 2;
-    FILE *f = fopen(argv[2], "rb");
-    static unsigned char b[64 << 20];
-    size_t n = fread(b, 1, sizeof b, f);
-    fclose(f);
+    if (argc == 6 && !strcmp(argv[1], "find")) {
+        size_t n[3];
+        unsigned char *b[3];
+        for (int i = 0; i < 3; i++) b[i] = load(argv[2 + i], &n[i]);
+        uint64_t file = trpfs_hash(argv[5]), pack, size, at, packed, unpacked;
+        const uint8_t *data;
+        if (!trpfs_find(b[0], n[0], file, &pack, &size) || !trpfs_pack_offset(b[1], n[1], pack, &at) ||
+            !trpfs_packed_file(b[2], n[2], file, &data, &packed, &unpacked)) {
+            puts("none");
+            return 0;
+        }
+        printf("%d %d %d %d ", (int)at, (int)size, (int)packed, (int)unpacked);
+        for (uint64_t i = 0; i < packed; i++) printf("%02x", data[i]);
+        puts("");
+        return 0;
+    }
+    if (argc < 5 || strcmp(argv[1], "rename")) return 2;
+    size_t n, icons_n;
+    unsigned char *b = load(argv[2], &n);
+    static PadPromptsIcons icons;
+    int have = argc > 5 && pad_prompts_icons(load(argv[5], &icons_n), icons_n, &icons);
+    if (argc > 5 && !have) return puts("no icons"), 0;
     PadPromptsResult res;
-    int r = pad_prompts_rename(b, n, atoi(argv[4]), &res);
-    f = fopen(argv[3], "wb");
+    int r = pad_prompts_rename(b, n, atoi(argv[4]), have ? &icons : NULL, &res);
+    FILE *f = fopen(argv[3], "wb");
     fwrite(b, 1, n, f);
     fclose(f);
-    printf("%d|%s|%s\n", r, res.layout, res.missing);
+    printf("%d|%s|%s|%d\n", r, res.layout, res.missing, res.redrawn);
     return 0;
 }
 '''
@@ -160,6 +194,156 @@ def bntx(textures):
 SHEET = bntx([b'dummy_white^d'] + PROMPTS + [b'icon_key_lr_52px_00^t'])   # the image sheet: must stay as it is
 
 
+BC4, BC5 = 0x1d01, 0x1e01
+
+
+def tiled(row, lines, x, y):
+    """Offset of byte x of block row y in a block-linear image of row GOBs a row, blocks of lines lines."""
+    gob = (y // lines * row + x // 64) * (lines // 8) + y % lines // 8
+    return gob * 512 + ((x & 0x20) << 3 | (y & 6) << 5 | (x & 0x10) << 1 | (y & 1) << 4 | (x & 15))
+
+
+def bc4_block(px):
+    hi, lo = max(px), min(px)
+    bits = 0
+    for i, v in enumerate(px):
+        k = round((hi - v) * 7 / (hi - lo)) if hi > lo else 0
+        bits |= (0 if k == 0 else 1 if k == 7 else k + 1) << 3 * i
+    return bytes([hi, lo]) + bits.to_bytes(6, 'little')
+
+
+def bc4_pixels(b):
+    a, c = b[0], b[1]
+    pal = [a, c] + ([(a * (7 - i) + c * i) // 7 for i in range(1, 7)] if a > c else
+                    [(a * (5 - i) + c * i) // 5 for i in range(1, 5)] + [0, 255])
+    bits = int.from_bytes(b[2:8], 'little')
+    return [pal[bits >> 3 * i & 7] for i in range(16)]
+
+
+def layout_of(w, fmt, gobs):
+    block = 8 if fmt == BC4 else 16
+    return block, ((w + 3) // 4 * block + 63) // 64, 8 << gobs
+
+
+def encode(w, h, fmt, gobs, channels):
+    """Stored bytes of an image: channels are functions (x, y) -> 0..255."""
+    block, row, lines = layout_of(w, fmt, gobs)
+    out = bytearray(row * 64 * lines * (((h + 3) // 4 + lines - 1) // lines))
+    for y in range(0, h, 4):
+        for x in range(0, w, 4):
+            at = tiled(row, lines, x // 4 * block, y // 4)
+            out[at:at + block] = b''.join(bc4_block([c(x + i % 4, y + i // 4) for i in range(16)]) for c in channels)
+    return bytes(out)
+
+
+def pixels(data, w, h, gobs):
+    """A BC4 image's pixels, row by row."""
+    _, row, lines = layout_of(w, BC4, gobs)
+    out = [0] * (w * h)
+    for y in range(0, h, 4):
+        for x in range(0, w, 4):
+            at = tiled(row, lines, x // 4 * 8, y // 4)
+            for i, v in enumerate(bc4_pixels(data[at:at + 8])):
+                out[(y + i // 4) * w + x + i % 4] = v
+    return out
+
+
+# A stand-in for each letter: a black bar on the disc, somewhere else for each. u, v: from the disc's middle, its
+# radius (25 of the 52 pixels) 1.
+BARS = {'a': (-.6, -.5, .6, -.1), 'b': (-.6, .1, .6, .5), 'x': (-.5, -.6, -.1, .6), 'y': (.1, -.6, .5, .6)}
+
+
+def shade(test, x, y):
+    """0..255: how much of pixel (x, y) test covers."""
+    return sum(test(x + (i + .5) / 4, y + (j + .5) / 4) for i in range(4) for j in range(4)) * 255 // 16
+
+
+def in_bar(letter, u, v):
+    x0, y0, x1, y1 = BARS[letter]
+    return x0 <= u <= x1 and y0 <= v <= y1
+
+
+def big_icon(letter):   # 52x70, "^t": letter, disc
+    def uv(x, y):
+        return (x - 26) / 25, (y - 35) / 25
+    return 52, 70, BC5, 1, encode(52, 70, BC5, 1, [
+        lambda x, y: shade(lambda p, q: not in_bar(letter, *uv(p, q)), x, y),
+        lambda x, y: shade(lambda p, q: sum(c * c for c in uv(p, q)) <= 1, x, y)])
+
+
+def small_icon(letter, side, gobs=0):   # "^s": both in one
+    def inside(x, y):
+        u, v = (x - side / 2) * 53 / side / 25, (y - side / 2) * 53 / side / 25
+        return u * u + v * v <= 1 and not in_bar(letter, u, v)
+    return side, side, BC4, gobs, encode(side, side, BC4, gobs, [lambda x, y: shade(inside, x, y)])
+
+
+def image_sheet(images):
+    """An image sheet with pixels: images {name: (width, height, format, block height, stored bytes)}; as bntx(), with
+    each texture's fields, and the offset of its data in a table of one mip level after the names."""
+    out = bytearray(bntx(list(images)))
+    for i, (w, h, fmt, gobs, data) in enumerate(images.values()):
+        brti = 0x40 + 8 * len(images) + 0x80 * i
+        out += b'\0' * (-len(out) % 8)
+        mips = len(out)
+        out += b'\0' * 8
+        out += b'\0' * (-len(out) % 512)
+        struct.pack_into('<Q', out, mips, len(out))
+        struct.pack_into('<HHHII', out, brti + 0x12, 0, 0, 1, 1, fmt)
+        struct.pack_into('<IIIII', out, brti + 0x24, w, h, 1, 1, gobs)
+        struct.pack_into('<I', out, brti + 0x50, len(data))
+        struct.pack_into('<Q', out, brti + 0x70, mips)
+        out += data
+    return bytes(out)
+
+
+def flatbuffer(fields):
+    """A FlatBuffers table at the start of a buffer: fields are None (left out), ('q', int), ('b', int), or lists: of
+    ints ('Q' vector), bytes (vector of strings) or nested field lists (vector of tables), or bytes (byte vector)."""
+    out = bytearray(4)
+
+    def put_table(fields):
+        vt = len(out)
+        out.extend(struct.pack('<HH', 4 + 2 * len(fields), 4 + 8 * len(fields)) + b'\0' * 2 * len(fields))
+        at = len(out)
+        out.extend(struct.pack('<i', at - vt) + b'\0' * 8 * len(fields))
+        for i, v in enumerate(fields):
+            slot = at + 4 + 8 * i
+            if v is None:
+                continue
+            struct.pack_into('<H', out, vt + 4 + 2 * i, slot - at)
+            if isinstance(v, tuple):
+                struct.pack_into('<' + v[0], out, slot, v[1])
+                continue
+            struct.pack_into('<I', out, slot, len(out) - slot)
+            out.extend(struct.pack('<I', len(v)))
+            if isinstance(v, bytes):
+                out.extend(v)
+            elif all(isinstance(e, int) for e in v):
+                out.extend(struct.pack(f'<{len(v)}Q', *v))
+            else:
+                first = len(out)
+                out.extend(b'\0' * 4 * len(v))
+                for k, e in enumerate(v):
+                    if isinstance(e, bytes):
+                        to = len(out)
+                        out.extend(struct.pack('<I', len(e)) + e)
+                    else:
+                        to = put_table(e)
+                    struct.pack_into('<I', out, first + 4 * k, to - first - 4 * k)
+        return at
+
+    struct.pack_into('<I', out, 0, put_table(fields))
+    return bytes(out)
+
+
+def fnv1a64(data):
+    h = 0xCBF29CE484222645
+    for b in data:
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
 def swapped(name):
     return name[:9] + {b'a': b'b', b'b': b'a', b'x': b'y', b'y': b'x'}[name[9:10]] + name[10:]
 
@@ -170,7 +354,8 @@ def main():
         exe = work / ('harness.exe' if os.name == 'nt' else 'harness')
         (work / 'harness.c').write_text(HARNESS)
         subprocess.run([compiler(), '-std=c11', '-O1', '-Wall', '-Werror', '-I', str(ROOT / 'runtime'), '-o', str(exe),
-                        str(work / 'harness.c'), str(ROOT / 'runtime' / 'pad_prompts.c')], check=True)
+                        str(work / 'harness.c'), str(ROOT / 'runtime' / 'pad_prompts.c'),
+                        str(ROOT / 'runtime' / 'trpfs.c')], check=True)
         fails = []
 
         def check(ok, what):
@@ -198,12 +383,21 @@ def main():
                                      capture_output=True, text=True, check=True).stdout.strip()
                 check(got == str(want), f'decide {style!r} present {present} layout {layout}: {got}, want {want}')
 
-        def rename(blob, apply=1, missing=False):
+        def run_rename(blob, apply, icons):
             src, dst = work / 'in.bin', work / 'out.bin'
             src.write_bytes(blob)
-            r, layout, miss = subprocess.run([str(exe), 'rename', str(src), str(dst), str(apply)], capture_output=True,
-                                             text=True, check=True).stdout.rstrip('\n').split('|')
-            return (int(r), layout, dst.read_bytes()) + ((miss,) if missing else ())
+            args = []
+            if icons is not None:
+                args = [str(work / 'icons.bin')]
+                (work / 'icons.bin').write_bytes(icons)
+            out = subprocess.run([str(exe), 'rename', str(src), str(dst), str(apply)] + args, capture_output=True,
+                                 text=True, check=True).stdout.rstrip('\n')
+            return out, dst.read_bytes()
+
+        def rename(blob, apply=1, missing=False):
+            line, out = run_rename(blob, apply, None)
+            r, layout, miss, _ = line.split('|')
+            return (int(r), layout, out) + ((miss,) if missing else ())
 
         # A HUD-like archive: the layout names one prompt, the animation all four and others, the sheet has them too;
         # a nested archive has a layout of its own.
@@ -248,6 +442,121 @@ def main():
             blob = sarc(files)
             r, _, out, m = rename(blob, missing=True)
             check(r == -2 and out == blob and m == miss.decode(), f'{what}: {r} {m!r}, changed {out != blob}')
+
+        # With the four letters of another archive, a texture whose partner is missing is redrawn instead.
+        letters = {f'icon_key_{c}_52px_00^t'.encode(): big_icon(c) for c in 'abxy'}
+        icons = sarc([('blyt/hud.bflyt', flyt(PROMPTS)), ('timg/t.bntx', image_sheet(letters))])
+
+        def redraw(blob, apply=1, source=icons):
+            line, out = run_rename(blob, apply, source)
+            r, _, miss, redrawn = line.split('|')
+            return int(r), int(redrawn), miss, out
+
+        def lone(name, image, more=()):   # an archive that shows one letter and has no other; more: sheet textures
+            return sarc([('blyt/top.bflyt', flyt([name, b'common_bg_00^d'])), ('anim/top.bflan', flan([name])),
+                         ('timg/t.bntx', image_sheet(dict([(b'other_00^s', small_icon('a', 24)), (name, image), *more])))])
+
+        def difference(p, q):
+            return sum(abs(a - b) for a, b in zip(p, q)) / len(p)
+
+        for letter in 'abxy':
+            other = swapped(b'icon_key_' + letter.encode()).decode()[9]
+            for side, gobs in ((32, 0), (40, 0), (40, 1), (64, 2)):
+                name, own = f'icon_key_{letter}_{side}px_00^s'.encode(), small_icon(letter, side, gobs)
+                blob = lone(name, own)
+                r, n, _, out = redraw(blob)
+                at = blob.index(own[4])
+                end = at + len(own[4])
+                what = f'only {letter}, {side} pixels, blocks of {1 << gobs}'
+                check((r, n) == (2, 2), f'{what}: {r} names, {n} redrawn, want 2 and 2')
+                check(out[:at] == blob[:at] and out[end:] == blob[end:], f'{what}: only the image changed')
+                got = pixels(out[at:end], side, side, gobs)
+                right = difference(got, pixels(small_icon(other, side, gobs)[4], side, side, gobs))
+                wrong = difference(got, pixels(own[4], side, side, gobs))
+                check(right < 6 < 15 < wrong, f'{what}: differs by {right:.1f} from {other}, {wrong:.1f} from {letter}')
+                r, n, miss, again = redraw(out)
+                check(r == -2 and n == 0 and again == out, f'{what}: a second time changes nothing ({r})')
+                r, n, _, same = redraw(blob, 0)
+                check((r, n) == (2, 2) and same == blob, f'{what}: counting changes nothing')
+            name = f'icon_key_{letter}_52px_00^t'.encode()
+            r, n, _, out = redraw(lone(name, big_icon(letter)))
+            check((r, n) == (2, 2) and out == lone(name, big_icon(other)), f'only {letter}, 52x70: the other image, exactly')
+
+        # One archive with a full set and a lone letter (as the map's frame has): names swapped, the lone one redrawn.
+        full = {f'icon_key_{c}_32px_00^s'.encode(): small_icon(c, 32) for c in 'abxy'}
+        lone_y = b'icon_key_y_00^s'
+        names = [*full, lone_y]
+        mixed = sarc([('blyt/f.bflyt', flyt(names)), ('timg/t.bntx', image_sheet({**full, lone_y: small_icon('y', 32)}))])
+        r, n, _, out = redraw(mixed)
+        want = sarc([('blyt/f.bflyt', flyt([swapped(x) for x in full] + [lone_y])),
+                     ('timg/t.bntx', image_sheet({**full, lone_y: small_icon('y', 32)}))])
+        at = want.rindex(small_icon('y', 32)[4])
+        check((r, n) == (5, 1) and out[:at] == want[:at] and out[at + 512:] == want[at + 512:] and out[at:] != want[at:],
+              f'full set and a lone letter: {r} names, {n} redrawn')
+
+        # A texture that is not the game's image of its letter, or not one that can be redrawn: nothing changes, also
+        # not another lone letter of the same archive that could be.
+        art = small_icon('x', 40)
+        flat = (40, 40, BC4, 0, encode(40, 40, BC4, 0, [lambda x, y: 128]))
+        short = small_icon('a', 40)
+        for what, image in (('another letter', art), ('no letter', flat), ('another format', (40, 40, 0x1c01, 0, art[4])),
+                            ('image too small for its size', short[:4] + (short[4][:1024],)),
+                            ('not square', (40, 32, BC4, 0, small_icon('a', 40)[4])),
+                            ('no pixels', (0, 0, BC4, 0, b'')), ('blocks too high', (40, 40, BC4, 9, short[4])),
+                            ('too large', small_icon('a', 80))):
+            name, x = b'icon_key_a_40px_00^s', b'icon_key_x_40px_00^s'
+            blob = sarc([('blyt/t.bflyt', flyt([x, name])),
+                         ('timg/t.bntx', image_sheet({x: small_icon('x', 40), name: image}))])
+            r, n, miss, out = redraw(blob)
+            check((r, n) == (-2, 0) and out == blob and miss == 'icon_key_b_40px_00^s', f'{what}: {r} {n} {miss!r}')
+        blob = lone(b'icon_key_a_40px_00^s', small_icon('a', 40))
+        sheet_at = blob.index(b'BNTX')
+        for what, field, value in (('data past the sheet', None, 1 << 40), ('mip table past the sheet', 0x70, len(blob))):
+            bad = bytearray(blob)
+            brti = blob.index(b'BRTI', blob.index(b'BRTI') + 4)
+            at = brti + 0x70 if field else sheet_at + struct.unpack_from('<Q', blob, brti + 0x70)[0]
+            struct.pack_into('<Q', bad, at, value)
+            r, _, _, out = redraw(bytes(bad))
+            check(r == -2 and out == bad, f'{what}: {r}')
+
+        # Where the letters come from: all four, at their size and format.
+        for what, source in (('no archive', b''), ('three letters', {k: v for k, v in letters.items() if b'_b_' not in k}),
+                             ('another size', {**letters, PROMPTS[1]: (52, 52) + big_icon('b')[2:]}),
+                             ('another format', {**letters, PROMPTS[1]: small_icon('b', 40)})):
+            if source:
+                source = sarc([('timg/t.bntx', image_sheet(source))])
+            check(run_rename(blob, 1, source)[0] == 'no icons', f'letters from {what}: accepted')
+
+        # Finding the file: tables like data.trpfd (file hashes, pack names, each file's pack, each pack's size),
+        # the one of data.trpfs (pack hashes, offsets) and a pack (file hashes, files).
+        path = 'appli/data/x/x_00.arc'
+        file, packs = fnv1a64(path.encode()), [b'arc/one.trpak', b'arc/two.trpak']
+        member = [None, ('b', 3), None, ('q', 5000), b'packed bytes']
+        for which in (0, 1):
+            trpfd = flatbuffer([[7, file, 9], packs, [[None], [('q', which) if which else None], [None]],
+                                [[('q', 100), ('q', 1)], [('q', 200), ('q', 3)]]])
+            table = flatbuffer([[fnv1a64(p) for p in reversed(packs)], [3000, 4000]])
+            pack = flatbuffer([[1, file], [[None], member]])
+
+            def find(a=trpfd, b=table, c=pack, path=path):
+                files = []
+                for i, blob in enumerate((a, b, c)):
+                    files.append(work / f'table{i}.bin')
+                    files[-1].write_bytes(blob)
+                return subprocess.run([str(exe), 'find', *map(str, files), path], capture_output=True, text=True,
+                                      check=True).stdout.strip()
+
+            want = f'{(4000, 3000)[which]} {(100, 200)[which]} 12 5000 {b"packed bytes".hex()}'
+            check(find() == want, f'file in pack {which}: {find()}, want {want}')
+        check(find(path='appli/data/x/x_01.arc') == 'none', 'a file that is not there')
+        check(find(c=flatbuffer([[1, file], [[None], [None, ('b', -1), *member[2:]]]])) == 'none', 'a file stored unpacked')
+        for i, blob in enumerate((trpfd, table, pack)):
+            for cut in range(0, len(blob), 7):   # cut short, or a run of bytes overwritten: an answer or none, no crash
+                parts = [trpfd, table, pack]
+                parts[i] = blob[:cut]
+                find(*parts)
+                parts[i] = blob[:cut] + b'\xff' * 4 + blob[cut + 4:]
+                find(*parts)
 
         # No prompts: unchanged, 0.
         plain = sarc([('blyt/bg.bflyt', flyt([b'common_bg_00^d', b'icon_key_lr_52px_00^t'])),
@@ -306,7 +615,7 @@ def main():
             for f in fails:
                 print('  ' + f)
             return 1
-        print('test_pad_prompts: OK (value x layout x controller table, renames, damaged archives)')
+        print('test_pad_prompts: OK (value x layout x controller table, renames, redrawn letters, damaged archives)')
         return 0
     finally:
         shutil.rmtree(work, ignore_errors=True)

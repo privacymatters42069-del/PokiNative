@@ -74,6 +74,7 @@
 #include "input_map.h"
 #include "pad_prompts.h"
 #include "platform/platform.h"
+#include "trpfs.h"
 
 double gfx_window_refresh_hz(void);   // ui/menu.h, which is for the menu's C++ side too
 
@@ -476,13 +477,92 @@ void data_patch_prompts_pad(int layout, int south, int east) {
            d ? "the A/B and X/Y prompts swapped" : "the game's letters");
 }
 
+// The four letters for archives that have only the one they show, from a small archive of the game that has them all.
+// Read through the game's own files and decoder at the first decodes, before the game unpacks a UI archive; without
+// them (prompts_icons_ready 0) those archives keep the game's letters, as they do when it fails.
+#define PROMPTS_ICONS_FILE "appli/data/hud_announce/hud_announce_00.arc"
+static PadPromptsIcons prompts_icons;
+static volatile int32_t prompts_icons_ready;
+
+// n bytes at off of a RomFS file (to its end with n 0) in a new buffer; *n the size read. At most 64 MiB.
+static uint8_t *prompts_read(const char *path, uint64_t off, uint64_t *n) {
+    uint64_t h, got = 0;
+    int64_t size = 0;
+    if (romfs_open(&h, path, FS_OPEN_READ)) return NULL;
+    uint8_t *b = NULL;
+    if (!romfs_size(&size, h) && off < (uint64_t)size) {
+        uint64_t left = (uint64_t)size - off;
+        if (!*n) *n = left;
+        if (*n <= left && *n <= 64ull << 20 && (b = malloc((size_t)*n)) && (romfs_read(&got, h, (int64_t)off, b, *n) || got != *n))
+            free(b), b = NULL;
+    }
+    romfs_close(h);
+    return b;
+}
+
+// Decodes PROMPTS_ICONS_FILE with the game's decoder, called as in the call just made (a: its x0..x7; its other
+// arguments are still on the guest stack), in memory of its own that guest code can address. What went wrong, or NULL.
+static const char *prompts_icons_load(Cpu *c, uint64_t decoder, const uint64_t a[8]) {
+    uint64_t file = trpfs_hash(PROMPTS_ICONS_FILE), pack, size, at, packed, unpacked, n = 0, head_n = 16, buf = 0;
+    const uint8_t *data;
+    uint8_t *b = prompts_read("data:/arc/data.trpfd", 0, &n);
+    int ok = b && trpfs_find(b, n, file, &pack, &size) && size;
+    free(b);
+    if (!ok) return "not in arc/data.trpfd";
+    uint8_t *head = prompts_read("data:/arc/data.trpfs", 0, &head_n);
+    uint64_t root_at = 0;
+    if (head) memcpy(&root_at, head + 8, 8);
+    free(head);
+    n = 0;
+    b = root_at ? prompts_read("data:/arc/data.trpfs", root_at, &n) : NULL;
+    ok = b && trpfs_pack_offset(b, n, pack, &at);
+    free(b);
+    if (!ok) return "its pack is not in arc/data.trpfs";
+    b = prompts_read("data:/arc/data.trpfs", at, &size);
+    const uint64_t room = 4ull << 20, half = room / 2;
+    if (!b || !trpfs_packed_file(b, size, file, &data, &packed, &unpacked) || packed > half - 64 || !unpacked ||
+        unpacked > half - 64) {
+        free(b);
+        return "its pack does not read as expected";
+    }
+    for (uint64_t p = 0x7E00000000ull; p >= 0x4000000000ull && !buf; p -= 0x200000000ull)
+        if (plat_mem_reserve(p, room, 0)) {
+            if (!plat_mem_commit(p, room)) break;
+            buf = p;
+        }
+    if (buf) memcpy((void *)(uintptr_t)buf, data, packed);
+    free(b);
+    if (!buf) return "no memory for it";
+    const uint8_t *out = (const uint8_t *)(uintptr_t)(buf + half);
+    ok = rt_call(c, decoder, 8, buf, packed, buf + half, unpacked, a[4], a[5], a[6], a[7]) == unpacked;
+    const char *err = !ok ? "it does not unpack" : pad_prompts_icons(out, unpacked, &prompts_icons) ? NULL :
+                      "it does not have the four letters";
+    plat_mem_decommit(buf, room);
+    return err;
+}
+
+// data_watch.c, after each decode: the letters, once.
+void data_patch_prompts_icons(Cpu *c, uint64_t decoder, const uint64_t a[8]) {
+    static volatile int32_t tried;
+    if (plat_cas32(&prompts_on, 0, 0) != 1 || plat_xchg32(&tried, 1)) return;
+    uint64_t t0 = plat_now_ns();
+    const char *err = prompts_icons_load(c, decoder, a);
+    if (err) {
+        rt_log("pad prompts: %s: %s; screens with only one of two letters keep the game's", PROMPTS_ICONS_FILE, err);
+        return;
+    }
+    plat_xchg32(&prompts_icons_ready, 1);
+    rt_log("pad prompts: the four letters read from %s in %.1f ms", PROMPTS_ICONS_FILE, (plat_now_ns() - t0) / 1e6);
+}
+
 static void prompts_file(uint8_t *b, uint64_t n) {
     if (plat_cas32(&prompts_on, 0, 0) != 1 || n < 4 || memcmp(b, "SARC", 4)) return;
     PadPromptsResult res;
-    int r = pad_prompts_rename(b, n, 1, &res);
+    int r = pad_prompts_rename(b, n, 1, plat_cas32(&prompts_icons_ready, 0, 0) ? &prompts_icons : NULL, &res);
     if (!r || plat_inc64(&prompts_logged) > 512) return;
     const char *name = res.layout[0] ? res.layout : "an archive";
-    if (r > 0) rt_log("pad prompts: %s: %d names swapped", name, r);
+    if (r > 0 && res.redrawn) rt_log("pad prompts: %s: %d names swapped, %d redrawn", name, r - res.redrawn, res.redrawn);
+    else if (r > 0) rt_log("pad prompts: %s: %d names swapped", name, r);
     else if (r == -2) rt_log("pad prompts: %s: no texture %s to swap to; left as it is", name, res.missing);
     else rt_log("pad prompts: an archive of %llu bytes does not parse; left as it is", (unsigned long long)n);
 }

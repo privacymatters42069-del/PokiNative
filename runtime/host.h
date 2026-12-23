@@ -305,6 +305,7 @@ int data_patch_ui_loaded(void);                            // data_patch.c: the 
 void data_patch_overlay_file(const char *name, void *buf, uint64_t n);   // data_patch.c: a mod pack file read whole
 int data_patch_prompts_restart(void);                     // data_patch.c: pad_prompts asks for other letters now
 void data_patch_prompts_prepare(void);                    // data_patch.c: rt_boot, before the patches: the pad_prompts choice
+void data_patch_prompts_icons(Cpu *c, uint64_t decoder, const uint64_t a[8]);   // data_patch.c: data_watch.c, after a decode
 void data_patch_prompts_pad(int layout, int south, int east);   // data_patch.c: input.c picked a gamepad's layout
 void lua_mod_init(void);                                   // PokiNative lua_mod.c: from rt_patches_init
 void lua_mod_command(const char *text, uint64_t n);        // lua_mod.c: a guest debug string; acts on POKINATIVE_CMD lines
