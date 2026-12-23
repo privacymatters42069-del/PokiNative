@@ -332,12 +332,15 @@ def setjmp_targets(mod, starts_abs):
 
 # ------------------------------------------------------------------------------------------------ emission
 
-# Violet 4.0.0 component sensor. Adjust only the inner pair (including the near
-# flag), never the resource thresholds. Require all five original scalar loads.
+# Violet 4.0.0: guard both the inner pair (including the near flag) and resource loads.
 FIELD_SENSOR = 0x7002a61328
+FIELD_SCENE = 0x7000c3e3c4
+FIELD_SKIP = 0x7000c3e484
 FIELD_LOADS = {
     0x7002a613c0: (22, 0), 0x7002a613dc: (22, 0), 0x7002a614a8: (22, 4),
     0x7002a614b8: (8, 0), 0x7002a61550: (22, 0),
+    0x7002a61398: (22, 8), 0x7002a614ec: (22, 12),
+    0x7002a61670: (22, 12), 0x7002a61700: (22, 12),
 }
 
 
@@ -540,7 +543,8 @@ class Emitter:
             f'{{ uint64_t ea = c->x[{reg}] + {hx(offset)}; c->v[0] = LD32(ea); }}'
             for a, (reg, offset) in FIELD_LOADS.items())
         if field_sensor:
-            out.append('    const float field_extra = sv_field_extra(c->x[0], c->x[2], c->x[30]);')
+            out.append('    float field_outer;')
+            out.append('    const float field_extra = sv_field_extra(c->x[0], c->x[2], c->x[30], &field_outer);')
 
         def call(t, a):
             if t in self.setjmp:
@@ -620,9 +624,14 @@ class Emitter:
             if a in self.patched:
                 emit(i, patch(i, ins, a))
             elif k == 'op':
-                emit(i, '    ' + op(i, ins.code))
+                code = ins.code
+                if (entry == lo == FIELD_SCENE and a == FIELD_SKIP and code ==
+                        '{ uint64_t ea = c->x[19] + 0x7c3ull; uint64_t v = LD8(ea); c->x[8] = (uint64_t)(v); }'):
+                    code = code.replace('LD8(ea);', 'LD8(ea); if (v && sv_field_wake(ea - 0x7c3ull, VSF32(8))) v = 0;')
+                emit(i, '    ' + op(i, code))
                 if field_sensor and a in FIELD_LOADS:
-                    emit(i, '    if (field_extra > 0) VSF32(0) += field_extra;')
+                    extra = 'field_outer' if FIELD_LOADS[a][1] >= 8 else 'field_extra'
+                    emit(i, f'    if ({extra} > 0) VSF32(0) += {extra};')
             elif k == 'trap':
                 emit(i, f'    {spill}{fx(i, ins.code)}')
             elif k in ('b', 'bcond'):

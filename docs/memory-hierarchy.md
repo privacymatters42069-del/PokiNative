@@ -40,9 +40,24 @@ The top runtime ceiling is an application-memory accounting limit, not 3285 MiB 
 
 The Violet 4.0.0 component sensor can have model metadata before the first draw. `runtime/sv_detail.c` reads the model handle at component `+0x308`, the local sphere radius at model `+0x30c`, the scale at scene `+0xc0` and the existing distance offset at scene `+0x7b0`. The extra distance is the scaled radius minus the offset, with a minimum of zero. The largest absolute scale accounts for nonuniform scaling.
 
-`recomp/gen.py` adjusts the activation, near-flag and removal comparisons locally. Re-lift and rebuild to pick up the change. The two outer resource distances, shared profile data, mesh LOD and memory limits stay unchanged. A model can remain visible longer and consume resources for longer.
+Set `field_promotion = 0` under `[display]` in `pokinative.ini` or set `TOTK_FIELD_PROMOTION=0` and restart to disable automatic promotion. The default is `1`. Re-lift and rebuild when upgrading from a build without these sensor hooks.
 
-The fix targets individual `objects_un_` models on the direct sensor path with the four known field profiles. It skips `ins_` groups, missing metadata, unexpected layouts and corrections that would reach an outer threshold. The sphere is an approximation around the sensor origin; long narrow models can appear earlier than their nearest surface requires.
+Promotion applies to individual `objects_un_` models using the 110/165/220/275 m profile on the direct sensor path. The scaled radius selects the minimum activation distance before extent compensation:
+
+| Radius (m) | Base activation (m) |
+|---|---:|
+| Below 2 | 110 |
+| 2 to below 5 | 165 |
+| 5 to below 15 | 275 |
+| 15 to below 50 | 550 |
+| 50 to below 150 | 1,100 |
+| 150 and above | 1,760 |
+
+For promoted models, `recomp/gen.py` shifts activation, removal, preload and release together and lets dormant scenes evaluate their sensors within the extended range. Other components keep their own thresholds. Shared profiles, mesh LOD and memory limits stay unchanged. Long, narrow objects can qualify for a large increase, and more models may stay resident.
+
+Setup's shader census writes `field-bounds.bin` next to `romfs-index.bin`. The runtime looks up each model path as the scene is evaluated, applying the current scale. A missing index, different image or active RomFS mods cause the runtime to learn bounds from live models instead. Unknown models initially preload at the game's distance. Valid paths can reuse the learned radius for the rest of the session. Instance groups (`ins_`) are excluded.
+
+With promotion disabled, for smaller objects and for the three larger profiles, only the inner thresholds get extent compensation from loaded metadata. Corrections that would reach the outer thresholds are skipped in this mode.
 
 ## Long-session diagnostics
 

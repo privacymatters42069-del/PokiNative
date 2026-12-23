@@ -1,5 +1,12 @@
 # Progress
 
+## Promote individual small-profile props by radius (2026-12-23)
+
+- Added the default-on `[display] field_promotion` restart setting. `runtime/sv_detail.c` and `recomp/gen.py` extend all four sensor thresholds and allow dormant scenes to dispatch eligible models. `runtime/memory.c` bounds short alias checks to two pages. Disabling promotion retains inner-only compensation. See `docs/memory-hierarchy.md` for the tiers and scope.
+- `runtime/shader_census.c`, `runtime/romfs.c` and `runtime/sv_bounds.c` build and load the optional image-specific radius index. Unindexed models first preload normally and can teach the runtime their radius for this session. A local census covered all 417 sampled paths in a 262,224-byte index.
+- Linux: `tests/sv_detail_memory.c`, regenerated sensor and scene tests, runtime self-test, 6,400 lifter comparisons and 137 syntax checks passed. The diagnostic build reused existing objects and regenerated the two affected functions. Full rebuild, Windows testing and sustained travel through dense scenes remain open.
+- Short Linux replay (55 present intervals, off/on): summed sensor and scene helper elapsed time averaged 0.181/0.433 ms per present. Final GlobalHeap differed by 0.09 MiB. No additional dormant scenes woke, so the cost of extra loaded models remains unknown. Both runs logged a failed physical mapping request and continued. Software rendering prevented a clean whole-game CPU comparison.
+
 ## Account for field prop size in visibility checks (2026-12-23)
 
 - `recomp/gen.py`, `runtime/cpu.h` and `runtime/sv_detail.c`: extend both inner thresholds for eligible Violet field props by the scaled bounding radius remaining after the scene offset. Keep the existing hysteresis, other components and preload distances. Documented the scope in `docs/memory-hierarchy.md`.

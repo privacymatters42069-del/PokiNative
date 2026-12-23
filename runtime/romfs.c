@@ -701,6 +701,10 @@ static void overlay_init(void) {
         mods = mods_def;
         rt_log("RomFS overlay: mods from %s", mods);
     }
+    int promote = cfg_bool("TOTK_FIELD_PROMOTION");
+    sv_field_init(promote);
+    if (promote || shader_census_wanted())
+        sv_bounds_init(index_dir, ROMFS_IMAGE_SHA256, shader_census_wanted(), mods && *mods && strcmp(mods, "0"));
     const char *dirs[2] = {patches, mods};
     for (int i = 0; i < 2; i++)
         if (dirs[i] && *dirs[i] && strcmp(dirs[i], "0")) overlay_load(dirs[i], 0);

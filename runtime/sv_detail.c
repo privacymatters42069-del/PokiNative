@@ -46,19 +46,59 @@ static uint64_t read_ptr(uint64_t addr) {
     return value;
 }
 
-// Violet 4.0.0: the sensor already subtracts the authored offset. Extend
-// activation and removal equally, without changing shared profiles or preloading.
-float sv_field_extra(uint64_t component, uint64_t scene, uint64_t caller) {
+static int promote;
+void sv_field_init(int enabled) { promote = enabled; }
+
+// A scene's components usually share a readable mapping. Reuse its bounds
+// within one sensor call only; QueryMemory may scan a long run of pages.
+static int field_readable(RtMemoryInfo *region, uint64_t p, uint64_t n) {
+    if (!p || p >= RT_ADDRESS_LIMIT || n > RT_ADDRESS_LIMIT - p) return 0;
+    if (n > region->size || p < region->base || p - region->base > region->size - n) {
+        if ((n <= 4096 ? mem_query_local(p, region) : mem_query(p, region))) return 0;
+    }
+    return (region->perm & 1) && p >= region->base && n <= region->size && p - region->base <= region->size - n;
+}
+
+// ModelComponent FlatBuffer field 0 remains valid after resource release.
+static uint64_t model_hash(RtMemoryInfo *region, uint64_t table) {
+    if (!field_readable(region, table, 4)) return 0;
+    uint64_t vt = table - (int32_t)LD32(table);
+    if (!field_readable(region, vt, 6) || LD16(vt) < 6) return 0;
+    unsigned slot = LD16(vt + 4);
+    if (!slot || !field_readable(region, table + slot, 4)) return 0;
+    uint64_t path = table + slot + LD32(table + slot);
+    if (!field_readable(region, path, 4)) return 0;
+    unsigned len = LD32(path);
+    if (len < 20 || len > 512 || !field_readable(region, path + 4, len)) return 0;
+    const uint8_t *s = (const uint8_t *)(uintptr_t)(path + 4);
+    if (memcmp(s, "field_graphic/", 14) || memcmp(s + len - 6, ".trmdl", 6)) return 0;
+    // The archive uses a nonstandard FNV seed (tools/trpfs.py).
+    uint64_t h = 0xcbf29ce484222645ull;
+    for (unsigned i = 0; i < len; i++) h = (h ^ s[i]) * 0x100000001b3ull;
+    return h;
+}
+
+static float minimum_entry(float radius) {
+    if (radius < 2) return 110;
+    if (radius < 5) return 165;
+    if (radius < 15) return 275;
+    if (radius < 50) return 550;
+    if (radius < 150) return 1100;
+    return 1760;
+}
+
+// Keep the original inner-only compensation when promotion is off or inapplicable.
+static float field_shift(RtMemoryInfo *region, uint64_t component, uint64_t scene, float *outer) {
+    *outer = 0;
     // The verified caller supplies a live component and scene. Reject unrelated
     // component types before querying any additional guest memory.
-    if (caller != 0x7000c3e588ull || !component || !scene ||
-        LD64(component) != 0x70044a1f38ull || LD32(component + 0x28) == 0) return 0;
-    if (!accessible(component, 0x310, 0) || !accessible(scene, 0x7b4, 0) ||
+    if (LD64(component) != 0x70044a1f38ull || (!promote && !LD32(component + 0x28))) return 0;
+    if (!field_readable(region, component, 0x310) || !field_readable(region, scene, 0x7b4) ||
         LD64(scene) != 0x70044a4b90ull || LD8(scene + 0x750)) return 0;
 
     uint64_t profile = LD64(component + 0x30);
     float distances[4];
-    if (!accessible(profile, sizeof distances, 0)) return 0;
+    if (!field_readable(region, profile, sizeof distances)) return 0;
     memcpy(distances, (const void *)(uintptr_t)profile, sizeof distances);
     float enter = distances[0];
     if (!(enter == 110 || enter == 550 || enter == 1760 || enter == 3025) ||
@@ -66,14 +106,21 @@ float sv_field_extra(uint64_t component, uint64_t scene, uint64_t caller) {
 
     // Single field props only. Instance-list roots have separate group bounds.
     uint64_t name = LD64(component + 0x10), root = LD64(scene + 0x370);
-    if (!accessible(name, 11, 0) || memcmp((const void *)(uintptr_t)name, "objects_un_", 11) ||
-        !accessible(root, 4, 0) || !memcmp((const void *)(uintptr_t)root, "ins_", 4)) return 0;
+    if (!field_readable(region, name, 11) || memcmp((const void *)(uintptr_t)name, "objects_un_", 11) ||
+        !field_readable(region, root, 4) || !memcmp((const void *)(uintptr_t)root, "ins_", 4)) return 0;
+    int eligible = promote && enter == 110;
     uint64_t model = LD64(component + 0x308);
-    if (!accessible(model, 0x310, 0) || LD64(model) != 0x70044d1c88ull) return 0;
-
-    float scale[3], radius, offset;
+    float scale[3], radius = 0, offset;
+    if (LD32(component + 0x28) && model) {
+        if (!field_readable(region, model, 0x310) || LD64(model) != 0x70044d1c88ull) return 0;
+        memcpy(&radius, (const void *)(uintptr_t)(model + 0x30c), sizeof radius);
+        if (!(radius > 0) || !isfinite(radius)) return 0;
+    }
+    if (eligible) {
+        uint64_t hash = model_hash(region, LD64(component + 0xd0));
+        if (hash) radius = sv_bound(hash, radius);
+    }
     memcpy(scale, (const void *)(uintptr_t)(scene + 0xc0), sizeof scale);
-    memcpy(&radius, (const void *)(uintptr_t)(model + 0x30c), sizeof radius);
     memcpy(&offset, (const void *)(uintptr_t)(scene + 0x7b0), sizeof offset);
     if (!(radius > 0 && offset >= 0) || !isfinite(offset)) return 0;
     float largest = 0;
@@ -81,8 +128,39 @@ float sv_field_extra(uint64_t component, uint64_t scene, uint64_t caller) {
         if (!isfinite(scale[i])) return 0;
         if (fabsf(scale[i]) > largest) largest = fabsf(scale[i]);
     }
-    float extra = radius * largest - offset;
+    float world = radius * largest;
+    if (!isfinite(world)) return 0;
+    float extra = world > offset ? world - offset : 0;
+    if (eligible && world >= 2 && world < 10000) {
+        *outer = minimum_entry(world) - enter + extra;
+        return *outer;
+    }
     return extra > 0 && enter + extra < distances[2] && distances[1] + extra < distances[3] ? extra : 0;
+}
+
+float sv_field_extra(uint64_t component, uint64_t scene, uint64_t caller, float *outer) {
+    *outer = 0;
+    if (caller != 0x7000c3e588ull || !component || !scene) return 0;
+    RtMemoryInfo region = {0};
+    return field_shift(&region, component, scene, outer);
+}
+
+// Only called when the original scene gate would skip an entirely dormant scene.
+// Let the game dispatch normally; sibling sensors still see their original distance.
+int sv_field_wake(uint64_t scene, float distance) {
+    RtMemoryInfo region = {0};
+    if (!promote || !field_readable(&region, scene, 0x7b4) || LD64(scene) != 0x70044a4b90ull ||
+        LD8(scene + 0x750)) return 0;
+    uint64_t lo = LD64(scene + 0x638), hi = LD64(scene + 0x640);
+    if (hi <= lo || hi - lo > 32768 || (hi - lo) % 32 || !field_readable(&region, lo, hi - lo)) return 0;
+    for (uint64_t p = lo; p < hi; p += 32) {
+        uint64_t component = LD64(p);
+        if (!field_readable(&region, component, 0x50) || LD64(component + 0x48) != 0x7002a61328ull) continue;
+        float outer;
+        field_shift(&region, component, scene, &outer);
+        if (outer > 0 && distance < 275 + outer) return 1;
+    }
+    return 0;
 }
 
 static int level(const char *key, int maximum) {

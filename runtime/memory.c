@@ -1251,7 +1251,7 @@ static uint64_t run_start(const uint8_t *p, uint64_t i, uint8_t v) {   // first 
     return i;
 }
 
-uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
+static uint32_t query_region(uint64_t a, RtMemoryInfo *out, int local) {
     RtMemoryInfo r = {.base = a & ~(PAGE - 1), .size = PAGE};
     uint64_t low = L.aslr.base;
     plat_mutex_lock_shared(&lock);
@@ -1285,7 +1285,15 @@ uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
     } else if (a - L.alias.base < L.alias.size) {
         uint64_t p = (a - L.alias.base) / PAGE;
         uint8_t v = alias_pages[p];
-        uint64_t s = run_start(alias_pages, p, v), e = run_end(alias_pages, p, ALIAS_PAGES, v);
+        uint64_t s = p, e = p + 1;
+        if (local) {
+            // A sub-page read can straddle two pages. Avoid walking the whole
+            // alias allocation for each field sensor pointer.
+            if (e < ALIAS_PAGES && alias_pages[e] == v) e++;
+        } else {
+            s = run_start(alias_pages, p, v);
+            e = run_end(alias_pages, p, ALIAS_PAGES, v);
+        }
         r = (RtMemoryInfo){.base = L.alias.base + s * PAGE, .size = (e - s) * PAGE, .state = v ? ST_NORMAL : ST_FREE,
                            .perm = v ? PERM_RW : PERM_NONE};
     } else if ((mi = module_index(a)) >= 0) {
@@ -1349,6 +1357,9 @@ uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
     if (out) *out = r;
     return R_OK;
 }
+
+uint32_t mem_query(uint64_t a, RtMemoryInfo *out) { return query_region(a, out, 0); }
+uint32_t mem_query_local(uint64_t a, RtMemoryInfo *out) { return query_region(a, out, 1); }
 
 // ---- GetInfo memory ids
 int mem_info(uint32_t id, uint64_t *out) {
@@ -2236,11 +2247,15 @@ int mem_rewind_test(void) {
         if (!mem_commit_free(a, 0x2000)) a = 0;
     }
     if (!a) return 1;
+    RtMemoryInfo local;
+    if (mem_query_local(a + PAGE - 1, &local) || !(local.perm & PERM_RW) ||
+        local.base != a || local.size != 2 * PAGE) return 8;
     memcpy((void *)(uintptr_t)a, pat, sizeof pat);   // page 0; page 1 stays zero
     uint64_t runs = 0, bytes = 0;
     if (!mem_rewind_snapshot(&runs, &bytes)) return 2;
     memset((void *)(uintptr_t)a, 0xaa, 0x2000);
     if (mem_unmap_physical(a, 0x1000)) return 3;   // drops the first page and its alias bookkeeping
+    if (mem_query_local(a + PAGE - 1, &local) || local.perm || local.size != PAGE) return 9;
     if (!mem_rewind_restore(&runs, &bytes)) return 4;
     if (memcmp((const void *)(uintptr_t)a, pat, sizeof pat)) return 5;
     for (const uint8_t *p = (const uint8_t *)(uintptr_t)(a + 0x1000); p < (const uint8_t *)(uintptr_t)(a + 0x1010); p++)

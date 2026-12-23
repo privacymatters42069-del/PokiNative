@@ -11,6 +11,21 @@
 #endif
 
 #include "../runtime/sv_detail.c"
+#include "../runtime/sv_bounds.c"
+
+static BoundsIndex saved;
+int64_t plat_file_size(const char *path) { (void)path; return sizeof saved; }
+uint8_t *plat_file_read(const char *path, uint64_t *size) {
+    (void)path;
+    *size = sizeof saved;
+    return memcpy(malloc(sizeof saved), &saved, sizeof saved);
+}
+int plat_file_write_atomic(const char *path, const void *data, size_t n) {
+    (void)path;
+    assert(n == sizeof saved);
+    memcpy(&saved, data, n);
+    return 1;
+}
 
 unsigned rt_trace;
 static char output[1024];
@@ -25,6 +40,7 @@ uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
     return 0;
 }
 void mem_thaw(uint64_t a, uint64_t n) { (void)a; (void)n; abort(); }
+uint32_t mem_query_local(uint64_t a, RtMemoryInfo *out) { return mem_query(a, out); }
 
 void rt_log(const char *fmt, ...) {
     va_list ap;
@@ -45,6 +61,31 @@ int vk_mem_vram(uint64_t *used, uint64_t *budget, int *exact) {
     *budget = 8192ull << 20;
     *exact = vram_mode == 0;
     return vram_mode != 2;
+}
+
+static void check_index(void) {
+    char image[65] = {0};
+    memset(image, 'a', 64);
+    sv_bounds_init(".", image, 1, 0);
+    sv_bound(7, 42);
+    sv_bound(7 + CAPACITY, 17);
+    sv_bounds_save();
+    memset(&index_data, 0, sizeof index_data);
+    image[0] = 'b';
+    sv_bounds_init(".", image, 0, 0);
+    assert(!sv_bound(7, 0));
+    image[0] = 'a';
+    sv_bounds_init(".", image, 0, 1);
+    assert(!sv_bound(7, 0));
+    sv_bounds_init(".", image, 0, 0);
+    assert(sv_bound(7, 0) == 42 && sv_bound(7 + CAPACITY, 0) == 17);
+}
+
+static float inner_only(uint64_t component, uint64_t scene, uint64_t caller) {
+    float outer;
+    float inner = sv_field_extra(component, scene, caller, &outer);
+    assert(!outer);
+    return inner;
 }
 
 static void check_field_bounds(void) {
@@ -80,32 +121,78 @@ static void check_field_bounds(void) {
     float *scale = (float *)(uintptr_t)(scene + 0xc0);
     scale[0] = scale[1] = scale[2] = 1;
     *radius = 50;
-    assert(sv_field_extra(component, scene, caller) == 50);
+    sv_field_init(0);
+    assert(inner_only(component, scene, caller) == 50);
     ST32(component + 0x28, 5);
     scale[1] = -1.5f;
     *offset = 10;
-    assert(sv_field_extra(component, scene, caller) == 65);
+    assert(inner_only(component, scene, caller) == 65);
     assert(profile[0] == 110 && profile[1] == 165 && profile[2] == 220 && profile[3] == 275);
     *offset = 80;
-    assert(!sv_field_extra(component, scene, caller));
+    assert(!inner_only(component, scene, caller));
     *offset = 0;
     *radius = 100;
-    assert(!sv_field_extra(component, scene, caller));
+    assert(!inner_only(component, scene, caller));
     *radius = NAN;
-    assert(!sv_field_extra(component, scene, caller));
+    assert(!inner_only(component, scene, caller));
     *radius = 50;
-    assert(!sv_field_extra(component, scene, 0));
+    assert(!inner_only(component, scene, 0));
     strcpy(root, "ins_test");
-    assert(!sv_field_extra(component, scene, caller));
+    assert(!inner_only(component, scene, caller));
     strcpy(root, "fixture");
     profile[1] = 170;
-    assert(!sv_field_extra(component, scene, caller));
+    assert(!inner_only(component, scene, caller));
     profile[1] = 165;
     ST64(component + 0x308, test_base + test_size);
-    assert(!sv_field_extra(component, scene, caller));
+    assert(!inner_only(component, scene, caller));
     ST64(component + 0x308, model);
     ST64(component, 0);
-    assert(!sv_field_extra(component, scene, caller));
+    assert(!inner_only(component, scene, caller));
+    ST64(component, 0x70044a1f38ull);
+    ST64(component + 0x48, 0x7002a61328ull);
+    uint64_t table = test_base + 0xa00, list = test_base + 0xb00;
+    ST64(component + 0xd0, table);
+    ST32(table, 8);
+    ST16(table - 8, 6);
+    ST16(table - 4, 4);
+    ST32(table + 4, 4);
+    const char path[] = "field_graphic/fixture.trmdl";
+    ST32(table + 8, sizeof path - 1);
+    memcpy((void *)(uintptr_t)(table + 12), path, sizeof path);
+    RtMemoryInfo region = {0};
+    assert(model_hash(&region, table) == 0xf6c47fda45afedd5ull); // tools/trpfs.py fnv1a64(path)
+    ST64(scene + 0x638, list);
+    ST64(scene + 0x640, list + 32);
+    ST64(list, component);
+    sv_field_init(1);
+    ST32(component + 0x28, 0);
+    ST64(component + 0x308, 0);
+    assert(!sv_field_wake(scene, 500));
+    ST32(component + 0x28, 2);
+    ST64(component + 0x308, model);
+    scale[1] = 1;
+    float outer;
+    *radius = 1.99f;
+    assert(inner_only(component, scene, caller) == *radius);
+    const float radii[] = {2, 5, 15, 150, 50};
+    const float shift[] = {57, 170, 455, 1800, 1040};
+    for (unsigned i = 0; i < 5; i++) {
+        *radius = radii[i];
+        assert(sv_field_extra(component, scene, caller, &outer) == shift[i]);
+        assert(outer == shift[i]);
+    }
+    ST32(component + 0x28, 0);
+    ST64(component + 0x308, 0);
+    assert(sv_field_wake(scene, 1314));
+    assert(!sv_field_wake(scene, 1315));
+    scale[0] = scale[1] = scale[2] = -0.5f;
+    *offset = 10;
+    assert(sv_field_extra(component, scene, caller, &outer) == 455 && outer == 455);
+    assert(sv_field_wake(scene, 729));
+    assert(!sv_field_wake(scene, 730));
+    ST32(table + 8, UINT32_MAX);
+    assert(!sv_field_wake(scene, 500));
+    assert(profile[0] == 110 && profile[3] == 275);
 #ifdef _WIN32
     VirtualFree(guest, 0, MEM_RELEASE);
 #else
@@ -114,6 +201,7 @@ static void check_field_bounds(void) {
 }
 
 int main(void) {
+    check_index();
     check_field_bounds();
     log_heap_sample(600, 24, 2000ull << 20, 3000ull << 20, 8);
     assert(strstr(output, "limit 24; GlobalHeap used 2000 / 3000 MiB; quality slots 8"));
