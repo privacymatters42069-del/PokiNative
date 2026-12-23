@@ -138,16 +138,42 @@ static float field_shift(RtMemoryInfo *region, uint64_t component, uint64_t scen
     return extra > 0 && enter + extra < distances[2] && distances[1] + extra < distances[3] ? extra : 0;
 }
 
+// Promotion counters for the periodic "field promotion:" line (trace=perf). Sensor calls may come from several
+// guest threads, so they are atomics; the clock reads only run while perf tracing is on.
+static uint64_t st_calls, st_promoted, st_extra, st_ns, st_wake_calls, st_wakes, st_wake_ns, st_max_ns;
+
 float sv_field_extra(uint64_t component, uint64_t scene, uint64_t caller, float *outer) {
     *outer = 0;
     if (caller != 0x7000c3e588ull || !component || !scene) return 0;
     RtMemoryInfo region = {0};
-    return field_shift(&region, component, scene, outer);
+    if (!(rt_trace & RT_TRACE_PERF)) return field_shift(&region, component, scene, outer);
+    uint64_t t0 = kern_now_ns();
+    float extra = field_shift(&region, component, scene, outer);
+    uint64_t dt = kern_now_ns() - t0;
+    __atomic_fetch_add(&st_calls, 1, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&st_ns, dt, __ATOMIC_RELAXED);
+    if (*outer > 0) __atomic_fetch_add(&st_promoted, 1, __ATOMIC_RELAXED);
+    else if (extra > 0) __atomic_fetch_add(&st_extra, 1, __ATOMIC_RELAXED);
+    uint64_t m = __atomic_load_n(&st_max_ns, __ATOMIC_RELAXED);
+    if (dt > m) __atomic_store_n(&st_max_ns, dt, __ATOMIC_RELAXED);
+    return extra;
 }
 
 // Only called when the original scene gate would skip an entirely dormant scene.
 // Let the game dispatch normally; sibling sensors still see their original distance.
+static int field_wake(uint64_t scene, float distance);
+
 int sv_field_wake(uint64_t scene, float distance) {
+    if (!(rt_trace & RT_TRACE_PERF)) return field_wake(scene, distance);
+    uint64_t t0 = kern_now_ns();
+    int r = field_wake(scene, distance);
+    __atomic_fetch_add(&st_wake_ns, kern_now_ns() - t0, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&st_wake_calls, 1, __ATOMIC_RELAXED);
+    if (r) __atomic_fetch_add(&st_wakes, 1, __ATOMIC_RELAXED);
+    return r;
+}
+
+static int field_wake(uint64_t scene, float distance) {
     RtMemoryInfo region = {0};
     if (!promote || !field_readable(&region, scene, 0x7b4) || LD64(scene) != 0x70044a4b90ull ||
         LD8(scene + 0x750)) return 0;
@@ -228,7 +254,9 @@ static void fix_heap_counter(const RtLoaded *main, uint64_t manager, uint32_t li
         used = 0, slots = restored;
     }
     static uint64_t samples;
-    if ((limit > 12 || (rt_trace & RT_TRACE_PERF)) && ++samples % 600 == 0)
+    // trace=perf: every 2 s (120 presents) so heap fill lines up with the frame-time lines; otherwise every 10 s.
+    uint64_t every = (rt_trace & RT_TRACE_PERF) ? 120 : 600;
+    if ((limit > 12 || (rt_trace & RT_TRACE_PERF)) && ++samples % every == 0)
         log_heap_sample(frame, limit, used, total, slots);
 }
 
@@ -327,6 +355,17 @@ void sv_detail_present(uint64_t frame) {
         if (people_level > 1 || pokemon_level > 1)
             rt_log("detail: people at least %.0f m, Pokemon at least %.0f m; original GPU and application pools unchanged",
                    people.baseline[0] * people_level, pokemon.baseline[0] * pokemon_level);
+    }
+    if ((rt_trace & RT_TRACE_PERF) && frame % 300 == 0) {
+        uint64_t c = __atomic_exchange_n(&st_calls, 0, __ATOMIC_RELAXED), pr = __atomic_exchange_n(&st_promoted, 0, __ATOMIC_RELAXED),
+                 ex = __atomic_exchange_n(&st_extra, 0, __ATOMIC_RELAXED), ns = __atomic_exchange_n(&st_ns, 0, __ATOMIC_RELAXED),
+                 mx = __atomic_exchange_n(&st_max_ns, 0, __ATOMIC_RELAXED), wc = __atomic_exchange_n(&st_wake_calls, 0, __ATOMIC_RELAXED),
+                 w = __atomic_exchange_n(&st_wakes, 0, __ATOMIC_RELAXED), wn = __atomic_exchange_n(&st_wake_ns, 0, __ATOMIC_RELAXED);
+        rt_log("field promotion: frame %llu; per 300 frames: sensor calls %llu (promoted %llu, inner-only %llu), %.2f ms total, "
+               "%.2f ms per frame, slowest call %.1f us; scene wake checks %llu (woken %llu), %.2f ms total; %s",
+               (unsigned long long)frame, (unsigned long long)c, (unsigned long long)pr, (unsigned long long)ex, ns / 1e6,
+               ns / 1e6 / 300, mx / 1e3, (unsigned long long)wc, (unsigned long long)w, wn / 1e6,
+               promote ? "promotion on" : "promotion off");
     }
     const RtLoaded *main = ldr_module(0);
     if (!main) return;

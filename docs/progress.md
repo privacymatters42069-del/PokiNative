@@ -1,5 +1,11 @@
 # Progress
 
+## Log field-promotion cost and heap fill for Deck captures (2026-12-23)
+
+- `runtime/sv_detail.c`: with `trace = perf`, a `field promotion:` line every 300 presents reports sensor calls (promoted, inner-only), total and per-frame cost, slowest call, and scene wake checks (woken, cost). The `people shown:` heap line (GlobalHeap fill, quality slots, RAM, VRAM) now appears every 120 presents instead of 600. Nothing changes with tracing off.
+- Linux replay (330 presents requested, stopped after about 4,000 game frames): both lines appear. One window showed 49,350 sensor calls (240 promoted), 0.03 ms per frame, 0 extra wakes.
+- Limits: the replay runs on software rendering, so it says nothing about Deck CPU load. Next step: Deck run with `trace = perf,sched`, `flight = 1`, promotion 0 and 1.
+
 ## Promote individual small-profile props by radius (2026-12-23)
 
 - Added the default-on `[display] field_promotion` restart setting. `runtime/sv_detail.c` and `recomp/gen.py` extend all four sensor thresholds and allow dormant scenes to dispatch eligible models. `runtime/memory.c` bounds short alias checks to two pages. Disabling promotion retains inner-only compensation. See `docs/memory-hierarchy.md` for the tiers and scope.
