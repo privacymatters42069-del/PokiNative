@@ -332,6 +332,15 @@ def setjmp_targets(mod, starts_abs):
 
 # ------------------------------------------------------------------------------------------------ emission
 
+# Violet 4.0.0 component sensor. Adjust only the inner pair (including the near
+# flag), never the resource thresholds. Require all five original scalar loads.
+FIELD_SENSOR = 0x7002a61328
+FIELD_LOADS = {
+    0x7002a613c0: (22, 0), 0x7002a613dc: (22, 0), 0x7002a614a8: (22, 4),
+    0x7002a614b8: (8, 0), 0x7002a61550: (22, 0),
+}
+
+
 class Emitter:
     """C for the functions of one module. starts is the set of every function start of the module."""
 
@@ -526,6 +535,13 @@ class Emitter:
             if fp.used:
                 out.append('    ' + fp.decl())
 
+        field_sensor = entry == lo == FIELD_SENSOR and end > max(FIELD_LOADS) and all(
+            a not in self.patched and insns[(a - lo) // 4].code ==
+            f'{{ uint64_t ea = c->x[{reg}] + {hx(offset)}; c->v[0] = LD32(ea); }}'
+            for a, (reg, offset) in FIELD_LOADS.items())
+        if field_sensor:
+            out.append('    const float field_extra = sv_field_extra(c->x[0], c->x[2], c->x[30]);')
+
         def call(t, a):
             if t in self.setjmp:
                 # PokiNative: a host setjmp in this frame; a guest longjmp comes back with x0 set and every register
@@ -605,6 +621,8 @@ class Emitter:
                 emit(i, patch(i, ins, a))
             elif k == 'op':
                 emit(i, '    ' + op(i, ins.code))
+                if field_sensor and a in FIELD_LOADS:
+                    emit(i, '    if (field_extra > 0) VSF32(0) += field_extra;')
             elif k == 'trap':
                 emit(i, f'    {spill}{fx(i, ins.code)}')
             elif k in ('b', 'bcond'):

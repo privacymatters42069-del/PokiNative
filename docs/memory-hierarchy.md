@@ -36,6 +36,14 @@ Violet trinity_config (game policy; main+0x146e5f0)
 
 The top runtime ceiling is an application-memory accounting limit, not 3285 MiB of host VRAM. The 64 GiB alias reservation is virtual address space, not committed RAM. Host Vulkan allocations have their own VMA and driver budget. All these numbers describe different layers and must not be added together.
 
+## Field model visibility
+
+The Violet 4.0.0 component sensor can have model metadata before the first draw. `runtime/sv_detail.c` reads the model handle at component `+0x308`, the local sphere radius at model `+0x30c`, the scale at scene `+0xc0` and the existing distance offset at scene `+0x7b0`. The extra distance is the scaled radius minus the offset, with a minimum of zero. The largest absolute scale accounts for nonuniform scaling.
+
+`recomp/gen.py` adjusts the activation, near-flag and removal comparisons locally. Re-lift and rebuild to pick up the change. The two outer resource distances, shared profile data, mesh LOD and memory limits stay unchanged. A model can remain visible longer and consume resources for longer.
+
+The fix targets individual `objects_un_` models on the direct sensor path with the four known field profiles. It skips `ins_` groups, missing metadata, unexpected layouts and corrections that would reach an outer threshold. The sphere is an approximation around the sensor origin; long narrow models can appear earlier than their nearest surface requires.
+
 ## Long-session diagnostics
 
 For a travel-and-return test, enable runtime logging and put these keys in the existing `[diagnostics]` section of `build/game/pokinative.ini` (or the equivalent path in a custom installation), then restart the game. Note any existing values so they can be restored afterward:

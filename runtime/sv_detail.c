@@ -2,6 +2,7 @@
 // Based on PokeV-Recomp PR #16 (MIT, bf92855) and PR #15 (MIT, a00907a).
 // Model LOD thresholds and the number of simultaneously modeled town people are separate.
 // No guest-visible memory capacity or GPU pool size is changed.
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -43,6 +44,45 @@ static uint64_t read_ptr(uint64_t addr) {
     uint64_t value = 0;
     if (accessible(addr, sizeof value, 0)) memcpy(&value, (const void *)(uintptr_t)addr, sizeof value);
     return value;
+}
+
+// Violet 4.0.0: the sensor already subtracts the authored offset. Extend
+// activation and removal equally, without changing shared profiles or preloading.
+float sv_field_extra(uint64_t component, uint64_t scene, uint64_t caller) {
+    // The verified caller supplies a live component and scene. Reject unrelated
+    // component types before querying any additional guest memory.
+    if (caller != 0x7000c3e588ull || !component || !scene ||
+        LD64(component) != 0x70044a1f38ull || LD32(component + 0x28) == 0) return 0;
+    if (!accessible(component, 0x310, 0) || !accessible(scene, 0x7b4, 0) ||
+        LD64(scene) != 0x70044a4b90ull || LD8(scene + 0x750)) return 0;
+
+    uint64_t profile = LD64(component + 0x30);
+    float distances[4];
+    if (!accessible(profile, sizeof distances, 0)) return 0;
+    memcpy(distances, (const void *)(uintptr_t)profile, sizeof distances);
+    float enter = distances[0];
+    if (!(enter == 110 || enter == 550 || enter == 1760 || enter == 3025) ||
+        distances[1] != enter + 55 || distances[2] != enter + 110 || distances[3] != enter + 165) return 0;
+
+    // Single field props only. Instance-list roots have separate group bounds.
+    uint64_t name = LD64(component + 0x10), root = LD64(scene + 0x370);
+    if (!accessible(name, 11, 0) || memcmp((const void *)(uintptr_t)name, "objects_un_", 11) ||
+        !accessible(root, 4, 0) || !memcmp((const void *)(uintptr_t)root, "ins_", 4)) return 0;
+    uint64_t model = LD64(component + 0x308);
+    if (!accessible(model, 0x310, 0) || LD64(model) != 0x70044d1c88ull) return 0;
+
+    float scale[3], radius, offset;
+    memcpy(scale, (const void *)(uintptr_t)(scene + 0xc0), sizeof scale);
+    memcpy(&radius, (const void *)(uintptr_t)(model + 0x30c), sizeof radius);
+    memcpy(&offset, (const void *)(uintptr_t)(scene + 0x7b0), sizeof offset);
+    if (!(radius > 0 && offset >= 0) || !isfinite(offset)) return 0;
+    float largest = 0;
+    for (int i = 0; i < 3; ++i) {
+        if (!isfinite(scale[i])) return 0;
+        if (fabsf(scale[i]) > largest) largest = fabsf(scale[i]);
+    }
+    float extra = radius * largest - offset;
+    return extra > 0 && enter + extra < distances[2] && distances[1] + extra < distances[3] ? extra : 0;
 }
 
 static int level(const char *key, int maximum) {

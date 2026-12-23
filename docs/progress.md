@@ -1,5 +1,12 @@
 # Progress
 
+## Account for field prop size in visibility checks (2026-12-23)
+
+- `recomp/gen.py`, `runtime/cpu.h` and `runtime/sv_detail.c`: extend both inner thresholds for eligible Violet field props by the scaled bounding radius remaining after the scene offset. Keep the existing hysteresis, other components and preload distances. Documented the scope in `docs/memory-hierarchy.md`.
+- `tests/sv_detail_memory.c`: checked scaled and mirrored props, offset compensation, missing and invalid bounds, profiles and exclusions. Linux synthetic tests, 6,400 lifter comparisons and 136 runtime syntax checks passed.
+- A local test of the regenerated sensor function with a 50.146744 m radius triggered entry at 160.14 m and removal at 215.15 m. A Linux replay using that function and helper linked into the existing diagnostic build drew the gym fence at about 112.69 m without player movement. This was a targeted rebuild, not a full release build.
+- Limitations: no Windows or Scarlet gameplay test. The fix depends on preloaded metadata and skips oversized corrections and instance groups. Next: verify a cold approach and long retreat on a full rebuild and compare memory use in dense scenes.
+
 ## Swap prompts in archives that have only one of two letters (2026-12-23)
 
 - First play test of `pad_prompts = auto` (Windows, Steam Controller, Nintendo layout, a mod pack): the main menu and the settings menu showed the right letters, the map menu and the title screen's "Press A" did not. This entry covers the map. In the second play test (same setup, 0.7.9 with this change) the map menu, the Pokédex and the trainer info showed the right letters.
