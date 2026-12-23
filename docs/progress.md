@@ -1,5 +1,10 @@
 # Progress
 
+## Fix a stack overflow while restoring a savestate (2026-12-23)
+
+- `runtime/rewind.c`: the `rw-osd` thread uses the default stack size. It compiles the menu pipeline and overflowed 128 KiB inside RADV's shader compiler during a restore.
+- Verification: the Linux replay on RADV's null device crashed there before and runs past it now. Not tested on a real GPU or Windows. Next: load a savestate on a Steam Deck.
+
 ## Log hot guest code per window and the submit-time split (2026-12-23)
 
 - `runtime/kernel.c`: with `trace = sched`, a `pc-window:` report every 600 presents (`TOTK_PC_WINDOW` overrides) lists the hottest lifted code for the presenting thread, for the other guest threads holding a core, and through frame chains, then clears. Before, steady frames only appeared in the exit totals. `runtime/vk_sync.c`, `runtime/perf.c`: with `trace = perf`, a `perf: frame N: submit split` line per 60 presents (submit lock wait, dirty scan, command recording with slowest submit, end recording, upload flush, vkQueueSubmit, present sleep of the deferred submit).
