@@ -35,6 +35,7 @@ void prof_start(void);
 void prof_write(void);                          // idempotent; boot.c calls it before _exit
 uint64_t perf_begin(void);                      // start time of a wait; pair with perf_end
 void perf_end(int kind, uint64_t t0);           // counts render-thread time only
+void vk_sync_window_log(uint64_t frame, double frames);   // trace=perf: submit-time split per frame over a window
 void perf_replay(uint64_t t0);                  // replay (NVN -> Vulkan recording) time on any thread, waits inside it included
 void perf_replay_thread(void);                  // the calling thread replays for the render thread: perf_end counts its waits
 void perf_main_thread(void);                    // the calling thread is the guest main thread (TOTK_PROFILE_MAIN)
@@ -152,6 +153,7 @@ uint32_t mem_set_attribute(uint64_t a, uint64_t n, uint32_t mask, uint32_t at); 
 uint32_t mem_map(uint64_t dst, uint64_t src, uint64_t n);                       // 0x04
 uint32_t mem_unmap(uint64_t dst, uint64_t src, uint64_t n);                     // 0x05
 uint32_t mem_query(uint64_t a, RtMemoryInfo *out);                              // 0x06
+uint32_t mem_query_local(uint64_t a, RtMemoryInfo *out); // may truncate alias regions after the next page
 int mem_extra_add(uint64_t base, uint64_t size, uint32_t state, uint32_t perm);  // plugin.c: a region QueryMemory reports
 void mem_extra_remove(uint64_t base);
 int mem_commit_free(uint64_t a, uint64_t n);               // plugin.c: commit free guest pages read-write; 1 on success
@@ -289,6 +291,10 @@ void vk_tex_watch_finalize(uint64_t caller, uint64_t bytes); // TextureFinalize:
 void vk_cam_ubo_note(uint64_t addr);                       // ch_draw: the render camera UBO's guest address per frame
 int vk_cam_ubo_match(uint64_t dst, uint64_t n);            // UpdateUniformBuffer: dst covers the camera block?
 void sv_detail_present(uint64_t frame);                    // Violet model detail thresholds, once per presented frame
+float sv_bound(uint64_t hash, float radius);
+int shader_census_wanted(void);
+void sv_bounds_init(const char *dir, const char *image, int census, int mods);
+void sv_bounds_save(void);
 void lod_freeze_present(uint64_t frame);                   // Violet: skip the LOD-selection calls in the throw window
 void data_patch_init(void);                                // PokiNative data_patch.c: from romfs.c init
 void data_patch_read(uint64_t off, void *buf, uint64_t n);  // PokiNative data_patch.c: after each RomFS image read

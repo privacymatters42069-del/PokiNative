@@ -533,7 +533,10 @@ static class Install
         bool fsr2 = false, bool fsr2Window = false, string peopleDetail = "1", string pokemonDetail = "1",
         string peopleShown = "12", string ao = "0", string indirectLight = "0", bool keepHotMemory = false,
         string outputRes = "1920x1080", string runAhead = "1", bool replayAsync = false,
-        bool fsr3 = false, bool fsr3Window = false, bool fsr3FrameGen = false, bool staticColor = false)
+        bool fsr3 = false, bool fsr3Window = false, bool fsr3FrameGen = false, bool staticColor = false,
+        string terrainDetail = "2", string cliffDetail = "2", string objectDetail = "2", string objectView = "1",
+        string peopleView = "48", string pokemonView = "auto", string clodDetail = "1.5",
+        string treeDetail = "3", string treeView = "1", string itemView = "2")
     {
         if (!File.Exists(Game(root))) throw new IOException("Select or create a Linux game installation first.");
         if (GameRunning) throw new IOException("Close the game before saving settings.");
@@ -576,6 +579,16 @@ static class Install
         ini.Set("display", "gpu_index", "");
         ini.SetDefault("display", "perf_overlay", overlay, overlay != "off");
         ini.SetDefault("display", "shadow_res", shadow, shadow != "0");
+        ini.SetDefault("display", "terrain_detail", terrainDetail, terrainDetail != "2");
+        ini.SetDefault("display", "clod_detail", clodDetail, clodDetail != "1.5");
+        ini.SetDefault("display", "tree_detail", treeDetail, treeDetail != "3");
+        ini.SetDefault("display", "tree_view", treeView, treeView != "1");
+        ini.SetDefault("display", "item_view", itemView, itemView != "2");
+        ini.SetDefault("display", "cliff_detail", cliffDetail, cliffDetail != "2");
+        ini.SetDefault("display", "object_detail", objectDetail, objectDetail != "2");
+        ini.SetDefault("display", "field_promotion", objectView, objectView != "1");
+        ini.SetDefault("display", "people_view", peopleView, peopleView != "48");
+        ini.SetDefault("display", "pokemon_view", pokemonView, pokemonView != "auto");
         ini.SetDefault("display", "population", population, population != "switch");
         ini.SetDefault("display", "people_detail", peopleDetail, peopleDetail != "1");
         ini.SetDefault("display", "pokemon_detail", pokemonDetail, pokemonDetail != "1");

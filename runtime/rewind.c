@@ -255,7 +255,7 @@ void rewind_init(void) {
         // (F3: the exact freeze being fixed happens before the thread exists).
         static volatile int osd_up;
         if (!__atomic_test_and_set(&osd_up, __ATOMIC_RELAXED)) {
-            int spawned = plat_thread_spawn(rw_osd_fn, NULL, "rw-osd", 1 << 17);
+            int spawned = plat_thread_spawn(rw_osd_fn, NULL, "rw-osd", 0);
             rt_log("rewind: the status osd %s", spawned ? "spawned" : "FAILED to spawn");
         }
     }

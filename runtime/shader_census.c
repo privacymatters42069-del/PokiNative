@@ -118,6 +118,30 @@ static uint64_t fnv1a64(const char *s, uint32_t n) {
     return h;
 }
 
+// A .trmdl references a .trmsh and has an inline sphere in root field 6.
+// Packs can hold several models; key by the file hash, never the pack name.
+static void model_probe(const Fb *pack, uint64_t k, const uint8_t *b, uint64_t n) {
+    if (n < 40 || n > 65536) return;
+    uint32_t root = u32(b);
+    if (root > n - 20 || root < 4) return;
+    uint32_t vt = root - u32(b + root);
+    if (vt > n - 18) return;
+    uint16_t bytes, slot;
+    memcpy(&bytes, b + vt, 2);
+    memcpy(&slot, b + vt + 16, 2);
+    if (bytes < 18 || bytes > n - vt || !slot || root + slot > n - 16) return;
+    float radius;
+    memcpy(&radius, b + root + slot + 12, 4);
+    if (!(radius > 0 && radius < 10000)) return;
+    uint64_t hashes, count;
+    if (!fb_vec(pack, 0, &hashes, &count) || k >= count || count > (pack->n - hashes) / 8) return;
+    for (uint64_t i = 0; i + 6 <= n; i++)
+        if (b[i] == '.' && !memcmp(b + i, ".trmsh", 6)) {
+            sv_bound(u64(pack->b + hashes + 8 * k), radius);
+            return;
+        }
+}
+
 // ---- the recorded programs and their anchors (open addressing on the anchor)
 typedef struct { const uint8_t *code; uint32_t len, stage; uint64_t at; int found; } Prog;
 typedef struct { uint64_t key; int prog; } Slot;
@@ -973,6 +997,7 @@ void shader_census_run(Cpu *c, uint64_t decoder, const uint64_t a[8]) {
             uint64_t unpacked = fb_u64(&e, 3);
             if (comp == -1) {
                 stored_files++;
+                model_probe(&pt, k, pk + ds, dn);
                 search(pk + ds, dn, p, k, 1);
                 extract(pk + ds, dn);
                 growth_probe(pk + ds, dn);
@@ -990,6 +1015,7 @@ void shader_census_run(Cpu *c, uint64_t decoder, const uint64_t a[8]) {
             decodes++;
             if (r != unpacked) { failed++; continue; }
             out_total += r;
+            model_probe(&pt, k, outp, r);
             search(outp, r, p, k, 0);
             extract(outp, r);
             growth_probe(outp, r);
@@ -1006,6 +1032,7 @@ void shader_census_run(Cpu *c, uint64_t decoder, const uint64_t a[8]) {
     }
 
     // ---- the report
+    sv_bounds_save();
     char *rep = malloc(4 << 20);
     size_t o = 0;
 #define PUT(...) (o += (size_t)snprintf(rep + o, o < (4u << 20) ? (4u << 20) - o : 0, __VA_ARGS__))

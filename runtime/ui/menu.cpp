@@ -565,7 +565,7 @@ extern "C" void menu_vk_release(void) {
 // TOTK_MENU_TEST_SET=<frame>:<key>=<value>[,<key>=<value>...][;<frame>:...]: cfg_set of each key (TOTK_ prefix
 // optional) at that presented frame; changes live settings with no input, menu open or not. totk.ini is written only by
 // the pseudo-key SAVE=1 (cfg_save, as a row change does; a failed write shows the menu's save note).
-enum { TAB_GRAPHICS, TAB_SETTINGS, TAB_CONTROLS, TAB_ADVANCED, TAB_DEVELOPER, TAB_LOGS, TAB_COUNT };
+enum { TAB_GRAPHICS, TAB_DISTANCE, TAB_SETTINGS, TAB_CONTROLS, TAB_ADVANCED, TAB_DEVELOPER, TAB_LOGS, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
 static struct {
@@ -843,10 +843,6 @@ static const MenuPresetSetting kPerformancePresetSettings[] = {
     {"TOTK_SHADOW_RES", {"0", "off", "3072"}},
     {"TOTK_AO", {"1", "0", "3"}},
     {"TOTK_INDIRECT_LIGHT", {"1", "0", "3"}},
-    {"TOTK_POPULATION", {"switch", "switch", "enhanced"}},
-    {"TOTK_PEOPLE_SHOWN", {"12", "12", "24"}},
-    {"TOTK_PEOPLE_DETAIL", {"2", "1", "8"}},
-    {"TOTK_POKEMON_DETAIL", {"2", "1", "6"}},
     {"TOTK_CORE_LAZY", {"1", "1", "1"}},
     {"TOTK_ACQUIRE_AHEAD", {"1", "1", "1"}},
 #ifdef _WIN32
@@ -962,6 +958,132 @@ static void tab_graphics(float scale) {
     opt_end();
 }
 
+// Distance & Detail presets: Original Game, Recommended, Ultra. The row shows Custom when the settings match none.
+static const MenuPresetSetting kDistancePresetSettings[] = {
+    {"TOTK_TERRAIN_DETAIL", {"1", "2", "3"}},
+    {"TOTK_CLOD_DETAIL", {"1", "1.5", "3"}},
+    {"TOTK_TREE_DETAIL", {"1", "3", "3"}},
+    {"TOTK_ITEM_VIEW", {"1", "2", "3"}},
+    {"TOTK_TREE_VIEW", {"1", "1", "3"}},
+    {"TOTK_CLIFF_DETAIL", {"1", "2", "3"}},
+    {"TOTK_OBJECT_DETAIL", {"1", "2", "3"}},
+    {"TOTK_FIELD_PROMOTION", {"0", "1", "2"}},
+    {"TOTK_PEOPLE_SHOWN", {"12", "12", "48"}},
+    {"TOTK_PEOPLE_DETAIL", {"1", "1", "10"}},
+    {"TOTK_PEOPLE_VIEW", {"48", "48", "100"}},
+    {"TOTK_POPULATION", {"switch", "switch", "extreme"}},
+    {"TOTK_POKEMON_DETAIL", {"1", "1", "8"}},
+    {"TOTK_POKEMON_VIEW", {"auto", "auto", "150"}},
+};
+enum { DISTANCE_KEYS = sizeof kDistancePresetSettings / sizeof *kDistancePresetSettings, DISTANCE_CUSTOM = 3 };
+
+// The preset the settings match; a setting the environment fixes does not count.
+static int distance_preset(void) {
+    for (int p = 0; p < DISTANCE_CUSTOM; p++) {
+        bool same = true;
+        for (const MenuPresetSetting &s : kDistancePresetSettings)
+            same &= cfg_from_env(s.key) || !strcmp(cfg_value(s.key), s.values[p]);
+        if (same) return p;
+    }
+    return DISTANCE_CUSTOM;
+}
+
+static void row_distance_preset(void) {
+    static char custom[DISTANCE_KEYS][16];   // the player's own values, kept while they try the presets
+    static bool have_custom;
+    int cur = distance_preset();
+    if (cur == DISTANCE_CUSTOM) {
+        for (int i = 0; i < DISTANCE_KEYS; i++)
+            snprintf(custom[i], sizeof custom[i], "%s", cfg_value(kDistancePresetSettings[i].key));
+        have_custom = true;
+    }
+    const char *names[] = {menu_text(UI_MENU_DIST_ORIGINAL), menu_text(UI_MENU_DIST_RECOMMENDED),
+                           menu_text(UI_MENU_DIST_ULTRA), menu_text(UI_MENU_COLOR_CUSTOM)};
+    int next = opt_pick("##distance_preset", UI_MENU_DIST_PRESET, names, have_custom ? 4 : 3, cur, UI_MENU_DIST_PRESET_DESC);
+    if (next == cur) return;
+    bool changed = false;
+    for (int i = 0; i < DISTANCE_KEYS; i++)
+        changed |= preset_set_value(kDistancePresetSettings[i].key,
+                                    next == DISTANCE_CUSTOM ? custom[i] : kDistancePresetSettings[i].values[next]);
+    if (changed) opt_save_soon();
+}
+
+// Keep the value between the arrows and put the original-game tag on the default line.
+static const char *distance_note(const char *key) {
+    const char *value = cfg_value(key);
+    for (const MenuPresetSetting &setting : kDistancePresetSettings) {
+        if (strcmp(key, setting.key)) continue;
+        bool original = !strcmp(value, setting.values[0]);
+        if (!strcmp(key, "TOTK_POKEMON_VIEW")) {
+            const char *population = cfg_value("TOTK_POPULATION");
+            original = !strcmp(value, "40") ||
+                       (original && (!strcmp(population, "switch") || !strcmp(population, "0")));
+        }
+        if (!original) return nullptr;
+        return menu_text(!strcmp(value, cfg_meta(key)->def) ? UI_MENU_DIST_ORIGINAL_DEFAULT : UI_MENU_DIST_ORIGINAL);
+    }
+    return nullptr;
+}
+
+static void tab_distance(float scale) {
+    opt_begin("##distance", scale);
+    row_distance_preset();
+
+    opt_group(UI_MENU_GROUP_WORLD);
+    static const char *const scale_values[] = {"1", "1.5", "2", "2.5", "3"};
+    const char *scale_names[] = {"1x", "1.5x", "2x", "2.5x", "3x"};
+    opt_choice_list("TOTK_TERRAIN_DETAIL", UI_MENU_TERRAIN_DETAIL, scale_values, scale_names, 5,
+                    UI_MENU_TERRAIN_DETAIL_DESC, -1, distance_note("TOTK_TERRAIN_DETAIL"));
+    opt_choice_list("TOTK_CLIFF_DETAIL", UI_MENU_CLIFF_DETAIL, scale_values, scale_names, 5,
+                    UI_MENU_CLIFF_DETAIL_DESC, -1, distance_note("TOTK_CLIFF_DETAIL"));
+    opt_choice_list("TOTK_OBJECT_DETAIL", UI_MENU_OBJECT_DETAIL, scale_values, scale_names, 5,
+                    UI_MENU_OBJECT_DETAIL_DESC, -1, distance_note("TOTK_OBJECT_DETAIL"));
+    static const UiTextId object_view[] = {UI_MENU_OFF, UI_MENU_OBJECT_VIEW_LARGER, UI_MENU_OBJECT_VIEW_FAR};
+    opt_choice("TOTK_FIELD_PROMOTION", UI_MENU_OBJECT_VIEW, object_view, 3, UI_MENU_OBJECT_VIEW_DESC,
+               distance_note("TOTK_FIELD_PROMOTION"));
+
+    opt_choice_list("TOTK_TREE_DETAIL", UI_MENU_TREE_DETAIL, scale_values, scale_names, 5,
+                    UI_MENU_TREE_DETAIL_DESC, -1, distance_note("TOTK_TREE_DETAIL"));
+    opt_choice_list("TOTK_TREE_VIEW", UI_MENU_TREE_VIEW, scale_values, scale_names, 5,
+                    UI_MENU_TREE_VIEW_DESC, -1, distance_note("TOTK_TREE_VIEW"));
+    opt_choice_list("TOTK_ITEM_VIEW", UI_MENU_ITEM_VIEW, scale_values, scale_names, 5,
+                    UI_MENU_ITEM_VIEW_DESC, -1, distance_note("TOTK_ITEM_VIEW"));
+    opt_group(UI_MENU_GROUP_CLOD);
+    static const char *const clod_values[] = {"1", "1.25", "1.5", "2", "3"};
+    const char *clod_names[] = {"1x", "1.25x", "1.5x", "2x", "3x"};
+    opt_choice_list("TOTK_CLOD_DETAIL", UI_MENU_CLOD_DETAIL, clod_values, clod_names, 5,
+                    UI_MENU_CLOD_DETAIL_DESC, -1, distance_note("TOTK_CLOD_DETAIL"));
+
+    opt_group(UI_MENU_GROUP_PEOPLE);
+    static const char *const shown_values[] = {"12", "24", "36", "48"};
+    const char *shown_names[] = {"12", "24", "36", "48"};
+    opt_choice_list("TOTK_PEOPLE_SHOWN", UI_MENU_PEOPLE_SHOWN, shown_values, shown_names, 4,
+                    UI_MENU_PEOPLE_SHOWN_DESC, -1, distance_note("TOTK_PEOPLE_SHOWN"));
+    static const char *const people_detail_values[] = {"1", "2", "4", "6", "8", "10"};
+    const char *people_detail_names[] = {"8 m", "16 m", "32 m", "48 m", "64 m", "80 m"};
+    opt_choice_list("TOTK_PEOPLE_DETAIL", UI_MENU_PEOPLE_DETAIL, people_detail_values, people_detail_names, 6,
+                    UI_MENU_PEOPLE_DETAIL_DESC, -1, distance_note("TOTK_PEOPLE_DETAIL"));
+    static const char *const people_view_values[] = {"48", "70", "100"};
+    const char *people_view_names[] = {"48 m", "70 m", "100 m"};
+    opt_choice_list("TOTK_PEOPLE_VIEW", UI_MENU_PEOPLE_VIEW, people_view_values, people_view_names, 3,
+                    UI_MENU_PEOPLE_VIEW_DESC, -1, distance_note("TOTK_PEOPLE_VIEW"));
+
+    opt_group(UI_MENU_GROUP_POKEMON);
+    static const UiTextId population[] = {UI_MENU_POP_ZERO, UI_MENU_POP_SWITCH, UI_MENU_POP_SWITCH2, UI_MENU_POP_ENHANCED,
+                                          UI_MENU_POP_EXTREME};
+    opt_choice("TOTK_POPULATION", UI_MENU_POPULATION, population, 5, UI_MENU_POPULATION_DESC,
+               distance_note("TOTK_POPULATION"));
+    static const char *const pokemon_detail_values[] = {"1", "2", "4", "6", "8"};
+    const char *pokemon_detail_names[] = {"10 m", "20 m", "40 m", "60 m", "80 m"};
+    opt_choice_list("TOTK_POKEMON_DETAIL", UI_MENU_POKEMON_DETAIL, pokemon_detail_values, pokemon_detail_names, 5,
+                    UI_MENU_POKEMON_DETAIL_DESC, -1, distance_note("TOTK_POKEMON_DETAIL"));
+    static const char *const pokemon_view_values[] = {"auto", "40", "60", "100", "150"};
+    const char *pokemon_view_names[] = {menu_text(UI_MENU_AUTO), "40 m", "60 m", "100 m", "150 m"};
+    opt_choice_list("TOTK_POKEMON_VIEW", UI_MENU_POKEMON_VIEW, pokemon_view_values, pokemon_view_names, 5,
+                    UI_MENU_POKEMON_VIEW_DESC, -1, distance_note("TOTK_POKEMON_VIEW"));
+    opt_end();
+}
+
 static void tab_settings(float scale) {
     opt_begin("##settings", scale);
     opt_group(UI_MENU_GROUP_GAME);
@@ -972,21 +1094,6 @@ static void tab_settings(float scale) {
     opt_toggle("TOTK_ASSUME_FOCUS", UI_MENU_ASSUME_FOCUS, UI_MENU_ASSUME_FOCUS_DESC);
 
     opt_group(UI_MENU_GROUP_POPULATION);
-    static const UiTextId population[] = {UI_MENU_POP_SWITCH, UI_MENU_POP_SWITCH2, UI_MENU_POP_ENHANCED,
-                                          UI_MENU_POP_EXTREME};
-    opt_choice("TOTK_POPULATION", UI_MENU_POPULATION, population, 4, UI_MENU_POPULATION_DESC);
-    static const char *const shown_values[] = {"12", "24", "36", "48"};
-    const char *shown_names[] = {"12", "24", "36", "48"};
-    opt_choice_list("TOTK_PEOPLE_SHOWN", UI_MENU_PEOPLE_SHOWN, shown_values, shown_names, 4,
-                    UI_MENU_PEOPLE_SHOWN_DESC);
-    static const char *const people_detail_values[] = {"1", "2", "4", "6", "8", "10"};
-    const char *people_detail_names[] = {"8 m", "16 m", "32 m", "48 m", "64 m", "80 m"};
-    opt_choice_list("TOTK_PEOPLE_DETAIL", UI_MENU_PEOPLE_DETAIL, people_detail_values, people_detail_names, 6,
-                    UI_MENU_PEOPLE_DETAIL_DESC);
-    static const char *const pokemon_detail_values[] = {"1", "2", "4", "6", "8"};
-    const char *pokemon_detail_names[] = {"10 m", "20 m", "40 m", "60 m", "80 m"};
-    opt_choice_list("TOTK_POKEMON_DETAIL", UI_MENU_POKEMON_DETAIL, pokemon_detail_values, pokemon_detail_names, 5,
-                    UI_MENU_POKEMON_DETAIL_DESC);
     opt_toggle("TOTK_NO_EXCLUSIVES", UI_MENU_NO_EXCLUSIVES, UI_MENU_NO_EXCLUSIVES_DESC);
     opt_toggle("TOTK_NO_TRADE_EVO", UI_MENU_NO_TRADE_EVO, UI_MENU_NO_TRADE_EVO_DESC);
 
@@ -1242,7 +1349,7 @@ static void tab_logs(float scale) {
     opt_end();
 }
 
-static const UiTextId kTabNames[TAB_COUNT] = {UI_MENU_TAB_SCREEN, UI_MENU_TAB_GAME, UI_MENU_TAB_CONTROLS,
+static const UiTextId kTabNames[TAB_COUNT] = {UI_MENU_TAB_SCREEN, UI_MENU_TAB_DISTANCE, UI_MENU_TAB_GAME, UI_MENU_TAB_CONTROLS,
                                               UI_MENU_TAB_ADVANCED, UI_MENU_TAB_DEVELOPER, UI_MENU_TAB_LOGS};
 static int g_tab;               // the tab shown
 static int g_tab_request = -1;  // select this tab at the next layout; -1 none
@@ -1651,6 +1758,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
             opt_reserve_bottom(bottom);
             switch (k) {
             case TAB_GRAPHICS: tab_graphics(scale); break;
+            case TAB_DISTANCE: tab_distance(scale); break;
             case TAB_SETTINGS: tab_settings(scale); break;
             case TAB_CONTROLS: tab_controls(scale); break;
             case TAB_ADVANCED: tab_advanced(scale); break;

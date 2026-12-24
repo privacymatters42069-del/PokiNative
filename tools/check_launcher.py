@@ -429,11 +429,9 @@ def f1_menu_preset_problems():
     }
     value_indexes = {
         'TOTK_SHADOW_RES': 0, 'TOTK_AO': 1, 'TOTK_INDIRECT_LIGHT': 2,
-        'TOTK_POPULATION': 3, 'TOTK_PEOPLE_SHOWN': 4, 'TOTK_PEOPLE_DETAIL': 5,
-        'TOTK_POKEMON_DETAIL': 6,
     }
     expected_names = ('Balanced', 'Performance', 'Quality')
-    if any(len(csharp_rows.get(name, [])) != 9 for name in expected_names):
+    if any(len(csharp_rows.get(name, [])) != 5 for name in expected_names):
         problems.append('Shared launcher preset values could not be read')
     else:
         for key, index in value_indexes.items():
@@ -442,7 +440,7 @@ def f1_menu_preset_problems():
                 problems.append(f'F1 preset values do not match the launcher for {key}')
         stutter_values = {'off': ('0', '0'), 'standard': ('0', '1'), 'aggressive': ('1', '1')}
         for key, component in (('TOTK_CORE_LAZY', 0), ('TOTK_ACQUIRE_AHEAD', 1)):
-            expected = [stutter_values.get(csharp_rows[name][7], ('?', '?'))[component]
+            expected = [stutter_values.get(csharp_rows[name][3], ('?', '?'))[component]
                         for name in expected_names]
             if runtime_rows.get(key) != expected:
                 problems.append(f'F1 preset values do not match the launcher for {key}')

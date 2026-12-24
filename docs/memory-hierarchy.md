@@ -36,6 +36,56 @@ Violet trinity_config (game policy; main+0x146e5f0)
 
 The top runtime ceiling is an application-memory accounting limit, not 3285 MiB of host VRAM. The 64 GiB alias reservation is virtual address space, not committed RAM. Host Vulkan allocations have their own VMA and driver budget. All these numbers describe different layers and must not be added together.
 
+## Field model visibility
+
+This section and the two after it describe PokiNative's settings. How the game itself handles these distances is in [draw-distance-and-lod.md](draw-distance-and-lod.md).
+
+The Violet 4.0.0 component sensor can have model metadata before the first draw. `runtime/sv_detail.c` reads the model handle at component `+0x308`, the local sphere radius at model `+0x30c`, the scale at scene `+0xc0` and the existing distance offset at scene `+0x7b0`. The extra distance is the scaled radius minus the offset, with a minimum of zero. The largest absolute scale accounts for nonuniform scaling.
+
+Change **Object view distance** in F1 → Distance & Detail during play. In `[display]`, `field_promotion = 0` disables automatic promotion, `1` is the default and `2` multiplies the base activation distances below by 1.5. The optional bounds index loads at startup even at `0` so it is available when you enable promotion.
+
+Promotion applies to individual `objects_un_` models using the 110/165/220/275 m profile on the direct sensor path. The scaled radius selects the minimum activation distance before extent compensation:
+
+| Radius (m) | Base activation (m) |
+|---|---:|
+| Below 2 | 110 |
+| 2 to below 5 | 165 |
+| 5 to below 15 | 275 |
+| 15 to below 50 | 550 |
+| 50 to below 150 | 1,100 |
+| 150 and above | 1,760 |
+
+For promoted models, `recomp/gen.py` shifts activation, removal, preload and release together and lets dormant scenes evaluate their sensors within the extended range. Other components keep their own thresholds. Shared profiles, mesh LOD and memory limits stay unchanged. Long, narrow objects can qualify for a large increase, and more models may stay resident.
+
+Setup's shader census writes `field-bounds.bin` next to `romfs-index.bin`. The runtime looks up each model path as the scene is evaluated, applying the current scale. A missing index, different image or active RomFS mods cause the runtime to learn bounds from live models instead. Unknown models initially preload at the game's distance. Valid paths can reuse the learned radius for the rest of the session. Instance groups (`ins_`) are excluded.
+
+With promotion disabled, for smaller objects and for the three larger profiles, only the inner thresholds get extent compensation from loaded metadata. Corrections that would reach the outer thresholds are skipped in this mode.
+
+## Combined model distance (CLOD)
+
+In F1 → Distance & Detail → Combined models, **Group detail distance** (`clod_detail` in `[display]`) scales both switching distances of each group by 1, 1.25, 1.5, 2 or 3. Original Game uses 1, Recommended uses 1.5; Ultra uses 3. Changes take effect during play. The game retains its previous choice between the two thresholds.
+
+`sv_clod_limit` adjusts the squared comparison in `recomp/gen.py` without writing to the group. It checks member handles and resident model references only where the result could change. Missing or unresolved members leave the game's threshold intact. Individual streaming and mesh distances still apply, so the selected factor is an upper bound. See [the mountain replay](draw-distance-and-lod.md#when-a-whole-group-changes-shape-combined-models-clod).
+
+## Terrain detail distance
+
+The ground is a quadtree of tiles, 500 m at the coarsest level. A tile splits into four while the camera is closer than the distance for its level. The terrain object (vtable main+0x449d098) holds these distances as a float table at `+0xb8`, coarsest first (994.4, 464.0, 198.9, 66.3, 0), and a base distance (25) at `+0xf0` that is added to each entry. The terrain update main+0xc4fbc0 stores the base every frame. The split test main+0x208b038 and the tile walk main+0xb7ae24, which writes the tile list for the GPU, both read the same two fields.
+
+`recomp/gen.py` routes the store of the base through `sv_terrain_base` in `runtime/sv_detail.c`, which multiplies the table and the base by `terrain_detail`. It only changes a table that matches the game's formula for the tile size; any other table keeps the game's distances and is logged once. Set `terrain_detail` under `[display]` in `pokinative.ini` or in the F1 menu (Distance & Detail). It changes at once. `1` is the original game.
+
+Software-rendered savestate replays showed broken cliffs at every factor, including `1`. The test stand-in for the write watch caused this: an older build without the terrain code showed it too, and the current build was correct in 3 of 3 runs with the stand-in off and in 3 of 3 with all writing threads paused during its scans. With paused threads the terrain was correct at 1, 1.5, 2, 2.5 and 3. The tile list was not full at 3 (208 of 4,096 entries at most).
+
+## Object, cliff and people distances
+
+These settings are in `[display]` and in F1 under Distance & Detail. Object view distance and the `people_shown` limit change during play. Wild Pokémon population and view distance also change during play. Recommended defaults to 2x terrain, 2x cliffs, 2x objects, 3x tree detail, 2x ground item visibility and promotion level 1, with original values for people and Pokémon.
+
+- `object_detail` and `cliff_detail` (1, 1.5, 2, 2.5 or 3) multiply the mesh switch distances of the game's `field_graphic` table. Objects are the entry itself and the size classes below 60 m; cliffs and mountains are the three larger classes. They change which mesh is drawn, not when an object appears. Rows that do not hold the game's distances, such as those of a LOD mod, stay as loaded.
+- `people_view` (48, 70 or 100 m) moves the thresholds at which town people and placed Pokémon appear and leave. They share the sensor profile 47.5/49.5/67.5/69.5 m; in the savestate examined, all 168 components with it belonged to them. All four thresholds move together.
+- `item_view` (default 2) adds 55 m per extra multiple to all four visual thresholds of `itemball_` scenes. The event sensor keeps its original distances.
+- `tree_detail` (default 3) scales the terrain tree mesh thresholds. `tree_view` (default 1) scales the tree group visibility radius. Both support 1, 1.5, 2, 2.5 and 3.
+- `population` (0, switch, switch2, enhanced, extreme) sets the roaming limit to 0, 15, 40, 80 or 120. Zero also reduces the removal radius to zero.
+- `pokemon_view` (auto, 40, 60, 100 or 150 m) sets how far away wild Pokémon appear, in `runtime/sv_detail.c`. The Lua VM hook checks the active spawn manager and updates its numeric fields. `auto` is the game's 40 m, or 60 m with a higher population. In an earlier test 150 m caused flicker and vanishing trees; it has not been retested since the memory model changed.
+
 ## Long-session diagnostics
 
 For a travel-and-return test, enable runtime logging and put these keys in the existing `[diagnostics]` section of `build/game/pokinative.ini` (or the equivalent path in a custom installation), then restart the game. Note any existing values so they can be restored afterward:
@@ -47,7 +97,7 @@ flight_spike_ms = 100
 flight_thumbs = 0
 ```
 
-In the updated game, `people shown` reports a frame number, GlobalHeap, quality slots, process working set and private memory, and device-local VRAM together every 600 valid samples when the expected game structures are present. This also works at the default people limit. Windows private memory is private commit; Linux reports resident anonymous memory instead. The VRAM line distinguishes the driver's estimated usage and budget from the fallback VMA block allocations and heap size. The values overlap and are not a measure of memory exclusively outside GlobalHeap. A missing value is reported as unavailable. The structure offsets were established for Violet 4.0.0; the line is only emitted when its existing checks succeed, and Scarlet still needs verification.
+In the updated game, `people shown` reports a frame number, GlobalHeap, quality slots, process working set and private memory, and device-local VRAM together every 600 valid samples (every 120 with `trace = perf`) when the expected game structures are present. This also works at the default people limit. Windows private memory is private commit; Linux reports resident anonymous memory instead. The VRAM line distinguishes the driver's estimated usage and budget from the fallback VMA block allocations and heap size. The values overlap and are not a measure of memory exclusively outside GlobalHeap. A missing value is reported as unavailable. The structure offsets were established for Violet 4.0.0; the line is only emitted when its existing checks succeed, and Scarlet still needs verification.
 
 The flight recorder saves `frames.tsv` in a `flight` directory next to the game executable's parent directory (`build/flight` for the default installation) for frames over 100 ms (at most one automatic spike trigger per 10 seconds) and after F8. It waits for 30 more presents before writing, so a crash or exit immediately after a spike can leave no dump. `flight_thumbs = 0` prevents game screenshots from being included; confirm the startup log says `no thumbnails`. Scheduler reports are aggregates over 120 presents, not a per-frame thread trace, so they may not identify the cause of an individual spike. Tracing itself has overhead and repeated dumps consume disk space.
 

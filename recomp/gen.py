@@ -332,6 +332,25 @@ def setjmp_targets(mod, starts_abs):
 
 # ------------------------------------------------------------------------------------------------ emission
 
+# Violet 4.0.0: guard both the inner pair (including the near flag) and resource loads.
+FIELD_SENSOR = 0x7002a61328
+FIELD_SCENE = 0x7000c3e3c4
+FIELD_SKIP = 0x7000c3e484
+# The terrain update stores the base split distance into the terrain object (x8) each frame, before the split test.
+TERRAIN_UPDATE = 0x7000c4fbc0
+TERRAIN_BASE = 0x7000c4fbf8
+CLOD_UPDATE = 0x70020bfd08
+TREE_LOD = 0x7002a641e0
+TREE_VIEW = {0x70020df740: (0x70020df70c, 0), 0x70020df8a4: (0x70020df788, 8)}
+CLOD_LIMITS = {0x70020c0058: 0x80c, 0x70020c0270: 0x808}
+FIELD_LOADS = {
+    0x7002a613c0: (22, 0), 0x7002a613dc: (22, 0), 0x7002a614a8: (22, 4),
+    0x7002a614b8: (8, 0), 0x7002a61550: (22, 0),
+    0x7002a61398: (22, 8), 0x7002a614ec: (22, 12),
+    0x7002a61670: (22, 12), 0x7002a61700: (22, 12),
+}
+
+
 class Emitter:
     """C for the functions of one module. starts is the set of every function start of the module."""
 
@@ -526,6 +545,14 @@ class Emitter:
             if fp.used:
                 out.append('    ' + fp.decl())
 
+        field_sensor = entry == lo == FIELD_SENSOR and end > max(FIELD_LOADS) and all(
+            a not in self.patched and insns[(a - lo) // 4].code ==
+            f'{{ uint64_t ea = c->x[{reg}] + {hx(offset)}; c->v[0] = LD32(ea); }}'
+            for a, (reg, offset) in FIELD_LOADS.items())
+        if field_sensor:
+            out.append('    float field_outer;')
+            out.append('    const float field_extra = sv_field_extra(c->x[0], c->x[2], c->x[30], &field_outer);')
+
         def call(t, a):
             if t in self.setjmp:
                 # PokiNative: a host setjmp in this frame; a guest longjmp comes back with x0 set and every register
@@ -604,7 +631,35 @@ class Emitter:
             if a in self.patched:
                 emit(i, patch(i, ins, a))
             elif k == 'op':
-                emit(i, '    ' + op(i, ins.code))
+                code = ins.code
+                if (entry == lo == FIELD_SCENE and a == FIELD_SKIP and code ==
+                        '{ uint64_t ea = c->x[19] + 0x7c3ull; uint64_t v = LD8(ea); c->x[8] = (uint64_t)(v); }'):
+                    code = code.replace('LD8(ea);', 'LD8(ea); if (v && sv_field_wake(ea - 0x7c3ull, VSF32(8))) v = 0;')
+                if (entry == lo == TERRAIN_UPDATE and a == TERRAIN_BASE and code ==
+                        '{ uint64_t ea = c->x[8] + 0xf0ull; ST32(ea, (uint32_t)c->x[9]); }'):
+                    code = '{ uint64_t ea = c->x[8] + 0xf0ull; ST32(ea, sv_terrain_base(ea - 0xf0ull, (uint32_t)c->x[9])); }'
+                emit(i, '    ' + op(i, code))
+                if (entry == lo == 0x7000027da0 and a == 0x7000027db0 and code ==
+                        '{ uint64_t ea = c->x[0] + 0xb0ull; uint64_t v = LD32(ea); c->x[8] = (uint64_t)(v); }'):
+                    emit(i, '    sv_spawn_update(' + op(i, 'c->x[0]') + ');')
+                if a in TREE_VIEW:
+                    fn, reg = TREE_VIEW[a]
+                    if entry == lo == fn and code == f'{{ uint64_t ea = c->x[8] + 0x10ull; c->v[{reg}] = LD32(ea); }}':
+                        emit(i, f'    VSF32({reg}) *= sv_tree_scale(0);')
+                if entry == lo == TREE_LOD:
+                    # Near/far sphere edges and the distances passed on to the instance renderer.
+                    for offset, reg in ((0x7f4, 0), (0x7f8, 4), (0x7fc, 4), (0x7f8, 2), (0x7fc, 2),
+                                        (0x7f8, 0), (0x7fc, 0)):
+                        if code == f'{{ uint64_t ea = c->x[24] + {offset:#x}ull; c->v[{reg}] = LD32(ea); }}':
+                            emit(i, f'    VSF32({reg}) *= sv_tree_scale(1);')
+                if entry == lo == CLOD_UPDATE and a - 4 in CLOD_LIMITS:
+                    offset = CLOD_LIMITS[a - 4]
+                    if (insns[i - 1].code == f'{{ uint64_t ea = c->x[19] + {offset:#x}ull; c->v[0] = LD32(ea); }}'
+                            and code == '{ uint64_t ea = c->sp + 0x60ull; c->v[1] = LD128(ea); }'):
+                        emit(i, '    VSF32(0) = sv_clod_limit(c->x[19], VSF32(0), VSF32(1));')
+                if field_sensor and a in FIELD_LOADS:
+                    extra = 'field_outer' if FIELD_LOADS[a][1] >= 8 else 'field_extra'
+                    emit(i, f'    if ({extra} > 0) VSF32(0) += {extra};')
             elif k == 'trap':
                 emit(i, f'    {spill}{fx(i, ins.code)}')
             elif k in ('b', 'bcond'):

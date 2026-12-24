@@ -78,7 +78,6 @@ static void dump(Want *w, const uint8_t *data, uint64_t n) {
 }
 
 void shader_census_run(Cpu *c, uint64_t decoder, const uint64_t a[8]);
-int shader_census_wanted(void);
 
 static void host_oodle(Cpu *c) {
     uint64_t a[8];

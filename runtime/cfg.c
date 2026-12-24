@@ -33,8 +33,9 @@ static int settings_log_ready;
 // Every name the runtime reads (and the patch sets in generated/), without the prefix. A file key outside this list is
 // logged as unknown. A new variable goes here too, or its ini key logs a harmless "unknown key" line.
 static const char *const known[] = {
+    "TREE_DETAIL", "TREE_VIEW", "ITEM_VIEW",
     "PROCESS_PRIORITY", "LOCK_SPIN_US", "HIDE_CONSOLE", "SKIP_MESH", "CAMERA_TRACE",
-    "LIGHTING_HALF", "SHADOW_SOFT",
+    "LIGHTING_HALF", "SHADOW_SOFT", "FIELD_PROMOTION", "TERRAIN_DETAIL", "OBJECT_DETAIL", "CLIFF_DETAIL", "CLOD_DETAIL", "PEOPLE_VIEW", "POKEMON_VIEW",
     "AB", "ACQUIRE_AHEAD", "AO", "INDIRECT_LIGHT", "CAM_PROBE", "SHADOW_PROBE", "LIGHTING_TIME", "SHADOW_RES", "RES_PROBE", "DLAA", "DLAA_AT", "DLAA_DEPTH_INV", "DLAA_JITTER_BIAS", "DLAA_JX", "DLAA_JY", "DLAA_PRESET",     "FSR2", "FSR2_OUT", "FSR3", "FSR3_FG", "FSR3_OUT", "CAMERA_INVERT_X", "CAMERA_INVERT_Y", "SHADER_CENSUS", "STICK_SWAP", "DLSS_CONVERT", "DLSS_DEBUG", "FRAMEGEN", "FRAMEGEN_FEATURES", "FRAMEGEN_MODE", "FRAMEGEN_OBS", "FRAMEGEN_VERBOSE", "DLSS_HUD_DIFF", "DLSS_OUT", "APP_POOL", "ASPECT", "ASPECT_PATCH", "ASSUME_FOCUS", "ASTC", "ASTC_BC", "ASTC_TIME", "ASYNC_PREEMPT", "AUDIO", "AUDIO_DRIVER", "AUDIO_OFF", "AUDIO_PREFILL_MS",
     "BACKGROUND_WINDOW", "BIND_A", "BIND_B", "BIND_DOWN", "BIND_L", "BIND_LCLICK", "BIND_LEFT", "BIND_LSTICK_DOWN", "BIND_LSTICK_LEFT",
     "BIND_LSTICK_RIGHT", "BIND_LSTICK_UP", "BIND_MINUS",
@@ -54,7 +55,7 @@ static const char *const known[] = {
     "REPLAY_CHECK", "RESOLVE_CHECK", "ROMFS", "ROMFS_INDEX", "ROMFS_MMAP", "ROMFS_MODS", "ROMFS_PATCHES", "RUN_AHEAD",
     "ROMFS_PROOF_DIR", "ROMFS_VERIFY", "RUMBLE", "RUMBLE_CURVE", "RUMBLE_STRENGTH", "RUMBLE_TRIGGERS", "SAVE_SLOTS", "SAVE_SLOT", "SCRIPT_STEP", "SHADER_CACHE",
     "SHADER_MEMO", "SHARED_FONTS", "SKIP_FS", "SHARPNESS", "SHOTS", "SHOTS_DIR", "SHOTS_FULL", "SPAWN_COUNT", "SPAWN_DIST", "SPEED_PROBE", "SPIN", "SPIN_HANDOFF_US", "SPLIT_DRAWS", "SPLIT_US", "STEP_TEN", "STICK_DEADZONE", "STREAM_CHECK", "SUBMIT_DEFER", "DEFER_HOT", "DEFER_PRESENT", "SUBMIT_DEFER_US", "SUBMIT_SYNC", "SWKBD_ANSWER",
-    "SWKBD_TEST", "TEST_PAD", "TEST_PREPARE_SHADERS", "TEX_ALIAS", "TEX_MEMO", "TEX_RECLAIM", "TEX_UNPACK_CHECK", "TEX_UNPACK_THREADS", "TEX_VRAM_PRESSURE", "TIMER_1MS", "TRACE", "LOGGING", "UBO_SNAPSHOT", "UPSCALER", "VALUE_SCAN", "VK_DYN_A2C", "VK_DYN_VERTEX", "VK_NO_FLOAT64",
+    "SWKBD_TEST", "TEST_PAD", "TEST_PREPARE_SHADERS", "TEX_ALIAS", "TEX_MEMO", "TEX_RECLAIM", "TEX_UNPACK_CHECK", "TEX_UNPACK_THREADS", "TEX_VRAM_PRESSURE", "TIMER_1MS", "TRACE", "LOGGING", "UBO_KEEP", "UBO_SNAPSHOT", "UPSCALER", "VALUE_SCAN", "VK_DYN_A2C", "VK_DYN_VERTEX", "VK_NO_FLOAT64",
     "VK_PRESENT", "VK_RECORDER", "VK_SSBO_ALIGN", "VK_STATIC_COLOR", "VK_SUBGROUP", "VK_SUBGROUP_PIN", "VK_VALIDATION", "VIEW_DIST", "VIEW_SRGB", "VOLUME", "VRAM_HEADROOM", "VS_OUTS",
     "WATCH_ADDR", "WATCH_READS", "WB_EXACT", "WB_ONESHOT", "WRITE_LOG", "WB_FENCE_LIMIT", "WINDOW_SIZE", "XFB", "XFB_SYNC", "XFB_TRACE", "XLATE", "XLATE_DEBUG", "XLATE_ID", "XLATE_PROCS", "ZSTD_CHECK", "ZSTD_NATIVE",
 };
@@ -70,6 +71,9 @@ static const struct { const char *key, *section; } sections[] = {
     {"SHARPNESS", "display"}, {"ASPECT", "display"}, {"LOD", "display"}, {"LOD_BIAS", "display"}, {"ANISO", "display"}, {"FOV", "display"}, {"COLOR_PRESET", "display"}, {"SHADOW_RES", "display"}, {"LIGHTING_HALF", "display"},
     {"COLOR_BRIGHTNESS", "display"}, {"COLOR_CONTRAST", "display"}, {"COLOR_SATURATION", "display"},
     {"COLOR_GAMMA", "display"},
+    {"FIELD_PROMOTION", "display"}, {"TERRAIN_DETAIL", "display"}, {"OBJECT_DETAIL", "display"}, {"CLIFF_DETAIL", "display"},
+    {"CLOD_DETAIL", "display"}, {"TREE_DETAIL", "display"}, {"TREE_VIEW", "display"}, {"ITEM_VIEW", "display"},
+    {"PEOPLE_VIEW", "display"}, {"POKEMON_VIEW", "display"},
     {"DEVICE_PROFILE", "display"}, {"ASSUME_FOCUS", "display"}, {"POPULATION", "display"}, {"PEOPLE_DETAIL", "display"}, {"POKEMON_DETAIL", "display"}, {"PEOPLE_SHOWN", "display"}, {"NO_EXCLUSIVES", "display"}, {"NO_TRADE_EVO", "display"}, {"OPERATION_MODE", "display"}, {"LUA_PRELUDE", "compatibility"}, {"MOD_PACK", "compatibility"},
     {"MENU_LANG", "language"}, {"LANG", "language"},
     {"VOLUME", "audio"},
@@ -130,10 +134,19 @@ static const CfgMeta metas[] = {
     {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR", RESTART},
     {"OPERATION_MODE", "docked", "docked|handheld", RESTART},
     {"ASSUME_FOCUS", "1", "0|1", LIVE},   // read on every focus change (ov_system.c)
-    {"POPULATION", "switch", "switch|switch2|enhanced|extreme", RESTART},
-    {"PEOPLE_DETAIL", "1", "1|2|4|6|8|10", RESTART},
-    {"POKEMON_DETAIL", "1", "1|2|4|6|8", RESTART},
-    {"PEOPLE_SHOWN", "12", "12|24|36|48", RESTART},
+    {"POPULATION", "switch", "0|switch|switch2|enhanced|extreme", LIVE},
+    {"PEOPLE_DETAIL", "1", "1|2|4|6|8|10", LIVE},
+    {"POKEMON_DETAIL", "1", "1|2|4|6|8", LIVE},
+    {"PEOPLE_SHOWN", "12", "12|24|36|48", LIVE},
+    {"FIELD_PROMOTION", "1", "0|1|2", LIVE},
+    {"TERRAIN_DETAIL", "2", "1|1.5|2|2.5|3", LIVE},   // sv_detail.c sv_terrain_base: ground mesh detail distance, times the game's
+    {"OBJECT_DETAIL", "2", "1|1.5|2|2.5|3", LIVE}, {"CLIFF_DETAIL", "2", "1|1.5|2|2.5|3", LIVE},   // sv_detail.c update_objects
+    {"CLOD_DETAIL", "1.5", "1|1.25|1.5|2|3", LIVE},
+    {"TREE_DETAIL", "3", "1|1.5|2|2.5|3", LIVE},
+    {"ITEM_VIEW", "2", "1|1.5|2|2.5|3", LIVE},
+    {"TREE_VIEW", "1", "1|1.5|2|2.5|3", LIVE},
+    {"PEOPLE_VIEW", "48", "48|70|100", LIVE},   // sv_detail.c: metres at which town people appear
+    {"POKEMON_VIEW", "auto", "auto|40|60|100|150", LIVE},
     {"NO_EXCLUSIVES", "0", "0|1", RESTART},   // data_patch.c: both editions' exclusive wild Pokemon spawn
     {"NO_TRADE_EVO", "0", "0|1", RESTART},   // data_patch.c: trade-only evolutions evolve on a level instead
     {"LUA_PRELUDE", "", NULL, RESTART},   // lua_mod.c: a Lua file run before each game main script (RomFS mods)

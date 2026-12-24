@@ -145,7 +145,7 @@ int nvn_recordings_load(const void *src, size_t size, int install) {
     if (install) {
         plat_mutex_lock(&copy_lock);
         plat_mutex_lock(&pin_lock);
-        zombie_sweep(UINT64_MAX);
+        free_chain(zombie_sweep(UINT64_MAX));
         nvn_hm_clear(&copy_live, free);
         nvn_hm_clear(&copy_pages, discard_bucket);
         ncopies = copy_bytes = 0;

@@ -44,6 +44,7 @@
 #include "tex.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "platform/platform.h"
 
 enum { W_FORMAT, W_REGION, W_BUFFER, W_OVERLAP, W_COPY, W_CLEAR, W_QUERY, W_COUNT };
 
@@ -137,7 +138,17 @@ static uint32_t oq_nseg, oq_capseg;
 static int oq_lost;                      // replay: the segment missed a draw (ring full)
 static uint64_t oq_count;                // completion thread: samples since the last reset
 
-typedef struct { uint64_t addr; int reset, lost; uint32_t n; uint32_t q[]; } OqSegment;
+typedef struct OqSegment {
+    struct OqSegment *next;   // in oq_free
+    uint64_t addr;
+    int reset, lost;
+    uint32_t n, cap;
+    uint32_t q[];
+} OqSegment;
+// Segments the completion thread is done with, for reuse: one per report and reset, allocated here and freed there,
+// kept the allocator busy on the render thread.
+static OqSegment *oq_free;
+static PlatMutex oq_free_lock = PLAT_MUTEX_INIT;
 
 static int oq_ready(void) {
     if (oq_state) return oq_state > 0;
@@ -233,14 +244,25 @@ static void oq_cb(void *arg) {
         if (s->lost && !oq_count) oq_count = 1;
         if (s->addr) write_counter(s->addr, oq_count);
     }
-    free(s);
+    plat_mutex_lock(&oq_free_lock);
+    s->next = oq_free, oq_free = s;
+    plat_mutex_unlock(&oq_free_lock);
 }
 
 // Hands the segment to the completion thread with a report (addr; 0: no CPU-visible memory) or a reset.
 static void oq_segment(VkExec *ex, uint64_t addr, int reset) {
     oq_close(ex);
-    OqSegment *s = malloc(sizeof *s + sizeof *s->q * oq_nseg);
-    if (!s) rt_fatal("vk: out of memory");
+    plat_mutex_lock(&oq_free_lock);
+    OqSegment *s = oq_free;
+    if (s) oq_free = s->next;
+    plat_mutex_unlock(&oq_free_lock);
+    if (!s || s->cap < oq_nseg) {
+        uint32_t cap = oq_nseg < 32 ? 32 : oq_nseg * 2;
+        free(s);
+        s = malloc(sizeof *s + sizeof *s->q * cap);
+        if (!s) rt_fatal("vk: out of memory");
+        s->cap = cap;
+    }
     s->addr = addr, s->reset = reset, s->lost = oq_lost, s->n = oq_nseg;
     memcpy(s->q, oq_seg, sizeof *s->q * oq_nseg);
     oq_nseg = 0, oq_lost = 0;

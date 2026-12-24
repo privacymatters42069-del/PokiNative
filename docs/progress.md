@@ -1,5 +1,96 @@
 # Progress
 
+## Ground item visibility and detail defaults (2026-12-24)
+
+- `runtime/cfg.c`, `runtime/sv_detail.c`, `runtime/ui/menu.cpp`, `runtime/ui_text.{c,h}`, both launcher settings screens and Linux `Services.cs` now offer live `item_view` in F1 and use 2x item visibility, 2x object detail and 3x tree detail for Recommended. Existing explicit selections still take priority. Updated both launcher guides, the memory hierarchy and LOD reference.
+- The 16:05 capture had 13 item balls. The nearest was 62.24 m away. At 2x the model and beam thresholds move from 55/75/95/115 m to 110/130/150/170 m. Event distances and sea effects are unchanged. Other types of pickups have not been verified.
+- `tests/sv_detail_memory.c` failed before the change and passed afterwards, including checks for unrelated effects and events. Built the Linux game and both launchers; selftest, syntax, launcher and content checks passed. One local replay failed while restoring at guest PC zero. A retry rendered the field. In a separate 240-frame replay the item initially at 101 m and its beam both changed state from 5 to 2 and back to 5 as the menu switched from 2x to 1x and back.
+- In the latest Deck log, 3 of 46 slow frames after frame 600 fell on the previous 30-frame pattern. Both multi-second pauses coincided with F5 captures. Shorter spikes remain unexplained.
+- Next: compare 1x and 2x on Deck before approaching a fresh pickup, then collect it and confirm the beam disappears.
+
+## Periodic wild Pokémon settings stall (2026-12-24)
+
+- In the Steam Deck test7 log, 151 of 160 slow frames after frame 600 fell on the first two frames after a 30-frame refresh boundary.
+- `runtime/sv_detail.c` now validates small reads and writes with the local memory query, avoiding repeated scans of the whole alias allocation for Lua keys. Larger ranges still use the full query. `tests/sv_detail_memory.c` checks that the small spawn fixture needs no full queries.
+- Linux build, self-test and memory tests passed. In paired 360-frame simulated GPU replays, the longest measured spawn hook call dropped from 74.19 ms to 0.88 ms. Both runs applied population 15 → 0 → 15 live.
+- Next: verify frame pacing on Steam Deck with test8. Local hook timings measure CPU work, not Deck frame intervals.
+
+## Tree distances and live wild Pokémon settings (2026-12-24)
+
+- `recomp/gen.py`, `runtime/cpu.h` and `runtime/sv_detail.c` scale terrain tree mesh and visibility thresholds independently. Recommended now uses 2x tree detail, 1x tree view and 1.5x combined model distance.
+- `runtime/cfg.c`, F1, the Lua PC menu, `tools/pc_texts.py` and both launchers expose the relevant choices. Population 0 clears roaming spawns. The VM hook resolves and validates the active Lua manager on refresh. `runtime/data_patch.c` retains initial wild settings but leaves the separate type 8 count alone. Updated the setup, launcher, memory and game distance references.
+- Linux build, self-test, `tests/sv_detail_memory.c`, both launcher builds, Python compile, launcher and content checks passed. A simulated GPU replay changed the active limit 15 → 0 → 40 → 15 and the range 40 → 60 → 100 → 40 m. With a stationary player, 15 of 19 existing Pokémon render objects disappeared after selecting zero.
+- In a stationary replay, 6, 10 and 14 tree objects used the finest mesh at 1x, 2x and 3x respectively. Doubling view distance activated 26 additional tree render masks. They remained active for the rest of the replay after returning to 1x.
+- Next: check tree transitions, roaming spawns after area changes and frame time on Steam Deck. Windows and Scarlet gameplay remain unverified.
+
+## Combined model distance (2026-12-24)
+
+- Added a live Combined models (CLOD) group to F1 in `runtime/ui/menu.cpp`, `runtime/ui_text.*` and `runtime/cfg.c`. Both launchers expose the same five choices. Original Game and Recommended keep 1x; Ultra uses 3x.
+- `recomp/gen.py`, `runtime/cpu.h` and `runtime/sv_detail.c` scale the two squared limits only when the group's cached scenes and model references resolve. Streaming, mesh thresholds and the guest's stored group distances stay unchanged. Documented the controls in both launcher guides and `memory-hierarchy.md`, and the 205-group sample in `draw-distance-and-lod.md`.
+- `tests/sv_detail_memory.c`, the Linux build and self-test, both launcher builds, Python compile, launcher and content checks passed. The regenerated chunk changed only at the two comparisons. A 780-present simulated-GPU replay with diagnostic restore support switched the ridge to pieces at 481 m (1.25x), back to the combined model at 552 m (1x), then to pieces again (1.5x). The ordinary build ran 360 presents on another save with 2x, 3x and 1x.
+- Resident references cannot guarantee that every piece is already drawing. Next: check the ridge and a town on Steam Deck while approaching and leaving, watching for gaps and measuring frame time before changing the default. The diagnostic restore changes are outside this build.
+
+## Live object visibility and town population (2026-12-24)
+
+- F1 applies Object view distance and People shown during play. The detail descriptions list the bounding-sphere radius ranges for XXS through XXL.
+- Recommended uses the original people and Pokémon settings. Both launchers and the runtime default to 2x terrain, 2x cliffs and 1.5x objects.
+- The memory test covers raising and lowering both controls and an invalid town limit. Wild population and view distance still apply at file load.
+
+## Document the game's draw distance and level of detail (2026-12-24)
+
+- New `docs/draw-distance-and-lod.md`: how Violet 4.0.0 decides when objects, people and wild Pokémon appear, which mesh is drawn and how the terrain is divided, with addresses and structure offsets. It describes the game only, without PokiNative's settings. `docs/memory-hierarchy.md` links to it.
+- Verification: `tools/check_content.py` passed. Documentation only; no build needed.
+- Limits: the counts come from one savestate. Ground grass, shadows and the terrain streaming radii are listed as open questions.
+- Next: add findings there as the open questions are answered.
+
+## Add distance and detail settings and their F1 tab (2026-12-24)
+
+- `recomp/gen.py`, `runtime/cpu.h`, `runtime/sv_detail.c`, `runtime/cfg.c`: new live `[display]` settings `terrain_detail` (default 2, 1 is the original game), `cliff_detail`, `object_detail` and `people_view` (defaults as in the original game). `people_detail` and `pokemon_detail` now also change at once. `field_promotion = 2` lets larger objects appear earlier still. `runtime/data_patch.c`: `pokemon_view` sets how far away wild Pokémon appear, after a restart. See `docs/memory-hierarchy.md`. Needs a re-lift and rebuild.
+- `runtime/ui/menu.cpp`, `runtime/ui/option_rows.*`, `runtime/ui_text.*`: new F1 tab with these rows, the people and Pokémon settings, and Original Game, Recommended and Ultra presets. The Balanced, Performance and Quality presets no longer change people or Pokémon settings. Both launchers have the new rows and the same preset change.
+- Verification: `tests/sv_detail_memory.c`, `tools/check_launcher.py` and `tools/check_content.py` passed. A Linux savestate replay switched the six live settings up and back without errors. The tab was viewed in English and German.
+- Cost on RADV's null Van Gogh device (real driver CPU cost, no GPU), 720 presents, two to four runs per setting: identical runs with the original values ranged from 45.4 to 59.5 ms per frame, more than any difference between settings (Ultra values of the live settings: 48.6 to 56.8 ms), so no CPU cost could be established. An earlier set of two runs per factor suggested about 4% more frame time for terrain at 2 and 7% at 3. RAM rose by about 30 MiB with `people_view = 100` and about 40 MiB with all live settings at their Ultra values. Ultra's restart settings (people shown, population, object and wild Pokémon view distance) were not part of this.
+- Limits: GPU cost is unmeasured. No real GPU or Windows test. The savestate replay starts after the data files load, so `pokemon_view` has not run in the game. No image shows a clear benefit of the terrain setting yet, because the cliff in the savestate is close. The C# launchers were not compiled because dotnet is missing here. The Russian texts need a native check.
+- Next: a Deck run at a spot with distant hills, switching the settings live, then choose the defaults.
+
+## Reduce render-thread work while recording a frame (2026-12-23)
+
+- `runtime/vk_usnap.c`, `runtime/vk_memory.c`, `runtime/vk.h`, `runtime/cfg.c`: uniform ranges of 8 to 128 KiB keep their copy across submissions while the write watch reports no write to their pages, and a changed range takes only the pages written since. `TOTK_UBO_KEEP=0` copies every range each time as before; `=check` compares every kept copy with guest memory and logs differences. With `trace = perf`, the `vk_usnap:` summary comes every 600 submissions.
+- `runtime/nvn_api_cmd.c`, `runtime/nvn_rewind.inc`: released recording copies are freed after `copy_lock` is dropped, and emptied index buckets stay for reuse. `runtime/vk_exec_xfer.c`: occlusion report segments are reused. `runtime/vk_memory.c`: base copies of GPU-written ranges are reused (at most 32 MiB kept). `runtime/vk_exec_draw.c`: `TOTK_DYN_DELTA` is looked up only when the settings change, not per draw.
+- Verification: savestate replays on Linux with RADV's null Van Gogh device (real driver CPU cost, no GPU), 900 presents, two interleaved runs: command recording 19.5/20.8 ms per frame before, 17.4/17.7 ms after. Uniform bytes copied per submission fell from about 6.4 MiB to about 1.5 MiB. A 1,200-present `check` run with all writing threads stopped during each write scan found no differences; pool records got a unique serial after that run. `tools/check_compile.py` (137 files) and `tools/check_content.py` passed. Software-rendered replays of the final version (35 consecutive battle frames, two runs each with and without kept copies): one run with kept copies matched the old path as closely as the old path matches itself (mean pixel difference 0.50-0.55 against 0.49); the other differed by 1.6 through a small camera and animation offset, without missing or misplaced objects in the frames viewed.
+- Limits: the container blocks userfaultfd, so the replays used a test stand-in for the write watch that makes copies more expensive than on a Deck. The saving on a Deck is unknown and may be smaller. Windows and a real GPU were not tested.
+- Next: Deck run with `trace = perf,sched`; compare the `submit split` line with build 442, and look for flicker or wrong object positions. If any appear, repeat with `TOTK_UBO_KEEP=0`.
+
+## Fix a stack overflow while restoring a savestate (2026-12-23)
+
+- `runtime/rewind.c`: the `rw-osd` thread uses the default stack size. It compiles the menu pipeline and overflowed 128 KiB inside RADV's shader compiler during a restore.
+- Verification: the Linux replay on RADV's null device crashed there before and runs past it now. Not tested on a real GPU or Windows. Next: load a savestate on a Steam Deck.
+
+## Log hot guest code per window and the submit-time split (2026-12-23)
+
+- `runtime/kernel.c`: with `trace = sched`, a `pc-window:` report every 600 presents (`TOTK_PC_WINDOW` overrides) lists the hottest lifted code for the presenting thread, for the other guest threads holding a core, and through frame chains, then clears. Before, steady frames only appeared in the exit totals. `runtime/vk_sync.c`, `runtime/perf.c`: with `trace = perf`, a `perf: frame N: submit split` line per 60 presents (submit lock wait, dirty scan, command recording with slowest submit, end recording, upload flush, vkQueueSubmit, present sleep of the deferred submit).
+- Linux software-rendering replay: both lines appear. The vkQueueSubmit value includes llvmpipe's blocking and is not meaningful there.
+- Next step: Deck run with `trace = perf,sched` and `flight = 1`.
+
+## Log field-promotion cost and heap fill for Deck captures (2026-12-23)
+
+- `runtime/sv_detail.c`: with `trace = perf`, a `field promotion:` line every 300 presents reports sensor calls (promoted, inner-only), total and per-frame cost, slowest call, and scene wake checks (woken, cost). The `people shown:` heap line (GlobalHeap fill, quality slots, RAM, VRAM) now appears every 120 presents instead of 600. Nothing changes with tracing off.
+- Linux replay (330 presents requested, stopped after about 4,000 game frames): both lines appear. One window showed 49,350 sensor calls (240 promoted), 0.03 ms per frame, 0 extra wakes.
+- Limits: the replay runs on software rendering, so it says nothing about Deck CPU load. Next step: Deck run with `trace = perf,sched`, `flight = 1`, promotion 0 and 1.
+
+## Promote individual small-profile props by radius (2026-12-23)
+
+- Added the default-on `[display] field_promotion` restart setting. `runtime/sv_detail.c` and `recomp/gen.py` extend all four sensor thresholds and allow dormant scenes to dispatch eligible models. `runtime/memory.c` bounds short alias checks to two pages. Disabling promotion retains inner-only compensation. See `docs/memory-hierarchy.md` for the tiers and scope.
+- `runtime/shader_census.c`, `runtime/romfs.c` and `runtime/sv_bounds.c` build and load the optional image-specific radius index. Unindexed models first preload normally and can teach the runtime their radius for this session. A local census covered all 417 sampled paths in a 262,224-byte index.
+- Linux: `tests/sv_detail_memory.c`, regenerated sensor and scene tests, runtime self-test, 6,400 lifter comparisons and 137 syntax checks passed. The diagnostic build reused existing objects and regenerated the two affected functions. Full rebuild, Windows testing and sustained travel through dense scenes remain open.
+- Short Linux replay (55 present intervals, off/on): summed sensor and scene helper elapsed time averaged 0.181/0.433 ms per present. Final GlobalHeap differed by 0.09 MiB. No additional dormant scenes woke, so the cost of extra loaded models remains unknown. Both runs logged a failed physical mapping request and continued. Software rendering prevented a clean whole-game CPU comparison.
+
+## Account for field prop size in visibility checks (2026-12-23)
+
+- `recomp/gen.py`, `runtime/cpu.h` and `runtime/sv_detail.c`: extend both inner thresholds for eligible Violet field props by the scaled bounding radius remaining after the scene offset. Keep the existing hysteresis, other components and preload distances. Documented the scope in `docs/memory-hierarchy.md`.
+- `tests/sv_detail_memory.c`: checked scaled and mirrored props, offset compensation, missing and invalid bounds, profiles and exclusions. Linux synthetic tests, 6,400 lifter comparisons and 136 runtime syntax checks passed.
+- A local test of the regenerated sensor function with a 50.146744 m radius triggered entry at 160.14 m and removal at 215.15 m. A Linux replay using that function and helper linked into the existing diagnostic build drew the gym fence at about 112.69 m without player movement. This was a targeted rebuild, not a full release build.
+- Limitations: no Windows or Scarlet gameplay test. The fix depends on preloaded metadata and skips oversized corrections and instance groups. Next: verify a cold approach and long retreat on a full rebuild and compare memory use in dense scenes.
+
 ## Swap prompts in archives that have only one of two letters (2026-12-23)
 
 - First play test of `pad_prompts = auto` (Windows, Steam Controller, Nintendo layout, a mod pack): the main menu and the settings menu showed the right letters, the map menu and the title screen's "Press A" did not. This entry covers the map. In the second play test (same setup, 0.7.9 with this change) the map menu, the Pokédex and the trainer info showed the right letters.

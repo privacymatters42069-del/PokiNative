@@ -35,6 +35,7 @@ typedef struct { struct PoolRec *phys; uint64_t off; } VPage;   // virtual page 
 
 typedef struct PoolRec {
     const pool_t *key;
+    uint64_t serial;                   // never reused, unlike the address of the record
     int kind;
     uint32_t flags;
     uint64_t lo, size;                 // GPU address range of the pool
@@ -269,7 +270,9 @@ int vk_pool_init(pool_t *p) {
     if ((p->flags & NVN_MEMORY_POOL_FLAGS_GPU_NO_ACCESS) && !(p->flags & NVN_MEMORY_POOL_FLAGS_PHYSICAL)) return 1;
     PoolRec *r = calloc(1, sizeof *r);
     if (!r) rt_fatal("vk: out of memory for a pool record");
+    static uint64_t serials;
     r->key = p;
+    r->serial = __atomic_add_fetch(&serials, 1, __ATOMIC_RELAXED);
     r->flags = p->flags;
     r->lo = (uintptr_t)p->mem;
     r->size = p->size;
@@ -697,6 +700,61 @@ int vk_mem_changed(uint64_t addr, uint64_t size, uint32_t since, uint32_t *now) 
     return tracked ? changed : -1;
 }
 
+// vk_mem_changed for n ranges sorted by address and disjoint, with one query per run of ranges less than RUN_GAP apart.
+// changed[i]: 1 a page of range i has a generation newer than r[i].since, 2 the range is not tracked, else 0. Returns
+// the generation that covers every write seen so far.
+#define RUN_GAP 0x100000ull
+uint32_t vk_mem_changed_runs(const VkMemCheck *r, uint8_t *changed, int n) {
+    plat_mutex_lock(&gen_lock);
+    uint32_t g = ++gen_now;
+    for (int i = 0; i < n;) {
+        uint64_t lo = r[i].lo & ~0xfffull, hi = (r[i].hi + 0xfff) & ~0xfffull;
+        int j = i + 1, tracked = 1;
+        for (; j < n && r[j].lo < hi + RUN_GAP; j++) hi = (r[j].hi + 0xfff) & ~0xfffull;
+        for (uint64_t a = lo; a < hi && tracked;) {   // frozen regions hold no write since their freeze
+            uint64_t b = (a | ((1ull << REG_SHIFT) - 1)) + 1;
+            if (mem_frozen(a)) { a = b; continue; }
+            while (b < hi && !mem_frozen(b)) b += 1ull << REG_SHIFT;
+            if (b > hi) b = hi;
+            for (;;) {
+                uint64_t k = ww_query(a, b - a);
+                if (k == UINT64_MAX) { tracked = 0; break; }
+                for (uint64_t x = 0; x < k; x++) stamp_page(gen_pages[x], g);
+                if (k < sizeof gen_pages / sizeof *gen_pages) break;
+            }
+            a = b;
+        }
+        for (; i < j; i++) {
+            changed[i] = tracked ? 0 : 2;
+            for (uint64_t a = r[i].lo & ~0xfffull; a < r[i].hi && !changed[i]; a += 1ull << GEN_PAGE_SHIFT) {
+                const uint32_t *s = gen_slot(a, 0);
+                if (s && *s > r[i].since) changed[i] = 1;
+            }
+        }
+    }
+    plat_mutex_unlock(&gen_lock);
+    return g;
+}
+
+// Copies the parts of guest [lo, hi) whose pages have a generation newer than since to dst (the address of lo).
+uint64_t vk_mem_copy_newer(uint8_t *dst, uint64_t lo, uint64_t hi, uint32_t since) {
+    uint64_t run = 0, copied = 0;
+    plat_mutex_lock_shared(&gen_lock);
+    for (uint64_t a = lo & ~0xfffull;; a += 1ull << GEN_PAGE_SHIFT) {
+        const uint32_t *s = a < hi ? gen_slot(a, 0) : NULL;
+        int newer = s && *s > since;
+        if (newer && !run) run = a > lo ? a : lo;
+        if (!newer && run) {
+            uint64_t end = a < hi ? a : hi;
+            memcpy(dst + (run - lo), (const void *)(uintptr_t)run, end - run);
+            copied += end - run, run = 0;
+        }
+        if (a >= hi) break;
+    }
+    plat_mutex_unlock_shared(&gen_lock);
+    return copied;
+}
+
 // Write-watch snapshots per submission: the guest address space in 2 MiB regions, each queried at most once per epoch
 // (a guest submission), at the first check that covers it. A query costs about 1.3 us plus 0.55 us per MiB, so one per
 // region instead of one per texture. The snapshot only adds observations to the generation table: a page written
@@ -860,6 +918,11 @@ static int query_stamp(uint64_t lo, uint64_t hi, uint32_t g) {
 // =0: the whole range is copied back as before.
 typedef struct { uint64_t lo, hi, seq; uint8_t *base; } SRange;
 static PlatMutex shadow_lock = PLAT_MUTEX_INIT;   // after pool_lock; before gen_lock
+// Base copies of the ranges the GPU writes, reused by size (powers of two from 4 KiB): about 2 MiB a frame.
+#define BASE_CLASSES 11                           // the last one 4 MiB; larger ones are allocated and freed each time
+#define BASE_KEEP (32ull << 20)
+static uint8_t *base_free[BASE_CLASSES];          // shadow_lock: linked through their first bytes
+static uint64_t base_kept;                        // shadow_lock: bytes in base_free
 static PoolRec **stouch;                          // shadow_lock: pools resolved since the last sync
 static int nstouch, cstouch;
 static SRange *spend;                             // shadow_lock: GPU writes recorded and not copied back yet
@@ -925,6 +988,30 @@ static void shadow_forget(PoolRec *r) {
         if (stouch[i] == r) { stouch[i] = stouch[--nstouch]; break; }
     s_live_n--, s_live_bytes -= (int64_t)(r->import_hi - r->import_lo);
     plat_mutex_unlock(&shadow_lock);
+}
+
+static int base_class(uint64_t n) {
+    int k = 0;
+    while (k < BASE_CLASSES && (4096ull << k) < n) k++;
+    return k;
+}
+
+static uint8_t *base_get(uint64_t n) {   // shadow_lock held; NULL: out of memory
+    int k = base_class(n);
+    if (k == BASE_CLASSES) return malloc(n);
+    uint8_t *b = base_free[k];
+    if (!b) return malloc(4096ull << k);
+    memcpy(&base_free[k], b, sizeof b);
+    base_kept -= 4096ull << k;
+    return b;
+}
+
+static void base_put(uint8_t *b, uint64_t n) {   // shadow_lock held; n: as in base_get
+    int k = base_class(n);
+    if (!b || k == BASE_CLASSES || base_kept + (4096ull << k) > BASE_KEEP) { free(b); return; }
+    memcpy(b, &base_free[k], sizeof b);
+    base_free[k] = b;
+    base_kept += 4096ull << k;
 }
 
 // shadow_lock held: copies guest [a, b) into the shadow, leaving out GPU writes that were submitted and have
@@ -1026,7 +1113,7 @@ void vk_mem_shadow_sync(void) {
         const pidx_ent *e = pidx_find(&pool_index, w->lo, w->hi - w->lo);
         PoolRec *r = e ? e->buf : NULL;
         if (!r || !r->smap || w->lo < r->import_lo || w->hi > r->import_hi) continue;
-        if ((w->base = malloc(w->hi - w->lo))) memcpy(w->base, r->smap + (w->lo - r->import_lo), w->hi - w->lo);
+        if ((w->base = base_get(w->hi - w->lo))) memcpy(w->base, r->smap + (w->lo - r->import_lo), w->hi - w->lo);
     }
     nspend_submitted = nspend;
     s_ticks += qpc() - t0;
@@ -1048,6 +1135,11 @@ int vk_mem_shadow_end(VkCommandBuffer cb) {
 }
 
 int vk_mem_shadow_active(void) { return shadow_on; }
+
+uint64_t vk_mem_pool_serial(const VkMemSpan *sp) {
+    const PoolRec *r = sp->pool;
+    return r ? r->serial : 0;
+}
 
 int vk_mem_span_shadowed(const VkMemSpan *sp) {
     const PoolRec *r = sp->pool;
@@ -1109,7 +1201,7 @@ void vk_gpu_written(uint64_t addr, uint64_t size) {
             else memcpy((void *)(uintptr_t)addr, r->smap + (addr - r->import_lo), size), s_nobase += s_merge > 0;
             s_wb_bytes += size;
         }
-        free(base);
+        base_put(base, size);
         if (w >= 0) {
             spend[w] = spend[--nspend_submitted];
             spend[nspend_submitted] = spend[--nspend];

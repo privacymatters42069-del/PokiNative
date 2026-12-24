@@ -36,16 +36,13 @@ static class SelfCheck
             PerformancePresetSettings performance = PerformancePresets.Get("Performance");
             PerformancePresetSettings quality = PerformancePresets.Get("Quality");
             Check(balanced.ShadowResolution == "0" && balanced.AmbientOcclusion == "1" &&
-                balanced.IndirectLight == "1" && balanced.Population == "switch" &&
-                balanced.PeopleShown == "12" && balanced.PeopleDetail == "2" && balanced.PokemonDetail == "2" &&
+                balanced.IndirectLight == "1" &&
                 balanced.StutterReduction == "aggressive" && balanced.RunAhead == "1" &&
                 performance.ShadowResolution == "off" && performance.AmbientOcclusion == "0" &&
-                performance.IndirectLight == "0" && performance.Population == "switch" &&
-                performance.PeopleShown == "12" && performance.PeopleDetail == "1" && performance.PokemonDetail == "1" &&
+                performance.IndirectLight == "0" &&
                 performance.RunAhead == "1" &&
                 quality.ShadowResolution == "3072" && quality.AmbientOcclusion == "3" &&
-                quality.IndirectLight == "3" && quality.Population == "enhanced" &&
-                quality.PeopleShown == "24" && quality.PeopleDetail == "8" && quality.PokemonDetail == "6" &&
+                quality.IndirectLight == "3" &&
                 quality.RunAhead == "1",
                 "Balanced, Performance and Quality preset values");
 

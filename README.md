@@ -133,7 +133,7 @@ Details: [docs/roadmap.md](docs/roadmap.md) · daily log: [docs/progress.md](doc
 - At non-16:9 render scales, the HUD stays in a centred 16:9 area; some screens still need layout work.
 
 ### 🌿 A livelier Paldea
-- **More wild Pokémon**, in four levels. The setting takes effect after a restart.
+- **Wild Pokémon population**: choose 0, 15, 40, 80 or 120 during play. Use 0 for testing.
 
 | Level | Pokémon at once | Good for |
 |---|---|---|
@@ -158,7 +158,8 @@ in the data your own copy of the game already contains; PokiNative adds none.
 - **Mouse and keyboard or controller**; the mouse turns the camera.
 - **New F1 Menu**! Change launcher options in game (Some options require a restart of the game)
 - **Graphics**: display and image settings, including DLSS/FSR.
-- **Gameplay**: frame-rate, population and detail settings, Balanced/Performance/Quality presets, and a performance overlay that identifies the game build.
+- **Distance & Detail**: detail and view distances for terrain, cliffs, objects, people and Pokémon, with Original Game, Recommended and Ultra presets.
+- **Gameplay**: frame-rate settings, Balanced/Performance/Quality presets, and a performance overlay that identifies the game build.
 - **Controls** Reconfigure your buttons on the fly
 - **Advanced** Settings for testing and troubleshooting, Change them only when you know why!
 - **Developer**: toggle routine runtime logging (on by default), view diagnostics, and copy system information. Fatal and crash reports remain available with logging off.

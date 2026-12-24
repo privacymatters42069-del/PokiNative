@@ -37,12 +37,15 @@
 //                      its pack's table of contents, so the game reserves room; a line
 //                      modfile <packed> <unpacked> <fnv1a64> <path>  gives the game the file at path instead of
 //                      decoding those packed bytes (data_watch.c host_oodle, data_patch_replace).
-//   TOTK_POPULATION    how many wild Pokémon at once, read at start: switch (default, the game's 15), switch2 (40),
+//   TOTK_POPULATION    initial wild Pokémon count: switch (default, the game's 15), switch2 (40),
 //                      enhanced (80), extreme (120); the values below in world/data/system/object_generation_range.
 //                      switch2 has the values of the fan mod Pokemon Compass by Aria Seri and Kas Seri (v2.1.1.1), taken
 //                      alone; with them about 35 Pokémon were in sight, houses whole and the frame rate stable
 //                      (maintainer's test, docs/progress.md 2026-11-04). The higher levels change only the count. Earlier
 //                      tests of such values lost houses, before the memory model changed.
+//                      sv_detail.c applies live changes and testing mode (0) to the active spawn manager.
+//   TOTK_POKEMON_VIEW  initial wild Pokémon distance: auto (default: the game's 40 m, 60 m from
+//                      switch2 up), 40, 60, 100 or 150 metres.
 // type f64 is a 64-bit double, u8 a byte.
 //   msgtext <packed> <unpacked> <fnv1a64> <line> <tag> <text>
 //                      a line of a message file (.dat, tools/msgpatch.py --relocate) gets a new text of any length:
@@ -391,11 +394,10 @@ static void evo_fix(uint8_t *b, uint64_t n) {
 
 static const struct { uint32_t at; char type; double value; const char *name; } population[] = {
     {0xd4, 'f', 20, "wild Pokemon: nearest they appear"},
-    {0xd8, 'f', 60, "wild Pokemon: farthest they appear"},
-    {0xdc, 'f', 80, "wild Pokemon: nearest they go"},
-    {0xe0, 'f', 80, "wild Pokemon: farthest they go"},
+    {0xd8, 'f', 0, "wild Pokemon: farthest they appear"},   // the view distance
+    {0xdc, 'f', 0, "wild Pokemon: nearest they go"},        // the view distance and a margin
+    {0xe0, 'f', 0, "wild Pokemon: farthest they go"},
     {0xe4, 'i', 0, "wild Pokemon: how many at once"},   // the level's count
-    {0x3c, 'i', 5, "values[8]: how many at once"},
 };
 
 static int ui_loaded;    // the UI list is in use
@@ -815,18 +817,24 @@ void data_patch_init(void) {
     }
     const char *level = cfg_value("TOTK_POPULATION");
     int wild = !strcmp(level, "switch2") ? 40 : !strcmp(level, "enhanced") ? 80 : !strcmp(level, "extreme") ? 120 : 0;
-    if (wild) {
+    // auto: the game's 25-40 m with its own count, 60 m with a higher one
+    const char *far = cfg_value("TOTK_POKEMON_VIEW");
+    int metres = !strcmp(far, "auto") ? (wild ? 60 : 40) : cfg_int("TOTK_POKEMON_VIEW");
+    if (metres != 60 && metres != 100 && metres != 150) metres = 40;
+    if (wild || metres > 40) {
         for (size_t i = 0; i < sizeof population / sizeof *population; i++) {
+            int distance = population[i].type == 'f';
+            if (distance ? metres == 40 : !wild) continue;
             Field f = {.at = population[i].at, .packed = 157, .unpacked = 312, .print = 0x8a61deb07c34472bull,
                        .type = population[i].type, .absolute = 1, .value = population[i].value};
-            if (!f.value) f.value = wild;
+            if (!f.value) f.value = !distance ? wild : population[i].at == 0xd8 ? metres : metres + (metres == 150 ? 30 : 20);
             snprintf(f.name, sizeof f.name, "%s", population[i].name);
             if (!add_field(&decoded, &ndecoded, &cdecoded, f)) {
                 rt_log("data patch: host field allocation failed for population values");
                 break;
             }
         }
-        rt_log("data patch: population %s, up to %d wild Pokemon at once", level, wild);
+        rt_log("data patch: initial wild Pokemon range %d m, table limit %d", metres, wild ? wild : 15);
     }
     const char *mod_list = cfg_get("TOTK_MOD_FILES");
     int mfs = mod_list && *mod_list && strcmp(mod_list, "0");

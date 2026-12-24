@@ -54,7 +54,8 @@ partial class MainForm : Form
     readonly CheckBox replayAsync = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Card,
                                             Text = "Replay command buffers on a second thread" };
     readonly ComboBox windowSize = Combo(), renderScale = Combo(), fpsLimit = Combo(), present = Combo(), upscaler = Combo(), overlay = Combo(),
-                      population = Combo(), peopleShown = Combo(), peopleDetail = Combo(), pokemonDetail = Combo(), ao = Combo(), indirectLight = Combo(), colour = Combo(), antiAliasing = Combo(), dlssModel = Combo(), frameGen = Combo(),
+                      treeDetail = Combo(), treeView = Combo(), itemView = Combo(),
+                      population = Combo(), terrainDetail = Combo(), clodDetail = Combo(), cliffDetail = Combo(), objectDetail = Combo(), objectView = Combo(), peopleView = Combo(), pokemonView = Combo(), peopleShown = Combo(), peopleDetail = Combo(), pokemonDetail = Combo(), ao = Combo(), indirectLight = Combo(), colour = Combo(), antiAliasing = Combo(), dlssModel = Combo(), frameGen = Combo(),
                       fsr3FrameGen = Combo(), gpu = Combo(), opMode = Combo(), shadowRes = Combo(), stutter = Combo(), runAhead = Combo(),
                       performancePreset = Combo();
     readonly Label gpuNote = Theme.Label("", 9.5f, muted: true);
@@ -175,8 +176,22 @@ partial class MainForm : Form
     static readonly (string, string)[] DlssModels =
         { ("5", "CNN (steady, recommended)"), ("11", "Transformer (sharper, can smear)") };
     static readonly (string, string)[] Overlays = { ("off", "Off"), ("fps", "FPS only"), ("full", "Full") };
+    static readonly (string, string)[] TerrainDetails =
+        { ("1", "Original game"), ("1.5", "1.5x"), ("2", "2x (default)"), ("2.5", "2.5x"), ("3", "3x") };
+    static readonly (string, string)[] TreeDetails =
+        { ("1", "Original game"), ("1.5", "1.5x"), ("2", "2x"), ("2.5", "2.5x"), ("3", "3x (default)") };
+    static readonly (string, string)[] ModelDetails =
+        { ("1", "Original game (default)"), ("1.5", "1.5x"), ("2", "2x"), ("2.5", "2.5x"), ("3", "3x") };
+    static readonly (string, string)[] ClodDetails =
+        { ("1", "Original game"), ("1.25", "1.25x"), ("1.5", "1.5x (default)"), ("2", "2x"), ("3", "3x") };
+    static readonly (string, string)[] PeopleViews =
+        { ("48", "Game's own (48 m)"), ("70", "70 m"), ("100", "100 m") };
+    static readonly (string, string)[] PokemonViews =
+        { ("auto", "Automatic (40 m, 60 m from Switch 2 up)"), ("40", "40 m"), ("60", "60 m"), ("100", "100 m"), ("150", "150 m") };
+    static readonly (string, string)[] ObjectViews =
+        { ("1", "Larger objects earlier (default)"), ("2", "Even earlier"), ("0", "Original game") };
     static readonly (string, string)[] Populations =
-        { ("switch", "Switch (15, default)"), ("switch2", "Switch 2 (40)"), ("enhanced", "Enhanced (80)"),
+        { ("0", "0 (testing)"), ("switch", "Switch (15, default)"), ("switch2", "Switch 2 (40)"), ("enhanced", "Enhanced (80)"),
           ("extreme", "Extreme (120, can lower the frame rate)") };
     static readonly (string, string)[] PeopleShown =
         { ("12", "Game's own (12)"), ("24", "24"), ("36", "36"), ("48", "48") };
@@ -646,6 +661,16 @@ partial class MainForm : Form
         Fill(frameGen, FrameGens);
         Fill(fsr3FrameGen, Fsr3FrameGens);
         Fill(overlay, Overlays);
+        Fill(terrainDetail, TerrainDetails);
+        Fill(clodDetail, ClodDetails);
+        Fill(treeDetail, TreeDetails);
+        Fill(treeView, ModelDetails);
+        Fill(itemView, TerrainDetails);
+        Fill(cliffDetail, TerrainDetails);
+        Fill(objectDetail, TerrainDetails);
+        Fill(objectView, ObjectViews);
+        Fill(peopleView, PeopleViews);
+        Fill(pokemonView, PokemonViews);
         Fill(population, Populations);
         Fill(peopleShown, PeopleShown);
         Fill(peopleDetail, PeopleDetails);
@@ -664,7 +689,7 @@ partial class MainForm : Form
         presetRow.Controls.Add(applyPerformancePreset);
         SettingRow(grid, "Performance preset", presetRow);
         var presetNote = Theme.Label(
-            "Presets adjust shadows, lighting, population, model detail, stutter reduction and run-ahead. "
+            "Presets adjust shadows, lighting, stutter reduction and run-ahead. "
             + "Resolution, upscaling, FPS and frame generation stay unchanged; click Save settings to apply. "
             + "Quality may reduce performance or increase memory use.",
             9.5f, muted: true);
@@ -725,6 +750,14 @@ partial class MainForm : Form
         lightingNote.MaximumSize = new Size(560, 0);
         lightingNote.AutoSize = true;
         SettingRow(grid, "", lightingNote);
+        SettingRow(grid, "Terrain detail distance", terrainDetail);
+        SettingRow(grid, "Combined model distance (CLOD)", clodDetail);
+        SettingRow(grid, "Tree detail distance", treeDetail);
+        SettingRow(grid, "Tree view distance", treeView);
+        SettingRow(grid, "Ground item view distance", itemView);
+        SettingRow(grid, "Cliff and mountain detail distance", cliffDetail);
+        SettingRow(grid, "Object detail distance", objectDetail);
+        SettingRow(grid, "Object view distance", objectView);
         SettingRow(grid, "Wild Pokémon", population);
         SettingRow(grid, "People shown", peopleShown);
         peopleShownNote.MaximumSize = new Size(560, 0);
@@ -732,6 +765,8 @@ partial class MainForm : Form
         SettingRow(grid, "", peopleShownNote);
         SettingRow(grid, "People detail", peopleDetail);
         SettingRow(grid, "Pokémon detail", pokemonDetail);
+        SettingRow(grid, "People view distance", peopleView);
+        SettingRow(grid, "Wild Pokémon view distance", pokemonView);
         modelDetailNote.MaximumSize = new Size(560, 0);
         modelDetailNote.AutoSize = true;
         SettingRow(grid, "", modelDetailNote);
@@ -811,10 +846,6 @@ partial class MainForm : Form
         Select(shadowRes, values.ShadowResolution, "0");
         Select(ao, values.AmbientOcclusion, "0");
         Select(indirectLight, values.IndirectLight, "0");
-        Select(population, values.Population, "switch");
-        Select(peopleShown, values.PeopleShown, "12");
-        Select(peopleDetail, values.PeopleDetail, "1");
-        Select(pokemonDetail, values.PokemonDetail, "1");
         Select(stutter, values.StutterReduction, "aggressive");
         Select(runAhead, "0", "0");
         settingsNote.Text = $"{Value(performancePreset)} preset selected. Click Save settings to apply it.";
@@ -1641,6 +1672,16 @@ partial class MainForm : Form
         loadingGame = false;
         UpdateRows();
         Select(overlay, built ? ini.Get("perf_overlay") : null, "off");
+        Select(terrainDetail, built ? ini.Get("terrain_detail") : null, "2");
+        Select(clodDetail, built ? ini.Get("clod_detail") : null, "1.5");
+        Select(treeDetail, built ? ini.Get("tree_detail") : null, "3");
+        Select(treeView, built ? ini.Get("tree_view") : null, "1");
+        Select(itemView, built ? ini.Get("item_view") : null, "2");
+        Select(cliffDetail, built ? ini.Get("cliff_detail") : null, "2");
+        Select(objectDetail, built ? ini.Get("object_detail") : null, "2");
+        Select(objectView, built ? ini.Get("field_promotion") : null, "1");
+        Select(peopleView, built ? ini.Get("people_view") : null, "48");
+        Select(pokemonView, built ? ini.Get("pokemon_view") : null, "auto");
         Select(population, built ? ini.Get("population") : null, "switch");
         Select(peopleShown, built ? CapDetailSetting(ini.Get("people_shown"), 48) : null, "12");
         Select(peopleDetail, built ? CapDetailSetting(ini.Get("people_detail"), 10) : null, "1");
@@ -1658,7 +1699,7 @@ partial class MainForm : Form
         noExclusives.Checked = (built ? ini.Get("no_exclusives") : null) == "1";
         noTradeEvo.Checked = (built ? ini.Get("no_trade_evo") : null) == "1";
         sharpness.Value = int.TryParse(built ? ini.Get("sharpness") : null, out int s) ? Math.Clamp(s, 0, 100) : 80;
-        foreach (Control c in new Control[] { fullscreen, windowSize, fpsLimit, present, opMode, upscaler, antiAliasing, addDlss, dlssModel, frameGen, addStreamline, fsr3FrameGen, overlay, population, peopleShown, peopleDetail, pokemonDetail, ao, indirectLight, noExclusives, noTradeEvo, shadowRes, stutter, runAhead, replayAsync, safeSubmit, keepHotMemory, staticColor, sharpness, performancePreset, applyPerformancePreset, saveSettings })
+        foreach (Control c in new Control[] { fullscreen, windowSize, fpsLimit, present, opMode, upscaler, antiAliasing, addDlss, dlssModel, frameGen, addStreamline, fsr3FrameGen, overlay, terrainDetail, clodDetail, treeDetail, treeView, itemView, cliffDetail, objectDetail, objectView, peopleView, pokemonView, population, peopleShown, peopleDetail, pokemonDetail, ao, indirectLight, noExclusives, noTradeEvo, shadowRes, stutter, runAhead, replayAsync, safeSubmit, keepHotMemory, staticColor, sharpness, performancePreset, applyPerformancePreset, saveSettings })
             c.Enabled = built;
         defaultSettings.Enabled = built;
         UpdateAntiAliasingEnabled();
@@ -1691,6 +1732,16 @@ partial class MainForm : Form
         sharpness.Value = 80;
         Select(overlay, "off", "off");
         Select(shadowRes, "0", "0");
+        Select(terrainDetail, "2", "2");
+        Select(clodDetail, "1.5", "1.5");
+        Select(treeDetail, "3", "3");
+        Select(treeView, "1", "1");
+        Select(itemView, "2", "2");
+        Select(cliffDetail, "2", "2");
+        Select(objectDetail, "2", "2");
+        Select(objectView, "1", "1");
+        Select(peopleView, "48", "48");
+        Select(pokemonView, "auto", "auto");
         Select(population, "switch", "switch");
         Select(peopleShown, "12", "12");
         Select(peopleDetail, "1", "1");
@@ -1872,6 +1923,16 @@ partial class MainForm : Form
             ini.SetDefault("display", "fsr3_fg", useFsr3FrameGen ? "1" : "0", useFsr3FrameGen);
             ini.SetDefault("display", "sharpness", sharpness.Value.ToString(), (int)sharpness.Value != 80);
             ini.SetDefault("display", "perf_overlay", Value(overlay), Value(overlay) != "off");
+            ini.SetDefault("display", "terrain_detail", Value(terrainDetail), Value(terrainDetail) != "2");
+            ini.SetDefault("display", "clod_detail", Value(clodDetail), Value(clodDetail) != "1.5");
+            ini.SetDefault("display", "tree_detail", Value(treeDetail), Value(treeDetail) != "3");
+            ini.SetDefault("display", "tree_view", Value(treeView), Value(treeView) != "1");
+            ini.SetDefault("display", "item_view", Value(itemView), Value(itemView) != "2");
+            ini.SetDefault("display", "cliff_detail", Value(cliffDetail), Value(cliffDetail) != "2");
+            ini.SetDefault("display", "object_detail", Value(objectDetail), Value(objectDetail) != "2");
+            ini.SetDefault("display", "field_promotion", Value(objectView), Value(objectView) != "1");
+            ini.SetDefault("display", "people_view", Value(peopleView), Value(peopleView) != "48");
+            ini.SetDefault("display", "pokemon_view", Value(pokemonView), Value(pokemonView) != "auto");
             ini.SetDefault("display", "population", Value(population), Value(population) != "switch");
             ini.SetDefault("display", "people_shown", Value(peopleShown), Value(peopleShown) != "12");
             ini.SetDefault("display", "people_detail", Value(peopleDetail), Value(peopleDetail) != "1");

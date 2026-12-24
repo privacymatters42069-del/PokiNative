@@ -74,6 +74,12 @@ typedef uint8_t __attribute__((may_alias)) u8a;
 // Function-entry profiler (runtime/fnprof.c, LARECOMP_FNPROF): one predictable branch per call when off.
 extern volatile int g_fnprof;
 void fnprof_hit(uint64_t addr, uint64_t lr, uint64_t x0);
+float sv_field_extra(uint64_t component, uint64_t scene, uint64_t caller, float *outer);
+int sv_field_wake(uint64_t scene, float distance);
+uint32_t sv_terrain_base(uint64_t terrain, uint32_t base_bits);
+float sv_clod_limit(uint64_t group, float limit_sq, float distance_sq);
+float sv_tree_scale(int detail);
+void sv_spawn_update(uint64_t state);
 #define FN_ENTER(a) do { if (__builtin_expect(g_fnprof, 0)) fnprof_hit(a, c->x[30], c->x[0]); } while (0)
 
 #define LD8(a)  (*(const u8a *)(uintptr_t)(a))
