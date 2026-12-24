@@ -13,6 +13,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(__AVX2__)
+#include <immintrin.h>
+#endif
 
 #include "cfg.h"
 #include "gfx.h"
@@ -1014,20 +1017,46 @@ static void base_put(uint8_t *b, uint64_t n) {   // shadow_lock held; n: as in b
     base_kept += 4096ull << k;
 }
 
-// shadow_lock held: copies guest [a, b) into the shadow, leaving out GPU writes that were submitted and have
-// yet to be copied back (spend from index i on).
+// Use the same word boundaries at refresh and completion. A partial word at either edge
+// only participates through the bytes inside the range.
+static inline void merge_words(uint8_t *g, uint8_t *s, const uint8_t *base, uint64_t n, int refresh,
+                               uint64_t *kept, uint64_t *conflict) {
+    uint64_t k = 0;
+    for (; k + 4 <= n; k += 4) {
+        uint32_t gw, sw, bw;
+        memcpy(&gw, g + k, 4), memcpy(&sw, s + k, 4), memcpy(&bw, base + k, 4);
+        if (sw != bw) {
+            if (!refresh) {
+                *conflict += gw != bw;
+                if (gw != sw) memcpy(g + k, &sw, 4);
+            }
+        } else if (gw != bw) {
+            (*kept)++;
+            memcpy(s + k, &gw, 4);
+        }
+    }
+    for (; k < n; k++) {
+        if (s[k] != base[k]) {
+            if (!refresh && g[k] != s[k]) g[k] = s[k];
+        } else if (g[k] != base[k]) s[k] = g[k], (*kept)++;
+    }
+}
+
 // shadow_lock and gen_lock held, pool_lock shared (s_merge's lock): pulls the CPU's newer words of [a, b) into the
 // shadow bytes a still-pending GPU-write range covers. The word rule is the merge's, read backwards: a word goes to
 // the shadow only where the guest left the base AND the shadow still is the base - the shadow != base words are the
 // GPU's own writes, which stay the GPU's until the fence merge takes them.
 static void shadow_refresh(PoolRec *r, uint64_t a, uint64_t b, const SRange *w) {
-    uint8_t *s = r->smap + (a - r->import_lo);
-    const uint8_t *g = (const uint8_t *)(uintptr_t)a, *base = w->base + (a - w->lo);
-    for (uint64_t k = 0, n = b - a; k < n; k++) {
-        if (g[k] != base[k] && s[k] == base[k]) s[k] = g[k], s_refreshed++;
-    }
+    if (!w->base) return;
+    // Dirty pages may split a word of an unaligned binding. Leave split words to the fence.
+    a += (w->lo - a) & 3;
+    if (b < w->hi) b -= (b - w->lo) & 3;
+    if (a >= b) return;
+    merge_words((uint8_t *)(uintptr_t)a, r->smap + (a - r->import_lo), w->base + (a - w->lo),
+                b - a, 1, &s_refreshed, NULL);
 }
 
+// shadow_lock held: copy [a, b) except for pending GPU writes (spend from index i on).
 static void shadow_copy(PoolRec *r, uint64_t a, uint64_t b, int i) {
     for (; i < nspend_submitted; i++)
         if (spend[i].lo < b && spend[i].hi > a) {
@@ -1167,21 +1196,36 @@ void vk_mem_gpu_pending(uint64_t addr, uint64_t size, uint64_t fence) {
 // changed takes the GPU's.
 static void shadow_merge(uint8_t *g, uint8_t *s, const uint8_t *b, uint64_t n) {
     uint64_t kept = 0, conflict = 0, i = 0;
+#if defined(__AVX2__)
+    // Compare eight whole words at once. Masked stores leave unrelated words alone,
+    // including guest memory the game may be writing while the fence completes.
+    for (; i + 32 <= n; i += 32) {
+        __m256i base = _mm256_loadu_si256((const __m256i *)(b + i));
+        __m256i guest = _mm256_loadu_si256((const __m256i *)(g + i));
+        __m256i shadow = _mm256_loadu_si256((const __m256i *)(s + i));
+        __m256i cpu_same = _mm256_cmpeq_epi32(guest, base);
+        __m256i gpu_same = _mm256_cmpeq_epi32(shadow, base);
+        unsigned cpu = (unsigned)_mm256_movemask_ps(_mm256_castsi256_ps(cpu_same));
+        unsigned gpu = (unsigned)_mm256_movemask_ps(_mm256_castsi256_ps(gpu_same));
+        if ((cpu & gpu) == 255) continue;
+        conflict += __builtin_popcount(~(cpu | gpu) & 255u);
+        kept += __builtin_popcount(~cpu & gpu);
+        if (gpu != 255) {
+            __m256i equal = _mm256_cmpeq_epi32(guest, shadow);
+            __m256i write = _mm256_andnot_si256(_mm256_or_si256(equal, gpu_same), _mm256_set1_epi32(-1));
+            if (!_mm256_testz_si256(write, write)) _mm256_maskstore_epi32((int *)(g + i), write, shadow);
+        }
+        if (~cpu & gpu) _mm256_maskstore_epi32((int *)(s + i), _mm256_andnot_si256(cpu_same, gpu_same), guest);
+    }
+#else
     for (; i + 64 <= n; i += 64) {
         int gpu = memcmp(s + i, b + i, 64) != 0, cpu = memcmp(g + i, b + i, 64) != 0;
         if (!gpu && !cpu) continue;
         if (!cpu) { memcpy(g + i, s + i, 64); continue; }
-        for (uint64_t k = i; k < i + 64; k += 4) {
-            uint32_t gw, sw, bw;
-            memcpy(&gw, g + k, 4), memcpy(&sw, s + k, 4), memcpy(&bw, b + k, 4);
-            if (sw != bw) conflict += gw != bw, memcpy(g + k, &sw, 4);
-            else if (gw != bw) kept++, memcpy(s + k, &gw, 4);
-        }
+        merge_words(g + i, s + i, b + i, 64, 0, &kept, &conflict);
     }
-    for (; i < n; i++) {
-        if (s[i] != b[i]) g[i] = s[i];
-        else if (g[i] != b[i]) s[i] = g[i], kept++;
-    }
+#endif
+    merge_words(g + i, s + i, b + i, n - i, 0, &kept, &conflict);
     s_kept += kept, s_conflict += conflict;
 }
 

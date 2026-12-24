@@ -703,6 +703,29 @@ static int test_race_refresh(void) {
     RSCHECK(!gbad, "the fence merge converges in both arms: the GPU's first half, the CPU's second half");
     g_rs_checks += 1;
 
+    // Both writers change different bytes of one word, once in a full cache line and once in its tail.
+    // A byte-wise merge would manufacture 0x22111133, a value neither writer supplied.
+    if (merge) {
+        uint32_t guest[17], gpu[17];
+        memset(gpu, 0x11, sizeof gpu);
+        gpu[0] = gpu[16] = 0x11111133;
+        vk_mem_gpu_pending(a + off, sizeof gpu, 0);
+        vk_mem_shadow_sync();
+        memcpy(st, gpu, sizeof gpu);
+        vmaFlushAllocation(c->vma, sa, 0, VK_WHOLE_SIZE);
+        copy_wait(sb, 0, sp.buffer, sp.offset, sizeof gpu);
+        memset(guest, 0x11, sizeof guest);
+        guest[0] = guest[16] = 0x22111111;
+        memcpy(m + off, guest, sizeof guest);
+        RSCHECK(vk_mem_resolve(a + off, sizeof gpu, &sp) && sp.buffer, "resolve conflicting words");
+        vk_mem_shadow_sync();
+        vk_gpu_written(a + off, sizeof gpu);
+        memcpy(guest, m + off, sizeof guest);
+        RSCHECK(guest[0] == gpu[0] && guest[16] == gpu[16],
+                "GPU wins whole words in both the body and tail: got %#x and %#x", guest[0], guest[16]);
+        g_rs_checks += 2;
+    }
+
     vmaDestroyBuffer(c->vma, sb, sa);   // the probe owns its staging allocation (vk_staging with an alloc hands it over)
     vk_pool_fini(&pool);
     return 0;
