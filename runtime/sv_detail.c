@@ -35,7 +35,10 @@ static Detail pokemon = {.name = "pokemon", .label = "Pokemon", .baseline = {10,
 // a field reload must never become a host access violation.
 static int accessible(uint64_t addr, uint64_t size, int write) {
     RtMemoryInfo info;
-    if (!addr || addr >= RT_ADDRESS_LIMIT || size > RT_ADDRESS_LIMIT - addr || mem_query(addr, &info)) return 0;
+    if (!addr || addr >= RT_ADDRESS_LIMIT || size > RT_ADDRESS_LIMIT - addr) return 0;
+    // A small Lua key spans at most two pages. Walking the entire alias allocation
+    // for every candidate string stalls the VM on each spawn refresh.
+    if (size <= 4096 ? mem_query_local(addr, &info) : mem_query(addr, &info)) return 0;
     return addr >= info.base && size <= info.size && addr - info.base <= info.size - size &&
            (info.perm & (write ? 3u : 1u)) == (write ? 3u : 1u);
 }

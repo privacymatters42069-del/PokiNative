@@ -41,7 +41,8 @@ const char *cfg_value(const char *name) {
 int cfg_int(const char *name) { return atoi(cfg_value(name)); }
 uint64_t kern_now_ns(void) { return 0; }
 const RtLoaded *ldr_module(int i) { (void)i; abort(); }
-uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
+static unsigned full_queries;
+uint32_t mem_query_local(uint64_t a, RtMemoryInfo *out) {
     if (a < test_base || a - test_base >= test_size) return 1;
     *out = (RtMemoryInfo){.base = test_base, .size = test_size, .perm = 3};
     return 0;
@@ -67,7 +68,10 @@ double cfg_double(const char *name) {
     assert(!strcmp(name, "TOTK_TERRAIN_DETAIL"));
     return terrain_want;
 }
-uint32_t mem_query_local(uint64_t a, RtMemoryInfo *out) { return mem_query(a, out); }
+uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
+    ++full_queries;
+    return mem_query_local(a, out);
+}
 
 void rt_log(const char *fmt, ...) {
     va_list ap;
@@ -266,9 +270,11 @@ static void check_spawn(uint64_t state) {
     ST64(slots, 15);
     values[2] = 25; values[4] = 40; values[6] = 2025;
     population = "0";
+    full_queries = 0;
     ++spawn_epoch;
     sv_spawn_update(state);
     assert(!LD64(slots) && !values[6]);
+    assert(!full_queries);
     population = "switch2";
     ++spawn_epoch;
     sv_spawn_update(state);

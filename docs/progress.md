@@ -1,5 +1,12 @@
 # Progress
 
+## Periodic wild Pokémon settings stall (2026-12-24)
+
+- In the Steam Deck test7 log, 151 of 160 slow frames after frame 600 fell on the first two frames after a 30-frame refresh boundary.
+- `runtime/sv_detail.c` now validates small reads and writes with the local memory query, avoiding repeated scans of the whole alias allocation for Lua keys. Larger ranges still use the full query. `tests/sv_detail_memory.c` checks that the small spawn fixture needs no full queries.
+- Linux build, self-test and memory tests passed. In paired 360-frame simulated GPU replays, the longest measured spawn hook call dropped from 74.19 ms to 0.88 ms. Both runs applied population 15 → 0 → 15 live.
+- Next: verify frame pacing on Steam Deck with test8. Local hook timings measure CPU work, not Deck frame intervals.
+
 ## Tree distances and live wild Pokémon settings (2026-12-24)
 
 - `recomp/gen.py`, `runtime/cpu.h` and `runtime/sv_detail.c` scale terrain tree mesh and visibility thresholds independently. Recommended now uses 2x tree detail, 1x tree view and 1.5x combined model distance.
