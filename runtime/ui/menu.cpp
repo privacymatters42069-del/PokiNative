@@ -962,10 +962,11 @@ static void tab_graphics(float scale) {
 static const MenuPresetSetting kDistancePresetSettings[] = {
     {"TOTK_TERRAIN_DETAIL", {"1", "2", "3"}},
     {"TOTK_CLOD_DETAIL", {"1", "1.5", "3"}},
-    {"TOTK_TREE_DETAIL", {"1", "2", "3"}},
+    {"TOTK_TREE_DETAIL", {"1", "3", "3"}},
+    {"TOTK_ITEM_VIEW", {"1", "2", "3"}},
     {"TOTK_TREE_VIEW", {"1", "1", "3"}},
     {"TOTK_CLIFF_DETAIL", {"1", "2", "3"}},
-    {"TOTK_OBJECT_DETAIL", {"1", "1.5", "3"}},
+    {"TOTK_OBJECT_DETAIL", {"1", "2", "3"}},
     {"TOTK_FIELD_PROMOTION", {"0", "1", "2"}},
     {"TOTK_PEOPLE_SHOWN", {"12", "12", "48"}},
     {"TOTK_PEOPLE_DETAIL", {"1", "1", "10"}},
@@ -1024,6 +1025,7 @@ static void tab_distance(float scale) {
 
     opt_choice_list("TOTK_TREE_DETAIL", UI_MENU_TREE_DETAIL, scale_values, scale_names, 5, UI_MENU_TREE_DETAIL_DESC);
     opt_choice_list("TOTK_TREE_VIEW", UI_MENU_TREE_VIEW, scale_values, scale_names, 5, UI_MENU_TREE_VIEW_DESC);
+    opt_choice_list("TOTK_ITEM_VIEW", UI_MENU_ITEM_VIEW, scale_values, scale_names, 5, UI_MENU_ITEM_VIEW_DESC);
     opt_group(UI_MENU_GROUP_CLOD);
     static const char *const clod_values[] = {"1", "1.25", "1.5", "2", "3"};
     const char *clod_names[] = {menu_text(UI_MENU_DIST_ORIGINAL), "1.25x", "1.5x", "2x", "3x"};

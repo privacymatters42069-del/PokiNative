@@ -77,11 +77,12 @@ Software-rendered savestate replays showed broken cliffs at every factor, includ
 
 ## Object, cliff and people distances
 
-These settings are in `[display]` and in F1 under Distance & Detail. Object view distance and the `people_shown` limit change during play. Wild Pokémon population and view distance also change during play. Recommended defaults to 2x terrain, 2x cliffs, 1.5x objects and promotion level 1, with original values for people and Pokémon.
+These settings are in `[display]` and in F1 under Distance & Detail. Object view distance and the `people_shown` limit change during play. Wild Pokémon population and view distance also change during play. Recommended defaults to 2x terrain, 2x cliffs, 2x objects, 3x tree detail, 2x ground item visibility and promotion level 1, with original values for people and Pokémon.
 
 - `object_detail` and `cliff_detail` (1, 1.5, 2, 2.5 or 3) multiply the mesh switch distances of the game's `field_graphic` table. Objects are the entry itself and the size classes below 60 m; cliffs and mountains are the three larger classes. They change which mesh is drawn, not when an object appears. Rows that do not hold the game's distances, such as those of a LOD mod, stay as loaded.
 - `people_view` (48, 70 or 100 m) moves the thresholds at which town people and placed Pokémon appear and leave. They share the sensor profile 47.5/49.5/67.5/69.5 m; in the savestate examined, all 168 components with it belonged to them. All four thresholds move together.
-- `tree_detail` (default 2) scales the terrain tree mesh thresholds. `tree_view` (default 1) scales the tree group visibility radius. Both support 1, 1.5, 2, 2.5 and 3.
+- `item_view` (default 2) adds 55 m per extra multiple to all four visual thresholds of `itemball_` scenes. The event sensor keeps its original distances.
+- `tree_detail` (default 3) scales the terrain tree mesh thresholds. `tree_view` (default 1) scales the tree group visibility radius. Both support 1, 1.5, 2, 2.5 and 3.
 - `population` (0, switch, switch2, enhanced, extreme) sets the roaming limit to 0, 15, 40, 80 or 120. Zero also reduces the removal radius to zero.
 - `pokemon_view` (auto, 40, 60, 100 or 150 m) sets how far away wild Pokémon appear, in `runtime/sv_detail.c`. The Lua VM hook checks the active spawn manager and updates its numeric fields. `auto` is the game's 40 m, or 60 m with a higher population. In an earlier test 150 m caused flicker and vanishing trees; it has not been retested since the memory model changed.
 

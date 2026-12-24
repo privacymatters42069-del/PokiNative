@@ -1362,18 +1362,20 @@ sealed partial class MainWindow : Window
         var clodDetail = ChoiceBox(["Original game", "1.25x", "1.5x", "2x", "3x"], "Original game");
         clodDetail.SelectedIndex = Saved(clodLevels, "clod_detail", 2);
         var cliffDetail = ChoiceBox(detailNames, detailNames[2]);
-        var objectDetail = ChoiceBox(detailNames, detailNames[1]);
-        var treeDetail = ChoiceBox(detailNames, detailNames[2]);
+        var objectDetail = ChoiceBox(detailNames, detailNames[2]);
+        var treeDetail = ChoiceBox(detailNames, detailNames[4]);
         var treeView = ChoiceBox(detailNames, detailNames[0]);
-        treeDetail.SelectedIndex = Saved(detailLevels, "tree_detail", 2);
+        var itemView = ChoiceBox(detailNames, detailNames[2]);
+        treeDetail.SelectedIndex = Saved(detailLevels, "tree_detail", 4);
         treeView.SelectedIndex = Saved(detailLevels, "tree_view", 0);
+        itemView.SelectedIndex = Saved(detailLevels, "item_view", 2);
         var objectView = ChoiceBox(["Original game", "Larger objects earlier (default)", "Even earlier"], "Larger objects earlier (default)");
         var peopleView = ChoiceBox(["Game (48 m)", "70 m", "100 m"], "Game (48 m)");
         var pokemonView = ChoiceBox(["Automatic (40 m, 60 m from switch2 up)", "40 m", "60 m", "100 m", "150 m"],
             "Automatic (40 m, 60 m from switch2 up)");
         terrainDetail.SelectedIndex = Saved(detailLevels, "terrain_detail", 2);
         cliffDetail.SelectedIndex = Saved(detailLevels, "cliff_detail", 2);
-        objectDetail.SelectedIndex = Saved(detailLevels, "object_detail", 1);
+        objectDetail.SelectedIndex = Saved(detailLevels, "object_detail", 2);
         objectView.SelectedIndex = Saved(objectViewLevels, "field_promotion", 1);
         peopleView.SelectedIndex = Saved(peopleViewLevels, "people_view", 0);
         pokemonView.SelectedIndex = Saved(pokemonViewLevels, "pokemon_view", 0);
@@ -1454,10 +1456,11 @@ sealed partial class MainWindow : Window
             indirectLight.SelectedItem = "0";
             terrainDetail.SelectedIndex = 2;
             clodDetail.SelectedIndex = 2;
-            treeDetail.SelectedIndex = 2;
+            treeDetail.SelectedIndex = 4;
             treeView.SelectedIndex = 0;
+            itemView.SelectedIndex = 2;
             cliffDetail.SelectedIndex = 2;
-            objectDetail.SelectedIndex = 1;
+            objectDetail.SelectedIndex = 2;
             objectView.SelectedIndex = 1;
             peopleView.SelectedIndex = 0;
             pokemonView.SelectedIndex = 0;
@@ -1519,6 +1522,7 @@ sealed partial class MainWindow : Window
                     terrainDetail: detailLevels[terrainDetail.SelectedIndex], cliffDetail: detailLevels[cliffDetail.SelectedIndex],
                     clodDetail: clodLevels[clodDetail.SelectedIndex],
                     treeDetail: detailLevels[treeDetail.SelectedIndex], treeView: detailLevels[treeView.SelectedIndex],
+                    itemView: detailLevels[itemView.SelectedIndex],
                     objectDetail: detailLevels[objectDetail.SelectedIndex], objectView: objectViewLevels[objectView.SelectedIndex],
                     peopleView: peopleViewLevels[peopleView.SelectedIndex], pokemonView: pokemonViewLevels[pokemonView.SelectedIndex]);
             state.Colour = (string)colour.SelectedItem!;
@@ -1560,6 +1564,7 @@ sealed partial class MainWindow : Window
             Text("Terrain detail distance", 14), terrainDetail, Text("Cliff and mountain detail distance", 14), cliffDetail,
             Text("Combined model distance (CLOD)", 14), clodDetail,
             Text("Tree detail distance", 14), treeDetail, Text("Tree view distance", 14), treeView,
+            Text("Ground item view distance", 14), itemView,
             Text("Object detail distance", 14), objectDetail, Text("Object view distance", 14), objectView,
             Text("Wild Pokémon", 14), population,
             Text("Town people shown", 14), peopleShown,

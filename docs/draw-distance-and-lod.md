@@ -65,6 +65,8 @@ Before checking components, the game compares the scene's distance with a gate d
 
 ### Known distance sets
 
+In a separate field capture, 13 `itemball_` scenes each had a ball and a light effect using 55/75/95/115 m, plus an event using 300/320/340/360 m. Six sea effect components also used the shorter distances, so the numbers alone cannot identify pickups.
+
 One replay covered 3,338 components on 1,082 scene objects:
 
 | Distances 1 / 2 (m) | Distances 3 / 4 (m) | Components | Used by |

@@ -74,6 +74,7 @@ enum { SCALES = sizeof detail_scales / sizeof *detail_scales };
 static const float people_views[] = {48, 70, 100};
 static Live terrain_detail = {.key = "TOTK_TERRAIN_DETAIL", .values = detail_scales, .n = SCALES};
 static Live object_detail = {.key = "TOTK_OBJECT_DETAIL", .values = detail_scales, .n = SCALES};
+static Live item_view = {.key = "TOTK_ITEM_VIEW", .values = detail_scales, .n = SCALES};
 static Live cliff_detail = {.key = "TOTK_CLIFF_DETAIL", .values = detail_scales, .n = SCALES};
 static Live people_view = {.key = "TOTK_PEOPLE_VIEW", .values = people_views, .n = 3};
 
@@ -268,13 +269,18 @@ static uint64_t st_calls, st_promoted, st_extra, st_ns, st_wake_calls, st_wakes,
 float sv_field_extra(uint64_t component, uint64_t scene, uint64_t caller, float *outer) {
     *outer = 0;
     if (caller != 0x7000c3e588ull || !component || !scene) return 0;
-    float people = people_shift();
-    if (people > 0) {
-        float d[4];   // the sensor reads this record itself right after this call
-        memcpy(d, (const void *)(uintptr_t)LD64(component + 0x30), sizeof d);
-        if (people_profile(d)) return *outer = people;
-    }
     RtMemoryInfo region = {0};
+    float d[4];   // the sensor reads this record itself right after this call
+    memcpy(d, (const void *)(uintptr_t)LD64(component + 0x30), sizeof d);
+    if (people_profile(d)) return *outer = people_shift();
+    // Sea effects share this profile. Only move the item ball and its beam;
+    // the event's 360 m scene gate already covers the largest release distance.
+    if (d[0] == 55 && d[1] == 75 && d[2] == 95 && d[3] == 115 &&
+        field_readable(&region, scene, 0x378) && LD64(scene) == 0x70044a4b90ull) {
+        uint64_t root = LD64(scene + 0x370);
+        if (field_readable(&region, root, 9) && !memcmp((const void *)(uintptr_t)root, "itemball_", 9))
+            return *outer = 55 * (live_value(&item_view) - 1);
+    }
     if (!(rt_trace & RT_TRACE_PERF)) return field_shift(&region, component, scene, outer);
     uint64_t t0 = kern_now_ns();
     float extra = field_shift(&region, component, scene, outer);

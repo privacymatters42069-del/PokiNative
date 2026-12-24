@@ -1,5 +1,13 @@
 # Progress
 
+## Ground item visibility and detail defaults (2026-12-24)
+
+- `runtime/cfg.c`, `runtime/sv_detail.c`, `runtime/ui/menu.cpp`, `runtime/ui_text.{c,h}`, both launcher settings screens and Linux `Services.cs` now offer live `item_view` in F1 and use 2x item visibility, 2x object detail and 3x tree detail for Recommended. Existing explicit selections still take priority. Updated both launcher guides, the memory hierarchy and LOD reference.
+- The 16:05 capture had 13 item balls. The nearest was 62.24 m away. At 2x the model and beam thresholds move from 55/75/95/115 m to 110/130/150/170 m. Event distances and sea effects are unchanged. Other types of pickups have not been verified.
+- `tests/sv_detail_memory.c` failed before the change and passed afterwards, including checks for unrelated effects and events. Built the Linux game and both launchers; selftest, syntax, launcher and content checks passed. One local replay failed while restoring at guest PC zero. A retry rendered the field. In a separate 240-frame replay the item initially at 101 m and its beam both changed state from 5 to 2 and back to 5 as the menu switched from 2x to 1x and back.
+- In the latest Deck log, 3 of 46 slow frames after frame 600 fell on the previous 30-frame pattern. Both multi-second pauses coincided with F5 captures. Shorter spikes remain unexplained.
+- Next: compare 1x and 2x on Deck before approaching a fresh pickup, then collect it and confirm the beam disappears.
+
 ## Periodic wild Pokémon settings stall (2026-12-24)
 
 - In the Steam Deck test7 log, 151 of 160 slow frames after frame 600 fell on the first two frames after a 30-frame refresh boundary.

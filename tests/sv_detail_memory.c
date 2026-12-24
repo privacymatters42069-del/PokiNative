@@ -51,12 +51,14 @@ void mem_thaw(uint64_t a, uint64_t n) { assert(a >= test_base && a + n <= test_b
 static double terrain_want = 1, object_want = 1, cliff_want = 1, clod_want = 1, people_want = 48;
 static unsigned terrain_version;
 static int promotion, shown = 12;
+static double item_want = 1;
 static void set_promotion(int value) {
     promotion = value;
     ++terrain_version;
 }
 unsigned cfg_version(void) { return terrain_version; }
 double cfg_double(const char *name) {
+    if (!strcmp(name, "TOTK_ITEM_VIEW")) return item_want;
     if (!strcmp(name, "TOTK_TREE_DETAIL")) return 2;
     if (!strcmp(name, "TOTK_TREE_VIEW")) return 1;
     if (!strcmp(name, "TOTK_CLOD_DETAIL")) return clod_want;
@@ -327,6 +329,25 @@ static void check_field_bounds(void) {
     ST64(scene, 0x70044a4b90ull);
     ST64(scene + 0x370, (uintptr_t)root);
     ST64(model, 0x70044d1c88ull);
+    memcpy(profile, (float[]){55, 75, 95, 115}, 4 * sizeof(float));
+    strcpy(root, "itemball_area01_103");
+    float item_shift;
+    assert(!sv_field_extra(component, scene, caller, &item_shift) && !item_shift);
+    item_want = 2;
+    ++terrain_version;
+    assert(sv_field_extra(component, scene, caller, &item_shift) == 55 && item_shift == 55);
+    strcpy(root, "t02_field_effect_sea_idlling_01");
+    assert(!sv_field_extra(component, scene, caller, &item_shift) && !item_shift);
+    strcpy(root, "itemball_rare_area01_26");
+    item_want = 3;
+    ++terrain_version;
+    assert(sv_field_extra(component, scene, caller, &item_shift) == 110 && item_shift == 110);
+    memcpy(profile, (float[]){300, 320, 340, 360}, 4 * sizeof(float));
+    assert(!sv_field_extra(component, scene, caller, &item_shift) && !item_shift);
+    item_want = 1;
+    ++terrain_version;
+    strcpy(root, "fixture");
+    memcpy(profile, (float[]){110, 165, 220, 275}, 4 * sizeof(float));
     check_clod(component, scene);
     float *radius = (float *)(uintptr_t)(model + 0x30c);
     float *offset = (float *)(uintptr_t)(scene + 0x7b0);
