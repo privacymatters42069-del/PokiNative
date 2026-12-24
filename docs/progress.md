@@ -1,5 +1,12 @@
 # Progress
 
+## Document the game's draw distance and level of detail (2026-12-24)
+
+- New `docs/draw-distance-and-lod.md`: how Violet 4.0.0 decides when objects, people and wild Pokémon appear, which mesh is drawn and how the terrain is divided, with addresses and structure offsets. It describes the game only, without PokiNative's settings. `docs/memory-hierarchy.md` links to it.
+- Verification: `tools/check_content.py` passed. Documentation only; no build needed.
+- Limits: the counts come from one savestate. Ground grass, shadows and the terrain streaming radii are listed as open questions.
+- Next: add findings there as the open questions are answered.
+
 ## Add distance and detail settings and their F1 tab (2026-12-24)
 
 - `recomp/gen.py`, `runtime/cpu.h`, `runtime/sv_detail.c`, `runtime/cfg.c`: new live `[display]` settings `terrain_detail` (default 2, 1 is the original game), `cliff_detail`, `object_detail` and `people_view` (defaults as in the original game). `people_detail` and `pokemon_detail` now also change at once. `field_promotion = 2` lets larger objects appear earlier still. `runtime/data_patch.c`: `pokemon_view` sets how far away wild Pokémon appear, after a restart. See `docs/memory-hierarchy.md`. Needs a re-lift and rebuild.

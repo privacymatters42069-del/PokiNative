@@ -38,6 +38,8 @@ The top runtime ceiling is an application-memory accounting limit, not 3285 MiB 
 
 ## Field model visibility
 
+This section and the two after it describe PokiNative's settings. How the game itself handles these distances is in [draw-distance-and-lod.md](draw-distance-and-lod.md).
+
 The Violet 4.0.0 component sensor can have model metadata before the first draw. `runtime/sv_detail.c` reads the model handle at component `+0x308`, the local sphere radius at model `+0x30c`, the scale at scene `+0xc0` and the existing distance offset at scene `+0x7b0`. The extra distance is the scaled radius minus the offset, with a minimum of zero. The largest absolute scale accounts for nonuniform scaling.
 
 Set `field_promotion = 0` under `[display]` in `pokinative.ini` or set `TOTK_FIELD_PROMOTION=0` and restart to disable automatic promotion. The default is `1`; `2` multiplies the base activation distances below by 1.5. Re-lift and rebuild when upgrading from a build without these sensor hooks.
