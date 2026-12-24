@@ -961,7 +961,9 @@ static void tab_graphics(float scale) {
 // Distance & Detail presets: Original Game, Recommended, Ultra. The row shows Custom when the settings match none.
 static const MenuPresetSetting kDistancePresetSettings[] = {
     {"TOTK_TERRAIN_DETAIL", {"1", "2", "3"}},
-    {"TOTK_CLOD_DETAIL", {"1", "1", "3"}},
+    {"TOTK_CLOD_DETAIL", {"1", "1.5", "3"}},
+    {"TOTK_TREE_DETAIL", {"1", "2", "3"}},
+    {"TOTK_TREE_VIEW", {"1", "1", "3"}},
     {"TOTK_CLIFF_DETAIL", {"1", "2", "3"}},
     {"TOTK_OBJECT_DETAIL", {"1", "1.5", "3"}},
     {"TOTK_FIELD_PROMOTION", {"0", "1", "2"}},
@@ -1020,6 +1022,8 @@ static void tab_distance(float scale) {
     static const UiTextId object_view[] = {UI_MENU_DIST_ORIGINAL, UI_MENU_OBJECT_VIEW_LARGER, UI_MENU_OBJECT_VIEW_FAR};
     opt_choice("TOTK_FIELD_PROMOTION", UI_MENU_OBJECT_VIEW, object_view, 3, UI_MENU_OBJECT_VIEW_DESC);
 
+    opt_choice_list("TOTK_TREE_DETAIL", UI_MENU_TREE_DETAIL, scale_values, scale_names, 5, UI_MENU_TREE_DETAIL_DESC);
+    opt_choice_list("TOTK_TREE_VIEW", UI_MENU_TREE_VIEW, scale_values, scale_names, 5, UI_MENU_TREE_VIEW_DESC);
     opt_group(UI_MENU_GROUP_CLOD);
     static const char *const clod_values[] = {"1", "1.25", "1.5", "2", "3"};
     const char *clod_names[] = {menu_text(UI_MENU_DIST_ORIGINAL), "1.25x", "1.5x", "2x", "3x"};
@@ -1040,9 +1044,9 @@ static void tab_distance(float scale) {
                     UI_MENU_PEOPLE_VIEW_DESC);
 
     opt_group(UI_MENU_GROUP_POKEMON);
-    static const UiTextId population[] = {UI_MENU_POP_SWITCH, UI_MENU_POP_SWITCH2, UI_MENU_POP_ENHANCED,
+    static const UiTextId population[] = {UI_MENU_POP_ZERO, UI_MENU_POP_SWITCH, UI_MENU_POP_SWITCH2, UI_MENU_POP_ENHANCED,
                                           UI_MENU_POP_EXTREME};
-    opt_choice("TOTK_POPULATION", UI_MENU_POPULATION, population, 4, UI_MENU_POPULATION_DESC);
+    opt_choice("TOTK_POPULATION", UI_MENU_POPULATION, population, 5, UI_MENU_POPULATION_DESC);
     static const char *const pokemon_detail_values[] = {"1", "2", "4", "6", "8"};
     const char *pokemon_detail_names[] = {"10 m", "20 m", "40 m", "60 m", "80 m"};
     opt_choice_list("TOTK_POKEMON_DETAIL", UI_MENU_POKEMON_DETAIL, pokemon_detail_values, pokemon_detail_names, 5,

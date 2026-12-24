@@ -37,13 +37,14 @@
 //                      its pack's table of contents, so the game reserves room; a line
 //                      modfile <packed> <unpacked> <fnv1a64> <path>  gives the game the file at path instead of
 //                      decoding those packed bytes (data_watch.c host_oodle, data_patch_replace).
-//   TOTK_POPULATION    how many wild Pokémon at once, read at start: switch (default, the game's 15), switch2 (40),
+//   TOTK_POPULATION    initial wild Pokémon count: switch (default, the game's 15), switch2 (40),
 //                      enhanced (80), extreme (120); the values below in world/data/system/object_generation_range.
 //                      switch2 has the values of the fan mod Pokemon Compass by Aria Seri and Kas Seri (v2.1.1.1), taken
 //                      alone; with them about 35 Pokémon were in sight, houses whole and the frame rate stable
 //                      (maintainer's test, docs/progress.md 2026-11-04). The higher levels change only the count. Earlier
 //                      tests of such values lost houses, before the memory model changed.
-//   TOTK_POKEMON_VIEW  how far away wild Pokémon appear, read at start: auto (default: the game's 40 m, 60 m from
+//                      sv_detail.c applies live changes and testing mode (0) to the active spawn manager.
+//   TOTK_POKEMON_VIEW  initial wild Pokémon distance: auto (default: the game's 40 m, 60 m from
 //                      switch2 up), 40, 60, 100 or 150 metres.
 // type f64 is a 64-bit double, u8 a byte.
 //   msgtext <packed> <unpacked> <fnv1a64> <line> <tag> <text>
@@ -397,7 +398,6 @@ static const struct { uint32_t at; char type; double value; const char *name; } 
     {0xdc, 'f', 0, "wild Pokemon: nearest they go"},        // the view distance and a margin
     {0xe0, 'f', 0, "wild Pokemon: farthest they go"},
     {0xe4, 'i', 0, "wild Pokemon: how many at once"},   // the level's count
-    {0x3c, 'i', 5, "values[8]: how many at once"},
 };
 
 static int ui_loaded;    // the UI list is in use
@@ -834,7 +834,7 @@ void data_patch_init(void) {
                 break;
             }
         }
-        rt_log("data patch: population %s, up to %d wild Pokemon at once, appearing within %d m", level, wild ? wild : 15, metres);
+        rt_log("data patch: initial wild Pokemon range %d m, table limit %d", metres, wild ? wild : 15);
     }
     const char *mod_list = cfg_get("TOTK_MOD_FILES");
     int mfs = mod_list && *mod_list && strcmp(mod_list, "0");

@@ -133,7 +133,7 @@ Details: [docs/roadmap.md](docs/roadmap.md) · daily log: [docs/progress.md](doc
 - At non-16:9 render scales, the HUD stays in a centred 16:9 area; some screens still need layout work.
 
 ### 🌿 A livelier Paldea
-- **More wild Pokémon**, in four levels. The setting takes effect after a restart.
+- **Wild Pokémon population**: choose 0, 15, 40, 80 or 120 during play. Use 0 for testing.
 
 | Level | Pokémon at once | Good for |
 |---|---|---|

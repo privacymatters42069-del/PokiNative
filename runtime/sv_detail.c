@@ -74,6 +74,84 @@ static Live object_detail = {.key = "TOTK_OBJECT_DETAIL", .values = detail_scale
 static Live cliff_detail = {.key = "TOTK_CLIFF_DETAIL", .values = detail_scales, .n = SCALES};
 static Live people_view = {.key = "TOTK_PEOPLE_VIEW", .values = people_views, .n = 3};
 
+float sv_tree_scale(int detail) {
+    static Live mesh = {.key = "TOTK_TREE_DETAIL", .values = detail_scales, .n = SCALES};
+    static Live view = {.key = "TOTK_TREE_VIEW", .values = detail_scales, .n = SCALES};
+    return live_value(detail ? &mesh : &view);
+}
+
+// Violet 4.0.0, Lua 5.4. Resolve the two short string keys on the VM thread.
+// The registry, hash nodes and array can all move across reloads.
+static uint64_t lua_table_field(uint64_t table, const char *name) {
+    if (!accessible(table, 32, 0) || LD8(table + 8) != 5 || LD8(table + 11) > 16) return 0;
+    uint64_t nodes = LD64(table + 24), bytes = 24ull << LD8(table + 11);
+    if (!accessible(nodes, bytes, 0)) return 0;
+    size_t len = strlen(name);
+    for (uint64_t p = nodes; p < nodes + bytes; p += 24) {
+        if (LD8(p + 8) != 0x45 || LD8(p + 9) != 0x44) continue;
+        uint64_t key = LD64(p + 16);
+        if (accessible(key, 24 + len, 0) && LD8(key + 11) == len &&
+            !memcmp((const void *)(uintptr_t)(key + 24), name, len)) return LD64(p);
+    }
+    return 0;
+}
+
+static unsigned spawn_epoch;
+
+void sv_spawn_update(uint64_t state) {
+    // At most once per Lua global state per refresh, even with many coroutine calls.
+    static _Thread_local unsigned seen;
+    static _Thread_local uint64_t checked[8];
+    static _Thread_local unsigned count;
+    unsigned epoch = __atomic_load_n(&spawn_epoch, __ATOMIC_ACQUIRE);
+    if (!epoch) return;
+    if (seen != epoch) seen = epoch, count = 0;
+    uint64_t global = LD64(state + 24);
+    for (unsigned i = 0; i < count; ++i) if (checked[i] == global) return;
+    if (count == 8) return;
+    checked[count++] = global;
+    if (!accessible(global, 80, 0) || LD8(global + 72) != 0x45) return;
+    uint64_t registry = LD64(global + 64);
+    if (!accessible(registry, 24, 0) || LD8(registry + 8) != 5 || LD32(registry + 12) < 2) return;
+    uint64_t array = LD64(registry + 16);
+    if (!accessible(array, 32, 0) || LD8(array + 24) != 0x45) return;
+    uint64_t cls = lua_table_field(LD64(array + 16), "C4EE52E49562F8277");
+    uint64_t mgr = lua_table_field(cls, "SF3075AB31C9E8AF4");
+    if (!accessible(mgr, 24, 0) || LD8(mgr + 8) != 5 || LD32(mgr + 12) != 36) return;
+    uint64_t base = LD64(mgr + 16);
+    if (!accessible(base, 96, 1)) return;
+    uint64_t p = base + 32;
+    if (LD8(p + 8) != 3 || LD8(p + 24) != 19 || LD8(p + 40) != 19 || LD8(p + 56) != 19) return;
+    const char *level = cfg_value("TOTK_POPULATION");
+    uint64_t limit = !strcmp(level, "0") ? 0 : !strcmp(level, "switch2") ? 40 :
+                     !strcmp(level, "enhanced") ? 80 : !strcmp(level, "extreme") ? 120 : 15;
+    const char *view = cfg_value("TOTK_POKEMON_VIEW");
+    double far = !strcmp(view, "auto") ? (limit > 15 ? 60 : 40) : cfg_int("TOTK_POKEMON_VIEW");
+    if (far != 60 && far != 100 && far != 150) far = 40;
+    double near = far == 40 ? 25 : 20;
+    double remove = !limit ? 0 : far == 40 ? 45 : far + (far == 150 ? 30 : 20);
+    double squared = remove * remove;
+    unsigned char *slots = (unsigned char *)(uintptr_t)p;
+    // Leave custom generation profiles alone, including modded values loaded on area changes.
+    uint64_t current = LD64(p);
+    double inner, outer, radius2;
+    memcpy(&inner, slots + 16, 8);
+    memcpy(&outer, slots + 32, 8);
+    memcpy(&radius2, slots + 48, 8);
+    if (current != 0 && current != 15 && current != 40 && current != 80 && current != 120) return;
+    if (outer != 40 && outer != 60 && outer != 100 && outer != 150) return;
+    double radius = !current ? 0 : outer == 40 ? 45 : outer + (outer == 150 ? 30 : 20);
+    if (inner != (outer == 40 ? 25 : 20) || radius2 != radius * radius) return;
+    if (LD64(p) == limit && !memcmp(slots + 16, &near, 8) && !memcmp(slots + 32, &far, 8) &&
+        !memcmp(slots + 48, &squared, 8)) return;
+    mem_thaw(p, 56);
+    ST64(p, limit);
+    memcpy(slots + 16, &near, 8);
+    memcpy(slots + 32, &far, 8);
+    memcpy(slots + 48, &squared, 8);
+    rt_log("wild Pokemon: limit %u, spawn %.0f-%.0f m, removal %.0f m", (unsigned)limit, near, far, remove);
+}
+
 // TOTK_FIELD_PROMOTION: 0 the game's distances, 1 larger objects earlier, 2 the same with 1.5 times the distances
 static const float promotion_levels[] = {0, 1, 2};
 static const float people_limits[] = {12, 24, 36, 48};
@@ -553,6 +631,7 @@ void sv_detail_present(uint64_t frame) {
     static int people_level, pokemon_level;
     static unsigned seen;
     int changed = !people_level || seen != cfg_version();
+    if (changed || frame % 30 == 0) __atomic_add_fetch(&spawn_epoch, 1, __ATOMIC_RELEASE);
     if (changed) {
         seen = cfg_version();
         people_level = level("TOTK_PEOPLE_DETAIL", 10);

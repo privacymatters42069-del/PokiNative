@@ -340,6 +340,8 @@ FIELD_SKIP = 0x7000c3e484
 TERRAIN_UPDATE = 0x7000c4fbc0
 TERRAIN_BASE = 0x7000c4fbf8
 CLOD_UPDATE = 0x70020bfd08
+TREE_LOD = 0x7002a641e0
+TREE_VIEW = {0x70020df740: (0x70020df70c, 0), 0x70020df8a4: (0x70020df788, 8)}
 CLOD_LIMITS = {0x70020c0058: 0x80c, 0x70020c0270: 0x808}
 FIELD_LOADS = {
     0x7002a613c0: (22, 0), 0x7002a613dc: (22, 0), 0x7002a614a8: (22, 4),
@@ -637,6 +639,19 @@ class Emitter:
                         '{ uint64_t ea = c->x[8] + 0xf0ull; ST32(ea, (uint32_t)c->x[9]); }'):
                     code = '{ uint64_t ea = c->x[8] + 0xf0ull; ST32(ea, sv_terrain_base(ea - 0xf0ull, (uint32_t)c->x[9])); }'
                 emit(i, '    ' + op(i, code))
+                if (entry == lo == 0x7000027da0 and a == 0x7000027db0 and code ==
+                        '{ uint64_t ea = c->x[0] + 0xb0ull; uint64_t v = LD32(ea); c->x[8] = (uint64_t)(v); }'):
+                    emit(i, '    sv_spawn_update(' + op(i, 'c->x[0]') + ');')
+                if a in TREE_VIEW:
+                    fn, reg = TREE_VIEW[a]
+                    if entry == lo == fn and code == f'{{ uint64_t ea = c->x[8] + 0x10ull; c->v[{reg}] = LD32(ea); }}':
+                        emit(i, f'    VSF32({reg}) *= sv_tree_scale(0);')
+                if entry == lo == TREE_LOD:
+                    # Near/far sphere edges and the distances passed on to the instance renderer.
+                    for offset, reg in ((0x7f4, 0), (0x7f8, 4), (0x7fc, 4), (0x7f8, 2), (0x7fc, 2),
+                                        (0x7f8, 0), (0x7fc, 0)):
+                        if code == f'{{ uint64_t ea = c->x[24] + {offset:#x}ull; c->v[{reg}] = LD32(ea); }}':
+                            emit(i, f'    VSF32({reg}) *= sv_tree_scale(1);')
                 if entry == lo == CLOD_UPDATE and a - 4 in CLOD_LIMITS:
                     offset = CLOD_LIMITS[a - 4]
                     if (insns[i - 1].code == f'{{ uint64_t ea = c->x[19] + {offset:#x}ull; c->v[0] = LD32(ea); }}'

@@ -1,5 +1,13 @@
 # Progress
 
+## Tree distances and live wild Pokémon settings (2026-12-24)
+
+- `recomp/gen.py`, `runtime/cpu.h` and `runtime/sv_detail.c` scale terrain tree mesh and visibility thresholds independently. Recommended now uses 2x tree detail, 1x tree view and 1.5x combined model distance.
+- `runtime/cfg.c`, F1, the Lua PC menu, `tools/pc_texts.py` and both launchers expose the relevant choices. Population 0 clears roaming spawns. The VM hook resolves and validates the active Lua manager on refresh. `runtime/data_patch.c` retains initial wild settings but leaves the separate type 8 count alone. Updated the setup, launcher, memory and game distance references.
+- Linux build, self-test, `tests/sv_detail_memory.c`, both launcher builds, Python compile, launcher and content checks passed. A simulated GPU replay changed the active limit 15 → 0 → 40 → 15 and the range 40 → 60 → 100 → 40 m. With a stationary player, 15 of 19 existing Pokémon render objects disappeared after selecting zero.
+- In a stationary replay, 6, 10 and 14 tree objects used the finest mesh at 1x, 2x and 3x respectively. Doubling view distance activated 26 additional tree render masks. They remained active for the rest of the replay after returning to 1x.
+- Next: check tree transitions, roaming spawns after area changes and frame time on Steam Deck. Windows and Scarlet gameplay remain unverified.
+
 ## Combined model distance (2026-12-24)
 
 - Added a live Combined models (CLOD) group to F1 in `runtime/ui/menu.cpp`, `runtime/ui_text.*` and `runtime/cfg.c`. Both launchers expose the same five choices. Original Game and Recommended keep 1x; Ultra uses 3x.

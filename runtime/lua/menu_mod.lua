@@ -98,8 +98,8 @@ local PC = {
     gauge = true, default = 9 },
   { key = "PERF_OVERLAY", name = "perf", values = { "off", "fps", "full" }, labels = { OFF, "perf_fps", "perf_full" },
     default = 1 },
-  { key = "POPULATION", name = "population", values = { "switch", "switch2", "enhanced", "extreme" },
-    labels = { "population_switch", "population_switch2", "population_enhanced", "population_extreme" }, default = 1 },
+  { key = "POPULATION", name = "population", values = { "0", "switch", "switch2", "enhanced", "extreme" },
+    labels = { OFF, "population_switch", "population_switch2", "population_enhanced", "population_extreme" }, default = 2 },
   -- no setting: left or right shows the Controls page (ui/menu.cpp layout_controls)
   { action = "open_controls", name = "keymap", values = { "", "" }, labels = { "keymap_open", "keymap_open" }, default = 1 },
 }

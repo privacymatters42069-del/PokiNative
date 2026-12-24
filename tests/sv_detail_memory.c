@@ -32,7 +32,13 @@ static char output[1024];
 static int memory_calls, vram_calls, vram_mode;
 static uint64_t test_base, test_size;
 
-int cfg_int(const char *name) { (void)name; abort(); }
+static const char *population = "switch", *view = "auto";
+const char *cfg_value(const char *name) {
+    if (!strcmp(name, "TOTK_POPULATION")) return population;
+    assert(!strcmp(name, "TOTK_POKEMON_VIEW"));
+    return view;
+}
+int cfg_int(const char *name) { return atoi(cfg_value(name)); }
 uint64_t kern_now_ns(void) { return 0; }
 const RtLoaded *ldr_module(int i) { (void)i; abort(); }
 uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
@@ -50,6 +56,8 @@ static void set_promotion(int value) {
 }
 unsigned cfg_version(void) { return terrain_version; }
 double cfg_double(const char *name) {
+    if (!strcmp(name, "TOTK_TREE_DETAIL")) return 2;
+    if (!strcmp(name, "TOTK_TREE_VIEW")) return 1;
     if (!strcmp(name, "TOTK_CLOD_DETAIL")) return clod_want;
     if (!strcmp(name, "TOTK_FIELD_PROMOTION")) return promotion;
     if (!strcmp(name, "TOTK_PEOPLE_SHOWN")) return shown;
@@ -226,6 +234,62 @@ static void check_clod(uint64_t component, uint64_t scene) {
     ST64(scene + 0x640, 0);
 }
 
+static void check_spawn(uint64_t state) {
+    uint64_t global = state + 128, reg = global + 128, array = reg + 128;
+    uint64_t globals = array + 128, cls = globals + 128, mgr = cls + 128, slots = mgr + 128;
+    ST64(state + 24, global);
+    ST64(global + 64, reg);
+    ST8(global + 72, 0x45);
+    ST8(reg + 8, 5);
+    ST32(reg + 12, 2);
+    ST64(reg + 16, array);
+    ST64(array + 16, globals);
+    ST8(array + 24, 0x45);
+    for (uint64_t t = globals; t <= cls; t += 128) {
+        ST8(t + 8, 5);
+        ST64(t + 24, t + 32);
+        ST64(t + 32, t + 128);
+        ST8(t + 40, 0x45);
+        ST8(t + 41, 0x44);
+        ST64(t + 48, t + 64);
+        ST8(t + 75, 17);
+        strcpy((char *)(uintptr_t)(t + 88), t == globals ? "C4EE52E49562F8277" : "SF3075AB31C9E8AF4");
+    }
+    ST8(mgr + 8, 5);
+    ST32(mgr + 12, 36);
+    ST64(mgr + 16, slots - 32);
+    ST8(slots + 8, 3);
+    ST8(slots + 24, 19);
+    ST8(slots + 40, 19);
+    ST8(slots + 56, 19);
+    double *values = (double *)(uintptr_t)slots;
+    ST64(slots, 15);
+    values[2] = 25; values[4] = 40; values[6] = 2025;
+    population = "0";
+    ++spawn_epoch;
+    sv_spawn_update(state);
+    assert(!LD64(slots) && !values[6]);
+    population = "switch2";
+    ++spawn_epoch;
+    sv_spawn_update(state);
+    assert(LD64(slots) == 40 && values[2] == 20 && values[4] == 60 && values[6] == 6400);
+    population = "switch";
+    ++spawn_epoch;
+    sv_spawn_update(state);
+    assert(LD64(slots) == 15 && values[2] == 25 && values[4] == 40 && values[6] == 2025);
+    ST64(slots, 31);
+    ++spawn_epoch;
+    sv_spawn_update(state);
+    assert(LD64(slots) == 31);
+    ST64(slots, 15);
+    ST8(slots + 56, 3);
+    view = "150";
+    ++spawn_epoch;
+    sv_spawn_update(state);
+    assert(values[4] == 40 && values[6] == 2025);
+    view = "auto";
+}
+
 static void check_field_bounds(void) {
     test_size = 0x4000;
 #ifdef _WIN32
@@ -239,6 +303,9 @@ static void check_field_bounds(void) {
 #endif
     test_base = (uintptr_t)guest;
     assert(test_base + test_size < RT_ADDRESS_LIMIT);
+    check_spawn(test_base + 0x3000);
+    assert(sv_tree_scale(1) == 2 && sv_tree_scale(0) == 1);
+    memset(guest, 0, test_size);
     uint64_t component = test_base, scene = test_base + 0x1000, model = test_base + 0x2000;
     const uint64_t caller = 0x7000c3e588ull;
     char *name = (char *)guest + 0x800, *root = name + 64;

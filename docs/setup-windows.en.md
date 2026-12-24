@@ -258,7 +258,7 @@ At the next normal start (step 8), **PC Settings** is in the main menu under Opt
 - **Picture:** fullscreen, window size, frame rate limit, frame sync, upscaling, sharpness, performance overlay. In
   windowed mode, 800 × 450 and 854 × 480 are available for a smaller window while keeping the game's Render scale at
   720p or higher; fullscreen uses the monitor size.
-- **Pokémon population**, meaning how many wild Pokémon roam at once: Switch (15, the default), Switch 2 (40), Enhanced (80) or Extreme (120, can lower the frame rate a lot). Takes effect after a restart.
+- **Pokémon population**, meaning how many wild Pokémon roam at once: Off (0), Switch (15, the default), Switch 2 (40), Enhanced (80) or Extreme (120, can lower the frame rate a lot). Change it during play in F1.
 - **Controls:** left or right opens the page for key mapping, controller, rumble and mouse.
 
 Frame rate limits above 60 are experimental: effects may stutter. Restart after changing the limit so walking indoors stays smooth.

@@ -1360,9 +1360,13 @@ sealed partial class MainWindow : Window
         var terrainDetail = ChoiceBox(["Original game", "1.5x", "2x (default)", "2.5x", "3x"], "2x (default)");
         string[] clodLevels = ["1", "1.25", "1.5", "2", "3"];
         var clodDetail = ChoiceBox(["Original game", "1.25x", "1.5x", "2x", "3x"], "Original game");
-        clodDetail.SelectedIndex = Saved(clodLevels, "clod_detail", 0);
+        clodDetail.SelectedIndex = Saved(clodLevels, "clod_detail", 2);
         var cliffDetail = ChoiceBox(detailNames, detailNames[2]);
         var objectDetail = ChoiceBox(detailNames, detailNames[1]);
+        var treeDetail = ChoiceBox(detailNames, detailNames[2]);
+        var treeView = ChoiceBox(detailNames, detailNames[0]);
+        treeDetail.SelectedIndex = Saved(detailLevels, "tree_detail", 2);
+        treeView.SelectedIndex = Saved(detailLevels, "tree_view", 0);
         var objectView = ChoiceBox(["Original game", "Larger objects earlier (default)", "Even earlier"], "Larger objects earlier (default)");
         var peopleView = ChoiceBox(["Game (48 m)", "70 m", "100 m"], "Game (48 m)");
         var pokemonView = ChoiceBox(["Automatic (40 m, 60 m from switch2 up)", "40 m", "60 m", "100 m", "150 m"],
@@ -1373,7 +1377,7 @@ sealed partial class MainWindow : Window
         objectView.SelectedIndex = Saved(objectViewLevels, "field_promotion", 1);
         peopleView.SelectedIndex = Saved(peopleViewLevels, "people_view", 0);
         pokemonView.SelectedIndex = Saved(pokemonViewLevels, "pokemon_view", 0);
-        var population = ChoiceBox(["switch", "switch2", "enhanced", "extreme"], ini.Get("population") ?? "switch");
+        var population = ChoiceBox(["0", "switch", "switch2", "enhanced", "extreme"], ini.Get("population") ?? "switch");
         string Capped(string key, int maximum, string fallback) =>
             int.TryParse(ini.Get(key), out int saved) && saved > maximum ? maximum.ToString() : ini.Get(key) ?? fallback;
         var peopleShown = ChoiceBox(["12", "24", "36", "48"], Capped("people_shown", 48, "12"));
@@ -1449,7 +1453,9 @@ sealed partial class MainWindow : Window
             ao.SelectedItem = "0";
             indirectLight.SelectedItem = "0";
             terrainDetail.SelectedIndex = 2;
-            clodDetail.SelectedIndex = 0;
+            clodDetail.SelectedIndex = 2;
+            treeDetail.SelectedIndex = 2;
+            treeView.SelectedIndex = 0;
             cliffDetail.SelectedIndex = 2;
             objectDetail.SelectedIndex = 1;
             objectView.SelectedIndex = 1;
@@ -1512,6 +1518,7 @@ sealed partial class MainWindow : Window
                     fsr3FrameGen: fsr3FrameGen.SelectedIndex == 1, staticColor: staticColor.IsChecked == true,
                     terrainDetail: detailLevels[terrainDetail.SelectedIndex], cliffDetail: detailLevels[cliffDetail.SelectedIndex],
                     clodDetail: clodLevels[clodDetail.SelectedIndex],
+                    treeDetail: detailLevels[treeDetail.SelectedIndex], treeView: detailLevels[treeView.SelectedIndex],
                     objectDetail: detailLevels[objectDetail.SelectedIndex], objectView: objectViewLevels[objectView.SelectedIndex],
                     peopleView: peopleViewLevels[peopleView.SelectedIndex], pokemonView: pokemonViewLevels[pokemonView.SelectedIndex]);
             state.Colour = (string)colour.SelectedItem!;
@@ -1552,6 +1559,7 @@ sealed partial class MainWindow : Window
             Text("Screen-space GPU effects; the game's memory pools stay unchanged.", 13, "#B9AECF"),
             Text("Terrain detail distance", 14), terrainDetail, Text("Cliff and mountain detail distance", 14), cliffDetail,
             Text("Combined model distance (CLOD)", 14), clodDetail,
+            Text("Tree detail distance", 14), treeDetail, Text("Tree view distance", 14), treeView,
             Text("Object detail distance", 14), objectDetail, Text("Object view distance", 14), objectView,
             Text("Wild Pokémon", 14), population,
             Text("Town people shown", 14), peopleShown,
@@ -1600,7 +1608,7 @@ sealed partial class MainWindow : Window
             SelectProbe(shadow, "SHADOW_RES", ["0", "2048", "3072", "4096", "off"]);
             SelectProbe(ao, "AO", ["0", "1", "2", "3"]);
             SelectProbe(indirectLight, "INDIRECT_LIGHT", ["0", "1", "2", "3"]);
-            SelectProbe(population, "POPULATION", ["switch", "switch2", "enhanced", "extreme"]);
+            SelectProbe(population, "POPULATION", ["0", "switch", "switch2", "enhanced", "extreme"]);
             SelectProbe(peopleShown, "PEOPLE_SHOWN", ["12", "24", "36", "48"]);
             SelectProbe(runAhead, "RUN_AHEAD", ["0", "1", "2", "3"]);
             if (map.TryGetValue("FULLSCREEN", out var fs) && fs.Source is "profile" or "default" && fs.Value != "")

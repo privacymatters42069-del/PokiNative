@@ -223,10 +223,16 @@ Wild Pokémon are not placed objects and no sensor set was found for them. They 
 
 Empty cells are not set in the file. Type 1 is wild Pokémon; the other types are *open*.
 
+The active Lua manager stores the type 1 limit, near distance, far distance and squared removal distance in array slots 3–6. In both field snapshots these were 15, 25, 40 and 2025 (45 m squared). The VM read these slots during play.
+
 - Raising only the creation distance did not make Pokémon visibly appear earlier. Raising the `pokemon` mesh distances (last value 30 m) as well did.
 - Scaling every entry made houses disappear, so the other types include more than Pokémon.
 
 ## Grass and trees
+
+In the ridge snapshot, 311 terrain tree render objects belonged to 69 groups. The visibility checks at `main+0x20df740` and `main+0x20df8a4` read an 800 m range before accounting for the bounding sphere. Loaded terrain still limits which groups are available.
+
+The tree mesh selector at `main+0x2a641e0` reads three distances at `+0x7f4`, `+0x7f8` and `+0x7fc`. In that sample 303 objects used 50/300/500 m and eight used 150/250/350 m. These values also feed the instance renderer. Two bush models with tree-like names followed the ordinary mesh path.
 
 - **Trees:** reaction to touch (30/40 m), collision (300/320 m), sound (110/165 m) and model have separate sensors. A tree's reaction distance says nothing about when it appears.
 - **Placed grass:** the named `main_grass` models use 110/165 m, usually with an offset.
