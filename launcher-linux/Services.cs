@@ -574,7 +574,7 @@ static class Install
         {
             ini.SetDefault("display", "framegen", "0", true);
         }
-        ini.SetDefault("display", "vk_present", present, present != "fifo");
+        ini.SetDefault("display", "vk_present", present, present != "mailbox");
         ini.SetDefault("display", "gpu_name", gpu, gpu != "");
         ini.Set("display", "gpu_index", "");
         ini.SetDefault("display", "perf_overlay", overlay, overlay != "off");

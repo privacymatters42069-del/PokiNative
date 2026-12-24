@@ -75,7 +75,7 @@
       "new": {
         "display/fullscreen": "0",
         "display/window_size": "1920x1080",
-        "display/vk_present": "fifo",
+        "display/vk_present": "mailbox",
         "display/upscaler": "fsr",
         "frame rate/fps_limit": "60"
       }
@@ -140,11 +140,11 @@
       "label": "Vulkan presentation",
       "help": "FIFO synchronizes with the display; mailbox avoids tearing with low latency when supported.",
       "choices": [
-        { "label": "Mailbox", "set": { "display/vk_present": "mailbox" } },
-        { "label": "V-Sync (recommended)", "set": { "display/vk_present": "fifo" } },
+        { "label": "Mailbox (recommended)", "set": { "display/vk_present": "mailbox" } },
+        { "label": "V-Sync", "set": { "display/vk_present": "fifo" } },
         { "label": "Immediate (tearing)", "set": { "display/vk_present": "immediate" } }
       ],
-      "defaults": { "display/vk_present": "fifo" }
+      "defaults": { "display/vk_present": "mailbox" }
     },
     {
       "id": "upscaling",
