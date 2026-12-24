@@ -3446,6 +3446,12 @@ static void bind_vertex_buffers(VkExec *ex) {
     // (vk_mem_gen, read before any resolve), resolves to that buffer again: most draws change one stream or none.
     uint64_t gen = vk_mem_gen();
     int same_gen = B.vb_valid && B.vgen == gen;
+    // With dynamic vertex input the strides are set separately. Identical ranges then
+    // reuse all streams (including pc_vb) unless this draw may copy them to VRAM.
+    if (same_gen && dyn && !fs_desc && !vb_on() && !memcmp(B.vin, ex->vbuf, sizeof B.vin)) {
+        vb_draw_inv = 0;
+        return;
+    }
     for (int b = 0; b < 17; b++) {
         vb[b] = Z.zbuf, vo[b] = 0, vsz[b] = ZERO_BYTES, vstr[b] = b < 16 ? ex->pipe.vstream[b].stride : 0;
         if (b == VK_PIPE_ZERO_BINDING) continue;
