@@ -1008,55 +1008,79 @@ static void row_distance_preset(void) {
     if (changed) opt_save_soon();
 }
 
+// Keep the value between the arrows and put the original-game tag on the default line.
+static const char *distance_note(const char *key) {
+    const char *value = cfg_value(key);
+    for (const MenuPresetSetting &setting : kDistancePresetSettings) {
+        if (strcmp(key, setting.key)) continue;
+        bool original = !strcmp(value, setting.values[0]);
+        if (!strcmp(key, "TOTK_POKEMON_VIEW")) {
+            const char *population = cfg_value("TOTK_POPULATION");
+            original = !strcmp(value, "40") ||
+                       (original && (!strcmp(population, "switch") || !strcmp(population, "0")));
+        }
+        if (!original) return nullptr;
+        return menu_text(!strcmp(value, cfg_meta(key)->def) ? UI_MENU_DIST_ORIGINAL_DEFAULT : UI_MENU_DIST_ORIGINAL);
+    }
+    return nullptr;
+}
+
 static void tab_distance(float scale) {
     opt_begin("##distance", scale);
     row_distance_preset();
 
     opt_group(UI_MENU_GROUP_WORLD);
     static const char *const scale_values[] = {"1", "1.5", "2", "2.5", "3"};
-    const char *scale_names[] = {menu_text(UI_MENU_DIST_ORIGINAL), "1.5x", "2x", "2.5x", "3x"};
+    const char *scale_names[] = {"1x", "1.5x", "2x", "2.5x", "3x"};
     opt_choice_list("TOTK_TERRAIN_DETAIL", UI_MENU_TERRAIN_DETAIL, scale_values, scale_names, 5,
-                    UI_MENU_TERRAIN_DETAIL_DESC);
-    opt_choice_list("TOTK_CLIFF_DETAIL", UI_MENU_CLIFF_DETAIL, scale_values, scale_names, 5, UI_MENU_CLIFF_DETAIL_DESC);
+                    UI_MENU_TERRAIN_DETAIL_DESC, -1, distance_note("TOTK_TERRAIN_DETAIL"));
+    opt_choice_list("TOTK_CLIFF_DETAIL", UI_MENU_CLIFF_DETAIL, scale_values, scale_names, 5,
+                    UI_MENU_CLIFF_DETAIL_DESC, -1, distance_note("TOTK_CLIFF_DETAIL"));
     opt_choice_list("TOTK_OBJECT_DETAIL", UI_MENU_OBJECT_DETAIL, scale_values, scale_names, 5,
-                    UI_MENU_OBJECT_DETAIL_DESC);
-    static const UiTextId object_view[] = {UI_MENU_DIST_ORIGINAL, UI_MENU_OBJECT_VIEW_LARGER, UI_MENU_OBJECT_VIEW_FAR};
-    opt_choice("TOTK_FIELD_PROMOTION", UI_MENU_OBJECT_VIEW, object_view, 3, UI_MENU_OBJECT_VIEW_DESC);
+                    UI_MENU_OBJECT_DETAIL_DESC, -1, distance_note("TOTK_OBJECT_DETAIL"));
+    static const UiTextId object_view[] = {UI_MENU_OFF, UI_MENU_OBJECT_VIEW_LARGER, UI_MENU_OBJECT_VIEW_FAR};
+    opt_choice("TOTK_FIELD_PROMOTION", UI_MENU_OBJECT_VIEW, object_view, 3, UI_MENU_OBJECT_VIEW_DESC,
+               distance_note("TOTK_FIELD_PROMOTION"));
 
-    opt_choice_list("TOTK_TREE_DETAIL", UI_MENU_TREE_DETAIL, scale_values, scale_names, 5, UI_MENU_TREE_DETAIL_DESC);
-    opt_choice_list("TOTK_TREE_VIEW", UI_MENU_TREE_VIEW, scale_values, scale_names, 5, UI_MENU_TREE_VIEW_DESC);
-    opt_choice_list("TOTK_ITEM_VIEW", UI_MENU_ITEM_VIEW, scale_values, scale_names, 5, UI_MENU_ITEM_VIEW_DESC);
+    opt_choice_list("TOTK_TREE_DETAIL", UI_MENU_TREE_DETAIL, scale_values, scale_names, 5,
+                    UI_MENU_TREE_DETAIL_DESC, -1, distance_note("TOTK_TREE_DETAIL"));
+    opt_choice_list("TOTK_TREE_VIEW", UI_MENU_TREE_VIEW, scale_values, scale_names, 5,
+                    UI_MENU_TREE_VIEW_DESC, -1, distance_note("TOTK_TREE_VIEW"));
+    opt_choice_list("TOTK_ITEM_VIEW", UI_MENU_ITEM_VIEW, scale_values, scale_names, 5,
+                    UI_MENU_ITEM_VIEW_DESC, -1, distance_note("TOTK_ITEM_VIEW"));
     opt_group(UI_MENU_GROUP_CLOD);
     static const char *const clod_values[] = {"1", "1.25", "1.5", "2", "3"};
-    const char *clod_names[] = {menu_text(UI_MENU_DIST_ORIGINAL), "1.25x", "1.5x", "2x", "3x"};
-    opt_choice_list("TOTK_CLOD_DETAIL", UI_MENU_CLOD_DETAIL, clod_values, clod_names, 5, UI_MENU_CLOD_DETAIL_DESC);
+    const char *clod_names[] = {"1x", "1.25x", "1.5x", "2x", "3x"};
+    opt_choice_list("TOTK_CLOD_DETAIL", UI_MENU_CLOD_DETAIL, clod_values, clod_names, 5,
+                    UI_MENU_CLOD_DETAIL_DESC, -1, distance_note("TOTK_CLOD_DETAIL"));
 
     opt_group(UI_MENU_GROUP_PEOPLE);
     static const char *const shown_values[] = {"12", "24", "36", "48"};
     const char *shown_names[] = {"12", "24", "36", "48"};
     opt_choice_list("TOTK_PEOPLE_SHOWN", UI_MENU_PEOPLE_SHOWN, shown_values, shown_names, 4,
-                    UI_MENU_PEOPLE_SHOWN_DESC);
+                    UI_MENU_PEOPLE_SHOWN_DESC, -1, distance_note("TOTK_PEOPLE_SHOWN"));
     static const char *const people_detail_values[] = {"1", "2", "4", "6", "8", "10"};
     const char *people_detail_names[] = {"8 m", "16 m", "32 m", "48 m", "64 m", "80 m"};
     opt_choice_list("TOTK_PEOPLE_DETAIL", UI_MENU_PEOPLE_DETAIL, people_detail_values, people_detail_names, 6,
-                    UI_MENU_PEOPLE_DETAIL_DESC);
+                    UI_MENU_PEOPLE_DETAIL_DESC, -1, distance_note("TOTK_PEOPLE_DETAIL"));
     static const char *const people_view_values[] = {"48", "70", "100"};
     const char *people_view_names[] = {"48 m", "70 m", "100 m"};
     opt_choice_list("TOTK_PEOPLE_VIEW", UI_MENU_PEOPLE_VIEW, people_view_values, people_view_names, 3,
-                    UI_MENU_PEOPLE_VIEW_DESC);
+                    UI_MENU_PEOPLE_VIEW_DESC, -1, distance_note("TOTK_PEOPLE_VIEW"));
 
     opt_group(UI_MENU_GROUP_POKEMON);
     static const UiTextId population[] = {UI_MENU_POP_ZERO, UI_MENU_POP_SWITCH, UI_MENU_POP_SWITCH2, UI_MENU_POP_ENHANCED,
                                           UI_MENU_POP_EXTREME};
-    opt_choice("TOTK_POPULATION", UI_MENU_POPULATION, population, 5, UI_MENU_POPULATION_DESC);
+    opt_choice("TOTK_POPULATION", UI_MENU_POPULATION, population, 5, UI_MENU_POPULATION_DESC,
+               distance_note("TOTK_POPULATION"));
     static const char *const pokemon_detail_values[] = {"1", "2", "4", "6", "8"};
     const char *pokemon_detail_names[] = {"10 m", "20 m", "40 m", "60 m", "80 m"};
     opt_choice_list("TOTK_POKEMON_DETAIL", UI_MENU_POKEMON_DETAIL, pokemon_detail_values, pokemon_detail_names, 5,
-                    UI_MENU_POKEMON_DETAIL_DESC);
+                    UI_MENU_POKEMON_DETAIL_DESC, -1, distance_note("TOTK_POKEMON_DETAIL"));
     static const char *const pokemon_view_values[] = {"auto", "40", "60", "100", "150"};
     const char *pokemon_view_names[] = {menu_text(UI_MENU_AUTO), "40 m", "60 m", "100 m", "150 m"};
     opt_choice_list("TOTK_POKEMON_VIEW", UI_MENU_POKEMON_VIEW, pokemon_view_values, pokemon_view_names, 5,
-                    UI_MENU_POKEMON_VIEW_DESC);
+                    UI_MENU_POKEMON_VIEW_DESC, -1, distance_note("TOTK_POKEMON_VIEW"));
     opt_end();
 }
 
