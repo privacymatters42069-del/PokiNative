@@ -964,11 +964,11 @@ static const MenuPresetSetting kDistancePresetSettings[] = {
     {"TOTK_CLIFF_DETAIL", {"1", "2", "3"}},
     {"TOTK_OBJECT_DETAIL", {"1", "1.5", "3"}},
     {"TOTK_FIELD_PROMOTION", {"0", "1", "2"}},
-    {"TOTK_PEOPLE_SHOWN", {"12", "24", "48"}},
-    {"TOTK_PEOPLE_DETAIL", {"1", "2", "10"}},
-    {"TOTK_PEOPLE_VIEW", {"48", "70", "100"}},
-    {"TOTK_POPULATION", {"switch", "switch2", "extreme"}},
-    {"TOTK_POKEMON_DETAIL", {"1", "4", "8"}},
+    {"TOTK_PEOPLE_SHOWN", {"12", "12", "48"}},
+    {"TOTK_PEOPLE_DETAIL", {"1", "1", "10"}},
+    {"TOTK_PEOPLE_VIEW", {"48", "48", "100"}},
+    {"TOTK_POPULATION", {"switch", "switch", "extreme"}},
+    {"TOTK_POKEMON_DETAIL", {"1", "1", "8"}},
     {"TOTK_POKEMON_VIEW", {"auto", "auto", "150"}},
 };
 enum { DISTANCE_KEYS = sizeof kDistancePresetSettings / sizeof *kDistancePresetSettings, DISTANCE_CUSTOM = 3 };

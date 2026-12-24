@@ -75,8 +75,10 @@ static Live cliff_detail = {.key = "TOTK_CLIFF_DETAIL", .values = detail_scales,
 static Live people_view = {.key = "TOTK_PEOPLE_VIEW", .values = people_views, .n = 3};
 
 // TOTK_FIELD_PROMOTION: 0 the game's distances, 1 larger objects earlier, 2 the same with 1.5 times the distances
-static int promote;
-void sv_field_init(int level) { promote = level < 0 ? 0 : level > 2 ? 2 : level; }
+static const float promotion_levels[] = {0, 1, 2};
+static const float people_limits[] = {12, 24, 36, 48};
+static Live field_promotion = {.key = "TOTK_FIELD_PROMOTION", .values = promotion_levels, .n = 3};
+static Live people_shown = {.key = "TOTK_PEOPLE_SHOWN", .values = people_limits, .n = 4};
 
 // ---- distance at which town people and placed Pokemon appear (TOTK_PEOPLE_VIEW)
 // All their components (script, character, Pokemon setup) share one sensor profile that nothing else uses.
@@ -130,7 +132,9 @@ static float field_shift(RtMemoryInfo *region, uint64_t component, uint64_t scen
     *outer = 0;
     // The verified caller supplies a live component and scene. Reject unrelated
     // component types before querying any additional guest memory.
-    if (LD64(component) != 0x70044a1f38ull || (!promote && !LD32(component + 0x28))) return 0;
+    if (LD64(component) != 0x70044a1f38ull) return 0;
+    int promote = (int)live_value(&field_promotion);
+    if (!promote && !LD32(component + 0x28)) return 0;
     if (!field_readable(region, component, 0x310) || !field_readable(region, scene, 0x7b4) ||
         LD64(scene) != 0x70044a4b90ull || LD8(scene + 0x750)) return 0;
 
@@ -225,6 +229,7 @@ static int field_wake(uint64_t scene, float distance) {
     float people = people_shift();
     if (people > 0) __atomic_store_n(&people_used, 1, __ATOMIC_RELAXED);
     int check_people = distance < 125 && __atomic_load_n(&people_used, __ATOMIC_RELAXED);
+    int promote = (int)live_value(&field_promotion);
     if ((!promote && !check_people) || !field_readable(&region, scene, 0x7b4) || LD64(scene) != 0x70044a4b90ull ||
         LD8(scene + 0x750)) return 0;
     uint64_t lo = LD64(scene + 0x638), hi = LD64(scene + 0x640);
@@ -365,15 +370,10 @@ static void fix_heap_counter(const RtLoaded *main, uint64_t manager, uint32_t li
 }
 
 static void update_people_shown(const RtLoaded *main, uint64_t frame) {
-    static int wanted;
+    uint32_t wanted = (uint32_t)live_value(&people_shown);
     static uint64_t manager, good_slots;
     static uint32_t original, written;
     static int logged = -1;
-    if (!wanted) {
-        wanted = cfg_int("TOTK_PEOPLE_SHOWN");
-        if (wanted < 12 || wanted % 12) wanted = 12;
-        if (wanted > 48) wanted = 48;
-    }
     if (NPC_MGR_GLOBAL + 8 > main->size || NPC_MGR_VTABLE >= main->size) return;
     uint64_t current_manager = read_ptr(main->base + NPC_MGR_GLOBAL);
     if (!current_manager || read_ptr(current_manager) != main->base + NPC_MGR_VTABLE ||
@@ -388,7 +388,7 @@ static void update_people_shown(const RtLoaded *main, uint64_t frame) {
         manager = current_manager;
         original = written = current;
     }
-    uint32_t target = (uint32_t)wanted > original ? (uint32_t)wanted : original;
+    uint32_t target = wanted > original ? wanted : original;
     if (current != target) {
         mem_thaw(manager + 0xe8, sizeof target);
         memcpy((void *)(uintptr_t)(manager + 0xe8), &target, sizeof target);
@@ -524,7 +524,7 @@ void sv_detail_present(uint64_t frame) {
                "%.2f ms per frame, slowest call %.1f us; scene wake checks %llu (woken %llu), %.2f ms total; %s",
                (unsigned long long)frame, (unsigned long long)c, (unsigned long long)pr, (unsigned long long)ex, ns / 1e6,
                ns / 1e6 / 300, mx / 1e3, (unsigned long long)wc, (unsigned long long)w, wn / 1e6,
-               promote ? "promotion on" : "promotion off");
+               live_value(&field_promotion) > 0 ? "promotion on" : "promotion off");
     }
     const RtLoaded *main = ldr_module(0);
     if (!main) return;

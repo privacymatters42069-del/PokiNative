@@ -43,8 +43,15 @@ uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
 void mem_thaw(uint64_t a, uint64_t n) { assert(a >= test_base && a + n <= test_base + test_size); }
 static double terrain_want = 1, object_want = 1, cliff_want = 1, people_want = 48;
 static unsigned terrain_version;
+static int promotion, shown = 12;
+static void set_promotion(int value) {
+    promotion = value;
+    ++terrain_version;
+}
 unsigned cfg_version(void) { return terrain_version; }
 double cfg_double(const char *name) {
+    if (!strcmp(name, "TOTK_FIELD_PROMOTION")) return promotion;
+    if (!strcmp(name, "TOTK_PEOPLE_SHOWN")) return shown;
     if (!strcmp(name, "TOTK_OBJECT_DETAIL")) return object_want;
     if (!strcmp(name, "TOTK_CLIFF_DETAIL")) return cliff_want;
     if (!strcmp(name, "TOTK_PEOPLE_VIEW")) return people_want;
@@ -168,7 +175,7 @@ static void check_people(uint64_t component, uint64_t scene, float *profile) {
     memcpy(profile, (float[]){47.5f, 49.5f, 67.5f, 69.5f}, sizeof saved);
     ST64(component, 0x70044a2ab0ull);   // a script, not a model
     ST32(component + 0x28, 0);
-    sv_field_init(0);
+    set_promotion(0);
     assert(!sv_field_extra(component, scene, caller, &outer) && !outer && !sv_field_wake(scene, 100));
     people_want = 100, terrain_version++;
     assert(sv_field_extra(component, scene, caller, &outer) == 52.5f && outer == 52.5f);
@@ -219,7 +226,7 @@ static void check_field_bounds(void) {
     float *scale = (float *)(uintptr_t)(scene + 0xc0);
     scale[0] = scale[1] = scale[2] = 1;
     *radius = 50;
-    sv_field_init(0);
+    set_promotion(0);
     assert(inner_only(component, scene, caller) == 50);
     ST32(component + 0x28, 5);
     scale[1] = -1.5f;
@@ -262,7 +269,7 @@ static void check_field_bounds(void) {
     ST64(scene + 0x638, list);
     ST64(scene + 0x640, list + 32);
     ST64(list, component);
-    sv_field_init(1);
+    set_promotion(1);
     ST32(component + 0x28, 0);
     ST64(component + 0x308, 0);
     assert(!sv_field_wake(scene, 500));
@@ -279,9 +286,11 @@ static void check_field_bounds(void) {
         assert(sv_field_extra(component, scene, caller, &outer) == shift[i]);
         assert(outer == shift[i]);
     }
-    sv_field_init(2);
+    set_promotion(2);
     assert(sv_field_extra(component, scene, caller, &outer) == 1.5f * 1100 - 110 + 50);
-    sv_field_init(1);
+    set_promotion(0);
+    assert(sv_field_extra(component, scene, caller, &outer) == 50 && outer == 0);
+    set_promotion(1);
     ST32(component + 0x28, 0);
     ST64(component + 0x308, 0);
     assert(sv_field_wake(scene, 1314));
@@ -297,6 +306,18 @@ static void check_field_bounds(void) {
     check_people(component, scene, profile);
     check_terrain(test_base);
     check_objects(test_base);
+    RtLoaded module = {.base = test_base - NPC_MGR_GLOBAL, .size = NPC_MGR_GLOBAL + 8};
+    uint64_t manager = test_base + 0x1000;
+    ST64(test_base, manager);
+    ST64(manager, module.base + NPC_MGR_VTABLE);
+    ST32(manager + 0xe8, 12);
+    const int limits[] = {12, 48, 24, 12, 13};
+    for (unsigned i = 0; i < sizeof limits / sizeof *limits; i++) {
+        shown = limits[i];
+        ++terrain_version;
+        update_people_shown(&module, i);
+        assert(LD32(manager + 0xe8) == (shown == 13 ? 12 : shown));
+    }
 #ifdef _WIN32
     VirtualFree(guest, 0, MEM_RELEASE);
 #else

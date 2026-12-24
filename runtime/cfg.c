@@ -135,10 +135,10 @@ static const CfgMeta metas[] = {
     {"POPULATION", "switch", "switch|switch2|enhanced|extreme", RESTART},
     {"PEOPLE_DETAIL", "1", "1|2|4|6|8|10", LIVE},
     {"POKEMON_DETAIL", "1", "1|2|4|6|8", LIVE},
-    {"PEOPLE_SHOWN", "12", "12|24|36|48", RESTART},
-    {"FIELD_PROMOTION", "1", "0|1|2", RESTART},
+    {"PEOPLE_SHOWN", "12", "12|24|36|48", LIVE},
+    {"FIELD_PROMOTION", "1", "0|1|2", LIVE},
     {"TERRAIN_DETAIL", "2", "1|1.5|2|2.5|3", LIVE},   // sv_detail.c sv_terrain_base: ground mesh detail distance, times the game's
-    {"OBJECT_DETAIL", "1", "1|1.5|2|2.5|3", LIVE}, {"CLIFF_DETAIL", "1", "1|1.5|2|2.5|3", LIVE},   // sv_detail.c update_objects
+    {"OBJECT_DETAIL", "1.5", "1|1.5|2|2.5|3", LIVE}, {"CLIFF_DETAIL", "2", "1|1.5|2|2.5|3", LIVE},   // sv_detail.c update_objects
     {"PEOPLE_VIEW", "48", "48|70|100", LIVE},   // sv_detail.c: metres at which town people appear
     {"POKEMON_VIEW", "auto", "auto|40|60|100|150", RESTART},   // data_patch.c: metres; auto follows POPULATION
     {"NO_EXCLUSIVES", "0", "0|1", RESTART},   // data_patch.c: both editions' exclusive wild Pokemon spawn

@@ -1358,15 +1358,15 @@ sealed partial class MainWindow : Window
             return index < 0 ? fallback : index;
         }
         var terrainDetail = ChoiceBox(["Original game", "1.5x", "2x (default)", "2.5x", "3x"], "2x (default)");
-        var cliffDetail = ChoiceBox(detailNames, detailNames[0]);
-        var objectDetail = ChoiceBox(detailNames, detailNames[0]);
+        var cliffDetail = ChoiceBox(detailNames, detailNames[2]);
+        var objectDetail = ChoiceBox(detailNames, detailNames[1]);
         var objectView = ChoiceBox(["Original game", "Larger objects earlier (default)", "Even earlier"], "Larger objects earlier (default)");
         var peopleView = ChoiceBox(["Game (48 m)", "70 m", "100 m"], "Game (48 m)");
         var pokemonView = ChoiceBox(["Automatic (40 m, 60 m from switch2 up)", "40 m", "60 m", "100 m", "150 m"],
             "Automatic (40 m, 60 m from switch2 up)");
         terrainDetail.SelectedIndex = Saved(detailLevels, "terrain_detail", 2);
-        cliffDetail.SelectedIndex = Saved(detailLevels, "cliff_detail", 0);
-        objectDetail.SelectedIndex = Saved(detailLevels, "object_detail", 0);
+        cliffDetail.SelectedIndex = Saved(detailLevels, "cliff_detail", 2);
+        objectDetail.SelectedIndex = Saved(detailLevels, "object_detail", 1);
         objectView.SelectedIndex = Saved(objectViewLevels, "field_promotion", 1);
         peopleView.SelectedIndex = Saved(peopleViewLevels, "people_view", 0);
         pokemonView.SelectedIndex = Saved(pokemonViewLevels, "pokemon_view", 0);
@@ -1446,8 +1446,8 @@ sealed partial class MainWindow : Window
             ao.SelectedItem = "0";
             indirectLight.SelectedItem = "0";
             terrainDetail.SelectedIndex = 2;
-            cliffDetail.SelectedIndex = 0;
-            objectDetail.SelectedIndex = 0;
+            cliffDetail.SelectedIndex = 2;
+            objectDetail.SelectedIndex = 1;
             objectView.SelectedIndex = 1;
             peopleView.SelectedIndex = 0;
             pokemonView.SelectedIndex = 0;

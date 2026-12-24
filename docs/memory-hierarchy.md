@@ -42,7 +42,7 @@ This section and the two after it describe PokiNative's settings. How the game i
 
 The Violet 4.0.0 component sensor can have model metadata before the first draw. `runtime/sv_detail.c` reads the model handle at component `+0x308`, the local sphere radius at model `+0x30c`, the scale at scene `+0xc0` and the existing distance offset at scene `+0x7b0`. The extra distance is the scaled radius minus the offset, with a minimum of zero. The largest absolute scale accounts for nonuniform scaling.
 
-Set `field_promotion = 0` under `[display]` in `pokinative.ini` or set `TOTK_FIELD_PROMOTION=0` and restart to disable automatic promotion. The default is `1`; `2` multiplies the base activation distances below by 1.5. Re-lift and rebuild when upgrading from a build without these sensor hooks.
+Change **Object view distance** in F1 → Distance & Detail during play. In `[display]`, `field_promotion = 0` disables automatic promotion, `1` is the default and `2` multiplies the base activation distances below by 1.5. The optional bounds index loads at startup even at `0` so it is available when you enable promotion.
 
 Promotion applies to individual `objects_un_` models using the 110/165/220/275 m profile on the direct sensor path. The scaled radius selects the minimum activation distance before extent compensation:
 
@@ -71,7 +71,7 @@ Software-rendered savestate replays showed broken cliffs at every factor, includ
 
 ## Object, cliff and people distances
 
-These settings are in `[display]` and in F1 under Distance & Detail. All but `pokemon_view` change at once.
+These settings are in `[display]` and in F1 under Distance & Detail. Object view distance and the `people_shown` limit change during play. Only `population` and `pokemon_view` require a restart. Recommended defaults to 2x terrain, 2x cliffs, 1.5x objects and promotion level 1, with original values for people and Pokémon.
 
 - `object_detail` and `cliff_detail` (1, 1.5, 2, 2.5 or 3) multiply the mesh switch distances of the game's `field_graphic` table. Objects are the entry itself and the size classes below 60 m; cliffs and mountains are the three larger classes. They change which mesh is drawn, not when an object appears. Rows that do not hold the game's distances, such as those of a LOD mod, stay as loaded.
 - `people_view` (48, 70 or 100 m) moves the thresholds at which town people and placed Pokémon appear and leave. They share the sensor profile 47.5/49.5/67.5/69.5 m; in the savestate examined, all 168 components with it belonged to them. All four thresholds move together.

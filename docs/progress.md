@@ -1,5 +1,11 @@
 # Progress
 
+## Live object visibility and town population (2026-12-24)
+
+- F1 applies Object view distance and People shown during play. The detail descriptions list the bounding-sphere radius ranges for XXS through XXL.
+- Recommended uses the original people and Pokémon settings. Both launchers and the runtime default to 2x terrain, 2x cliffs and 1.5x objects.
+- The memory test covers raising and lowering both controls and an invalid town limit. Wild population and view distance still apply at file load.
+
 ## Document the game's draw distance and level of detail (2026-12-24)
 
 - New `docs/draw-distance-and-lod.md`: how Violet 4.0.0 decides when objects, people and wild Pokémon appear, which mesh is drawn and how the terrain is divided, with addresses and structure offsets. It describes the game only, without PokiNative's settings. `docs/memory-hierarchy.md` links to it.

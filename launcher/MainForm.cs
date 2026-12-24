@@ -1660,8 +1660,8 @@ partial class MainForm : Form
         UpdateRows();
         Select(overlay, built ? ini.Get("perf_overlay") : null, "off");
         Select(terrainDetail, built ? ini.Get("terrain_detail") : null, "2");
-        Select(cliffDetail, built ? ini.Get("cliff_detail") : null, "1");
-        Select(objectDetail, built ? ini.Get("object_detail") : null, "1");
+        Select(cliffDetail, built ? ini.Get("cliff_detail") : null, "2");
+        Select(objectDetail, built ? ini.Get("object_detail") : null, "1.5");
         Select(objectView, built ? ini.Get("field_promotion") : null, "1");
         Select(peopleView, built ? ini.Get("people_view") : null, "48");
         Select(pokemonView, built ? ini.Get("pokemon_view") : null, "auto");
@@ -1716,8 +1716,8 @@ partial class MainForm : Form
         Select(overlay, "off", "off");
         Select(shadowRes, "0", "0");
         Select(terrainDetail, "2", "2");
-        Select(cliffDetail, "1", "1");
-        Select(objectDetail, "1", "1");
+        Select(cliffDetail, "2", "2");
+        Select(objectDetail, "1.5", "1.5");
         Select(objectView, "1", "1");
         Select(peopleView, "48", "48");
         Select(pokemonView, "auto", "auto");
@@ -1903,8 +1903,8 @@ partial class MainForm : Form
             ini.SetDefault("display", "sharpness", sharpness.Value.ToString(), (int)sharpness.Value != 80);
             ini.SetDefault("display", "perf_overlay", Value(overlay), Value(overlay) != "off");
             ini.SetDefault("display", "terrain_detail", Value(terrainDetail), Value(terrainDetail) != "2");
-            ini.SetDefault("display", "cliff_detail", Value(cliffDetail), Value(cliffDetail) != "1");
-            ini.SetDefault("display", "object_detail", Value(objectDetail), Value(objectDetail) != "1");
+            ini.SetDefault("display", "cliff_detail", Value(cliffDetail), Value(cliffDetail) != "2");
+            ini.SetDefault("display", "object_detail", Value(objectDetail), Value(objectDetail) != "1.5");
             ini.SetDefault("display", "field_promotion", Value(objectView), Value(objectView) != "1");
             ini.SetDefault("display", "people_view", Value(peopleView), Value(peopleView) != "48");
             ini.SetDefault("display", "pokemon_view", Value(pokemonView), Value(pokemonView) != "auto");

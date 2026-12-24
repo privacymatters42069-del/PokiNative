@@ -295,7 +295,6 @@ float sv_bound(uint64_t hash, float radius);
 int shader_census_wanted(void);
 void sv_bounds_init(const char *dir, const char *image, int census, int mods);
 void sv_bounds_save(void);
-void sv_field_init(int level);
 void lod_freeze_present(uint64_t frame);                   // Violet: skip the LOD-selection calls in the throw window
 void data_patch_init(void);                                // PokiNative data_patch.c: from romfs.c init
 void data_patch_read(uint64_t off, void *buf, uint64_t n);  // PokiNative data_patch.c: after each RomFS image read
