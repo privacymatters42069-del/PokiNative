@@ -86,6 +86,7 @@ typedef struct PoolRec {
     uint8_t *smap;                     // its mapping; offsets as in buf (from import_lo)
     uint32_t sgen;                     // gen_lock: every page write stamped up to this generation is in the shadow
     volatile uint8_t stouched;         // on the touched list: the GPU may use it in the submission being recorded
+    uint8_t scached;                   // CPU reads of the mapped shadow are cached
 } PoolRec;
 
 static void mirror_forget(PoolRec *r);   // pool_lock exclusive: off the mirrored list
@@ -963,6 +964,9 @@ static int shadow_pool(VkCtx *c, PoolRec *r, uint64_t addr, uint64_t size) {
         return 0;
     }
     r->smap = info.pMappedData;
+    VkMemoryPropertyFlags props;
+    vmaGetAllocationMemoryProperties(c->vma, r->salloc, &props);
+    r->scached = (props & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0;
     plat_mutex_lock(&gen_lock);
     r->sgen = gen_now;   // the copy below holds every write stamped so far; later stamps are copied again
     plat_mutex_unlock(&gen_lock);
@@ -1066,8 +1070,27 @@ static void shadow_copy(PoolRec *r, uint64_t a, uint64_t b, int i) {
                 shadow_refresh(r, spend[i].lo > a ? spend[i].lo : a, spend[i].hi < b ? spend[i].hi : b, &spend[i]);
             return;
         }
-    memcpy(r->smap + (a - r->import_lo), (const void *)(uintptr_t)a, b - a);
-    s_copied += b - a;
+    // A write stamp can cover pages already mirrored by fence completion. Avoid
+    // rewriting those pages, but never scan uncached mappings for equality.
+    uint8_t *dst = r->smap + (a - r->import_lo);
+    const uint8_t *src = (const uint8_t *)(uintptr_t)a;
+    const size_t page = 1u << GEN_PAGE_SHIFT;
+    size_t n = b - a;
+    if (r->scached) {
+        while (n >= page) {
+            if (memcmp(dst, src, page)) {
+                memcpy(dst, src, page);
+                s_copied += page;
+            }
+            dst += page;
+            src += page;
+            n -= page;
+        }
+    }
+    if (n) {
+        memcpy(dst, src, n);
+        s_copied += n;
+    }
 }
 
 // shadow_lock and gen_lock held: stamps the pool's written pages and copies those newer than its shadow.
