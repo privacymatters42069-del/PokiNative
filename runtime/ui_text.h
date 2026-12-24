@@ -205,6 +205,7 @@ typedef enum {
     // the picture lines: window and game image sizes, presentation scaling, temporal reconstruction, frame limit and presentation
     UI_MENU_OV_WINDOW, UI_MENU_OV_OUTPUT, UI_MENU_OV_SCALING, UI_MENU_OV_RECONSTRUCTION,
     UI_MENU_OV_LIMIT, UI_MENU_OV_PRESENT, UI_MENU_OV_BUILD,
+    UI_MENU_KEYS, UI_MENU_STATE_KEYS, UI_MENU_INPUT_KEYS,
     UI_MENU_OV_FMT_SIZE,      // "%ux%u"
     UI_MENU_OV_FMT_FSR,       // "AMD FSR 1 shader v%s, sharpness %d%%"
     UI_MENU_OV_SCALE_NONE, UI_MENU_OV_SCALE_BILINEAR, UI_MENU_OV_RECONSTRUCTION_NONE,

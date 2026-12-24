@@ -19,6 +19,7 @@
 #include "layout.h"
 #include "nvn_api.h"
 #include "photo.h"
+#include "ui/menu.h"
 #include "platform/platform.h"
 #include "vk.h"
 #include "platform/platform.h"
@@ -389,6 +390,7 @@ void rt_boot(void) {
     ldr_load(rt_config()->exefs);
     data_patch_prompts_prepare();   // pad_prompts: the controller's letters, before the patches and the game's loading
     rt_patches_init();
+    menu_startup_hint(rewind_requested());
     frame_step_init();
     res_init();
     res_shadow_init();

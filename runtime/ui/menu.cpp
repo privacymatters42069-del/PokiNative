@@ -2057,6 +2057,32 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
 static PlatMutex toast_lock = PLAT_MUTEX_INIT;
 static char toast_text[192];
 static uint64_t toast_until;
+static bool startup_pending, startup_savestates;
+
+extern "C" void menu_startup_hint(int savestates) {
+    startup_pending = true;
+    startup_savestates = savestates != 0;
+}
+
+static void show_startup_hint() {
+    const char *key = "F1";
+    const char *recording = "";
+#ifdef _WIN32
+    recording = menu_text(UI_MENU_INPUT_KEYS);
+#else
+    if (input_deck_mode() && input_deck_paddle_available()) key = "L4";
+#endif
+    char keys[192];
+    snprintf(keys, sizeof keys, menu_text(UI_MENU_KEYS), key, startup_savestates ? menu_text(UI_MENU_STATE_KEYS) : "");
+    plat_mutex_lock(&toast_lock);
+    uint64_t now = plat_now_ns();
+    if (now >= toast_until) {
+        snprintf(toast_text, sizeof toast_text, "%s%s", keys, recording);
+        toast_until = now + 4000000000ull;
+        startup_pending = false;
+    }
+    plat_mutex_unlock(&toast_lock);
+}
 
 extern "C" void menu_toast(const char *text) {
     if (!text || !*text) return;
@@ -2150,7 +2176,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, int sample_game_frame, const M
             set_open(1);
             open = true;
         } else if (!g_perf_mode && !text_entry) {
-            if (!toast_live()) return 0;   // a live toast keeps the ImGui frame running (toast_draw below)
+            if (!(startup_pending && sample_game_frame) && !toast_live()) return 0;
         }
     }
     if (g_failed_flag()) {
@@ -2202,6 +2228,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, int sample_game_frame, const M
     }
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
+    if (startup_pending && sample_game_frame && !open && !text_entry) show_startup_hint();
     if (text_entry) {
         perf_draw(t, scale);
         toast_draw(scale);
