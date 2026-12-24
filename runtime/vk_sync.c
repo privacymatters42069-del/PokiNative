@@ -489,7 +489,7 @@ uint64_t vk_sync_submit(const uint64_t *handles, int n) {
     if (defer_mode < 0) defer_init();
     flush_locked(0);   // the previous submission, deferred: the game's writes since it was recorded are in
     w0 = ws_now();
-    vk_mem_dirty_submit();   // TOTK_TRACE=perf: what a mirror would upload before this submit
+    vk_mem_dirty_submit();   // Optional estimate of what a mirror would upload before this submit
     ws_add(&ws_dirty_ns, w0);
     if (w0) plat_inc64(&ws_submits);
     uint64_t fence = __atomic_load_n(&issued, __ATOMIC_ACQUIRE) + 1;

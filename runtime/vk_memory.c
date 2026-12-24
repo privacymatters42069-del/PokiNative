@@ -49,7 +49,7 @@ typedef struct PoolRec {
     VPage *pt;                         // POOL_VIRT: size / 64 KiB entries
     uint64_t npages;
     volatile int32_t used;                // resolved at least once: the GPU may still read it at finalize
-    // TOTK_TRACE=perf dirty census (vk_mem_dirty_submit), replay thread under the submit lock only:
+    // Optional dirty census (vk_mem_dirty_submit), replay thread under the submit lock only:
     uint32_t bound_sub;                // last submit that bound it as a buffer (dirty_sub), 0 never
     uint32_t synced_gen;               // page generation its lazy-mirror count covers; DIRTY_UNSYNCED until scanned
     uint8_t bufbound;                  // ever bound as a vertex, index, uniform, storage or indirect buffer
@@ -529,7 +529,7 @@ static void vram_log(uint64_t frame);
 void vk_mem_census(uint64_t frame) {
     static uint64_t window_start;
     if ((rt_trace & RT_TRACE_PERF) && frame % 600 == 0) vram_log(frame);
-    if ((rt_trace & RT_TRACE_PERF) && !vk_mirror_on) dirty_frame(frame);
+    if (vk_dirty_census_on) dirty_frame(frame);
     // PokiNative: every 1800 frames after the first two (30 s at 60 fps), so a long run shows what changed along the way
     if ((rt_trace & RT_TRACE_PERF) ? frame % 60 == 0 : frame == 600 || (frame && frame % 1800 == 0))
         mirror_log(frame), shadow_log(frame);   // mirror_log also logs the write-watch line
@@ -847,7 +847,7 @@ void vk_mem_snap_stats(uint64_t *checks, uint64_t *calls, uint64_t *untracked) {
     *untracked = __atomic_exchange_n(&n_snap_untracked, 0, __ATOMIC_RELAXED);
 }
 
-// ---------------------------------------------------------------- dirty census (TOTK_TRACE=perf)
+// ---------------------------------------------------------------- dirty census (TOTK_TRACE=perf + TOTK_DIRTY_CENSUS=1)
 // What a device-local mirror of the buffer-bound pools would upload. The replay notes every
 // imported pool it binds as a vertex, index, uniform, storage or indirect buffer (vk_mem_bound_note). At the start of
 // each submit one write-watch query per run of such pools stamps the pages written since with a new generation, in the
@@ -1278,7 +1278,7 @@ static void shadow_log(uint64_t frame) {
 }
 
 void vk_mem_dirty_submit(void) {
-    if (!(rt_trace & RT_TRACE_PERF) || vk_mirror_on) return;   // the mirror's own line replaces the census
+    if (!vk_dirty_census_on) return;
     uint64_t t0 = kern_now_ns();
     uint32_t prev = dirty_sub;   // the submit whose replay noted the bindings
     dirty_sub = prev + 1 ? prev + 1 : 1;
@@ -1426,6 +1426,7 @@ static void dirty_frame(uint64_t frame) {
 enum { MR_BUDGET, MR_UNTRACKED, MR_OVERLAP, MR_ALLOC, MR_N };
 
 int vk_mirror_on;
+int vk_dirty_census_on;
 static int mirror_verify;
 // PokiNative: pools that give up their mirror (TOTK_MIRROR_DEMOTE, default 1), queued by the late sync, done at the next
 // vk_mem_mirror_begin.
@@ -1488,6 +1489,10 @@ static void mirror_mode(int discrete) {
     // The mirror's hot bindings assume r->buf directly aliases guest memory. With shadow storage, those
     // bindings read a second copy that can be stale while newer GPU output is still in the mirror.
     vk_mirror_on = !shadow_on && mode > 0;
+    // Scanning every previously bound pool distorts frame timings. Real mirrors report their own uploads.
+    vk_dirty_census_on = !vk_mirror_on && (rt_trace & RT_TRACE_PERF) && rt_knob("DIRTY_CENSUS", "0");
+    if (rt_trace & RT_TRACE_PERF)
+        rt_log("mem: dirty census %s (TOTK_DIRTY_CENSUS)", vk_dirty_census_on ? "on" : "off");
     mirror_verify = !shadow_on && mode == 2;
     if (shadow_on) {
         rt_log("mem: mode shadow: CPU-visible pools use host-visible copies (VRAM mirrors off)");
