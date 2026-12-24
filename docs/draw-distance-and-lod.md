@@ -10,6 +10,7 @@ Several independent systems produce what a player calls "pop-in":
 |---|---|---|
 | Component sensors | When a placed object, person, sound or script loads, appears and leaves | Four distances per component |
 | Streaming groups | Which sensor distances a list of repeated models gets | S, M, L or XL in the scene data |
+| Combined models (CLOD) | When a distant model gives way to individual pieces | Two distances per group |
 | Mesh detail | Which mesh of a model is drawn | Three distances per size class |
 | Terrain tiles | How finely the ground is divided | One distance per tile level |
 | Generation ranges | Where wild Pokémon and other generated objects are created and removed | A table with nine entries |
@@ -19,7 +20,7 @@ A fence that suddenly appears is a sensor event. A fence that gains posts and wi
 
 ### Scope and evidence
 
-Findings come from the game's code, its data files, one savestate near the gym of the town the files call `t03`, and controlled replays of that savestate. Counts describe that sample, not the whole game. Addresses are relative to the `main` module of Violet 4.0.0 and `+0x..` offsets are in bytes; other versions and Scarlet were not checked. Distances are in the game's units, treated as metres. Statements marked *open* are not settled.
+Findings come from the game's code, its data files and controlled replays near the `t03` gym and a mountain in `04_02`. Counts describe the individual samples. Addresses are relative to the `main` module of Violet 4.0.0 and `+0x..` offsets are in bytes; other versions and Scarlet were not checked. Distances are in the game's units, treated as metres. Statements marked *open* are not settled.
 
 ## When objects appear: component sensors
 
@@ -31,7 +32,7 @@ For most small props the distances are 110 / 165 / 220 / 275 m:
 
 | Order | Example | Meaning |
 |---|---:|---|
-| 1 | 110 | Closer than this: the component becomes active and the object appears |
+| 1 | 110 | Closer than this: the component can activate if its scene allows it |
 | 2 | 165 | Farther than this: the component becomes inactive |
 | 3 | 220 | Closer than this: the model is loaded in advance |
 | 4 | 275 | Farther than this: the component drops its model |
@@ -109,6 +110,25 @@ Repeated models such as vegetation, props and building parts are placed through 
 | `streaming_xl_` | 3,025 / 3,080 | 3,135 / 3,190 | 1 |
 
 The group is separate from the size classes used for mesh detail, and neither model size nor group extent predicts it. A house in group M and the flowers on it in group S share an origin, so the flowers appear about 440 m later. Some models occur in both S and M in different scenes. How the authors chose the group is open. [Appendix A](#appendix-a-models-in-the-m-l-and-xl-groups) lists the models found in the larger groups.
+
+## When a whole group changes shape: combined models (CLOD)
+
+A mountain can look like one object from a distance. Up close, the game draws several separate cliffs in its place. The group has its own reference point and two distances: one for switching to the pieces on approach and one for returning to the combined model on departure. Between them the previous choice persists. These thresholds do not describe a fade.
+
+The mountain replay started 481 m from the centre of `04_02_clod002_far_cliff`. All seven cliff components already held model references. Their sensor profile matched M (550/605/660/715 m), and their bounding spheres spanned mesh classes M and L. The group switched to the pieces at 480 m and back at 500 m. Each piece measures its own sensor distance from a different point, so these numbers cannot be read as a single sequence of camera positions.
+
+| Group in the mountain save | Member activation profile | Approach / departure |
+|---|---:|---:|
+| `04_02_clod002_far_cliff` | 550 m | 480 / 500 m |
+| `c01_both_01_clod002` (cliffs) | 550 m | 350 / 370 m |
+| `c01_both_01_clod005` (buildings) | 550 m | 230 / 240 m |
+| `c01_both_01_clod006` (buildings) | 550 m | 300 / 320 m |
+
+The snapshot contained 205 groups with readable distant models and 37 distance pairs. Of these, 119 used 480/500 m. Member models could be matched in 58 groups: 54 had a 550 m activation profile, two had 1,760 m and two had 325 m. Matching a distance profile does not establish that a scene uses a named streaming list. Whether all four streaming classes participate remains open.
+
+In a controlled replay, increasing cliff activation from 550 to 825 m alone left the ridge largely unchanged. Moving the group's thresholds to 600/620 m exposed the detailed ridge at the starting position. A neighbouring group had no model references for its three pieces. Switching early without checking the pieces risks gaps.
+
+`main+0x20bfd08` compares squared 3D distance from `CLODEntity +0xe0` with `+0x80c` on approach and `+0x808` on departure. The cached member handles start at `+0x8b8`. The callback at `main+0x20c12c8` changes the scene mask at `+0x438` and recomputes the flag at `+0x430` checked by the component sensor. Mesh selection below still applies to the individual models.
 
 ## Which mesh is drawn: mesh detail
 

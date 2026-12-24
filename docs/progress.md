@@ -1,5 +1,12 @@
 # Progress
 
+## Combined model distance (2026-12-24)
+
+- Added a live Combined models (CLOD) group to F1 in `runtime/ui/menu.cpp`, `runtime/ui_text.*` and `runtime/cfg.c`. Both launchers expose the same five choices. Original Game and Recommended keep 1x; Ultra uses 3x.
+- `recomp/gen.py`, `runtime/cpu.h` and `runtime/sv_detail.c` scale the two squared limits only when the group's cached scenes and model references resolve. Streaming, mesh thresholds and the guest's stored group distances stay unchanged. Documented the controls in both launcher guides and `memory-hierarchy.md`, and the 205-group sample in `draw-distance-and-lod.md`.
+- `tests/sv_detail_memory.c`, the Linux build and self-test, both launcher builds, Python compile, launcher and content checks passed. The regenerated chunk changed only at the two comparisons. A 780-present simulated-GPU replay with diagnostic restore support switched the ridge to pieces at 481 m (1.25x), back to the combined model at 552 m (1x), then to pieces again (1.5x). The ordinary build ran 360 presents on another save with 2x, 3x and 1x.
+- Resident references cannot guarantee that every piece is already drawing. Next: check the ridge and a town on Steam Deck while approaching and leaving, watching for gaps and measuring frame time before changing the default. The diagnostic restore changes are outside this build.
+
 ## Live object visibility and town population (2026-12-24)
 
 - F1 applies Object view distance and People shown during play. The detail descriptions list the bounding-sphere radius ranges for XXS through XXL.

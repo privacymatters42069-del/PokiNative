@@ -961,6 +961,7 @@ static void tab_graphics(float scale) {
 // Distance & Detail presets: Original Game, Recommended, Ultra. The row shows Custom when the settings match none.
 static const MenuPresetSetting kDistancePresetSettings[] = {
     {"TOTK_TERRAIN_DETAIL", {"1", "2", "3"}},
+    {"TOTK_CLOD_DETAIL", {"1", "1", "3"}},
     {"TOTK_CLIFF_DETAIL", {"1", "2", "3"}},
     {"TOTK_OBJECT_DETAIL", {"1", "1.5", "3"}},
     {"TOTK_FIELD_PROMOTION", {"0", "1", "2"}},
@@ -1018,6 +1019,11 @@ static void tab_distance(float scale) {
                     UI_MENU_OBJECT_DETAIL_DESC);
     static const UiTextId object_view[] = {UI_MENU_DIST_ORIGINAL, UI_MENU_OBJECT_VIEW_LARGER, UI_MENU_OBJECT_VIEW_FAR};
     opt_choice("TOTK_FIELD_PROMOTION", UI_MENU_OBJECT_VIEW, object_view, 3, UI_MENU_OBJECT_VIEW_DESC);
+
+    opt_group(UI_MENU_GROUP_CLOD);
+    static const char *const clod_values[] = {"1", "1.25", "1.5", "2", "3"};
+    const char *clod_names[] = {menu_text(UI_MENU_DIST_ORIGINAL), "1.25x", "1.5x", "2x", "3x"};
+    opt_choice_list("TOTK_CLOD_DETAIL", UI_MENU_CLOD_DETAIL, clod_values, clod_names, 5, UI_MENU_CLOD_DETAIL_DESC);
 
     opt_group(UI_MENU_GROUP_PEOPLE);
     static const char *const shown_values[] = {"12", "24", "36", "48"};

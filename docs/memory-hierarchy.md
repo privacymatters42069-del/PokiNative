@@ -61,6 +61,12 @@ Setup's shader census writes `field-bounds.bin` next to `romfs-index.bin`. The r
 
 With promotion disabled, for smaller objects and for the three larger profiles, only the inner thresholds get extent compensation from loaded metadata. Corrections that would reach the outer thresholds are skipped in this mode.
 
+## Combined model distance (CLOD)
+
+In F1 → Distance & Detail → Combined models, **Group detail distance** (`clod_detail` in `[display]`) scales both switching distances of each group by 1, 1.25, 1.5, 2 or 3. Original Game and Recommended use 1; Ultra uses 3. Changes take effect during play. The game retains its previous choice between the two thresholds.
+
+`sv_clod_limit` adjusts the squared comparison in `recomp/gen.py` without writing to the group. It checks member handles and resident model references only where the result could change. Missing or unresolved members leave the game's threshold intact. Individual streaming and mesh distances still apply, so the selected factor is an upper bound. See [the mountain replay](draw-distance-and-lod.md#when-a-whole-group-changes-shape-combined-models-clod).
+
 ## Terrain detail distance
 
 The ground is a quadtree of tiles, 500 m at the coarsest level. A tile splits into four while the camera is closer than the distance for its level. The terrain object (vtable main+0x449d098) holds these distances as a float table at `+0xb8`, coarsest first (994.4, 464.0, 198.9, 66.3, 0), and a base distance (25) at `+0xf0` that is added to each entry. The terrain update main+0xc4fbc0 stores the base every frame. The split test main+0x208b038 and the tile walk main+0xb7ae24, which writes the tile list for the GPU, both read the same two fields.

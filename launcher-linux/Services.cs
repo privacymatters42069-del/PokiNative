@@ -535,7 +535,7 @@ static class Install
         string outputRes = "1920x1080", string runAhead = "1", bool replayAsync = false,
         bool fsr3 = false, bool fsr3Window = false, bool fsr3FrameGen = false, bool staticColor = false,
         string terrainDetail = "2", string cliffDetail = "2", string objectDetail = "1.5", string objectView = "1",
-        string peopleView = "48", string pokemonView = "auto")
+        string peopleView = "48", string pokemonView = "auto", string clodDetail = "1")
     {
         if (!File.Exists(Game(root))) throw new IOException("Select or create a Linux game installation first.");
         if (GameRunning) throw new IOException("Close the game before saving settings.");
@@ -579,6 +579,7 @@ static class Install
         ini.SetDefault("display", "perf_overlay", overlay, overlay != "off");
         ini.SetDefault("display", "shadow_res", shadow, shadow != "0");
         ini.SetDefault("display", "terrain_detail", terrainDetail, terrainDetail != "2");
+        ini.SetDefault("display", "clod_detail", clodDetail, clodDetail != "1");
         ini.SetDefault("display", "cliff_detail", cliffDetail, cliffDetail != "2");
         ini.SetDefault("display", "object_detail", objectDetail, objectDetail != "1.5");
         ini.SetDefault("display", "field_promotion", objectView, objectView != "1");

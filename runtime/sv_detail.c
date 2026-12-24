@@ -253,6 +253,49 @@ static int field_wake(uint64_t scene, float distance) {
     return 0;
 }
 
+// A combined model can cover several scenes. Extend the switch only while every
+// cached handle still identifies its scene and each scene has a resident model.
+static int clod_scene_ready(RtMemoryInfo *region, uint64_t scene) {
+    if (!field_readable(region, scene, 0x648) || LD64(scene) != 0x70044a4b90ull) return 0;
+    uint64_t lo = LD64(scene + 0x638), hi = LD64(scene + 0x640);
+    if (hi <= lo || hi - lo > 32768 || (hi - lo) % 32 || !field_readable(region, lo, hi - lo)) return 0;
+    int found = 0;
+    for (uint64_t p = lo; p < hi; p += 32) {
+        uint64_t component = LD64(p);
+        if (!field_readable(region, component, 8)) return 0;
+        if (LD64(component) != 0x70044a1f38ull) continue;
+        if (!field_readable(region, component, 0x310)) return 0;
+        unsigned state = LD32(component + 0x28);
+        uint64_t model = LD64(component + 0x308);
+        if ((state != 2 && state != 5) || !field_readable(region, model, 8) || LD64(model) != 0x70044d1c88ull)
+            return 0;
+        found = 1;
+    }
+    return found;
+}
+
+float sv_clod_limit(uint64_t group, float limit_sq, float distance_sq) {
+    static const float scales[] = {1, 1.25f, 1.5f, 2, 3};
+    static Live detail = {.key = "TOTK_CLOD_DETAIL", .values = scales, .n = 5};
+    float scale = live_value(&detail);
+    if (scale == 1 || !(limit_sq > 0) || distance_sq < limit_sq) return limit_sq;
+    float extended = limit_sq * scale * scale;
+    // Outside the band where the comparison could change, avoid walking the group.
+    if (!isfinite(extended) || distance_sq > extended) return limit_sq;
+    RtMemoryInfo region = {0};
+    if (!field_readable(&region, group, 0x8c8) || LD64(group) != 0x70044a2ed8ull) return limit_sq;
+    uint64_t lo = LD64(group + 0x8b8), hi = LD64(group + 0x8c0);
+    uint64_t first = LD64(group + 0x880), end = LD64(group + 0x888);
+    if (hi <= lo || hi - lo > 32768 || (hi - lo) % 16 || end <= first ||
+        end - first != (hi - lo) / 16 * 40 || !field_readable(&region, lo, hi - lo)) return limit_sq;
+    for (uint64_t p = lo; p < hi; p += 16) {
+        uint64_t handle = LD64(p);
+        if (!field_readable(&region, handle, 24) || LD64(handle) != LD64(p + 8) ||
+            !clod_scene_ready(&region, LD64(handle + 16) - 0x28)) return limit_sq;
+    }
+    return extended;
+}
+
 // ---- ground mesh detail distance (TOTK_TERRAIN_DETAIL)
 // Called by the lifted terrain update (recomp/gen.py TERRAIN_BASE) with the terrain object and the base distance it is
 // about to store at +0xf0. The split test and the tile walk both use base + table[level], so the table and the base

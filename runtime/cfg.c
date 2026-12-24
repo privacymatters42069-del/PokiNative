@@ -34,7 +34,7 @@ static int settings_log_ready;
 // logged as unknown. A new variable goes here too, or its ini key logs a harmless "unknown key" line.
 static const char *const known[] = {
     "PROCESS_PRIORITY", "LOCK_SPIN_US", "HIDE_CONSOLE", "SKIP_MESH", "CAMERA_TRACE",
-    "LIGHTING_HALF", "SHADOW_SOFT", "FIELD_PROMOTION", "TERRAIN_DETAIL", "OBJECT_DETAIL", "CLIFF_DETAIL", "PEOPLE_VIEW", "POKEMON_VIEW",
+    "LIGHTING_HALF", "SHADOW_SOFT", "FIELD_PROMOTION", "TERRAIN_DETAIL", "OBJECT_DETAIL", "CLIFF_DETAIL", "CLOD_DETAIL", "PEOPLE_VIEW", "POKEMON_VIEW",
     "AB", "ACQUIRE_AHEAD", "AO", "INDIRECT_LIGHT", "CAM_PROBE", "SHADOW_PROBE", "LIGHTING_TIME", "SHADOW_RES", "RES_PROBE", "DLAA", "DLAA_AT", "DLAA_DEPTH_INV", "DLAA_JITTER_BIAS", "DLAA_JX", "DLAA_JY", "DLAA_PRESET",     "FSR2", "FSR2_OUT", "FSR3", "FSR3_FG", "FSR3_OUT", "CAMERA_INVERT_X", "CAMERA_INVERT_Y", "SHADER_CENSUS", "STICK_SWAP", "DLSS_CONVERT", "DLSS_DEBUG", "FRAMEGEN", "FRAMEGEN_FEATURES", "FRAMEGEN_MODE", "FRAMEGEN_OBS", "FRAMEGEN_VERBOSE", "DLSS_HUD_DIFF", "DLSS_OUT", "APP_POOL", "ASPECT", "ASPECT_PATCH", "ASSUME_FOCUS", "ASTC", "ASTC_BC", "ASTC_TIME", "ASYNC_PREEMPT", "AUDIO", "AUDIO_DRIVER", "AUDIO_OFF", "AUDIO_PREFILL_MS",
     "BACKGROUND_WINDOW", "BIND_A", "BIND_B", "BIND_DOWN", "BIND_L", "BIND_LCLICK", "BIND_LEFT", "BIND_LSTICK_DOWN", "BIND_LSTICK_LEFT",
     "BIND_LSTICK_RIGHT", "BIND_LSTICK_UP", "BIND_MINUS",
@@ -71,6 +71,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"COLOR_BRIGHTNESS", "display"}, {"COLOR_CONTRAST", "display"}, {"COLOR_SATURATION", "display"},
     {"COLOR_GAMMA", "display"},
     {"FIELD_PROMOTION", "display"}, {"TERRAIN_DETAIL", "display"}, {"OBJECT_DETAIL", "display"}, {"CLIFF_DETAIL", "display"},
+    {"CLOD_DETAIL", "display"},
     {"PEOPLE_VIEW", "display"}, {"POKEMON_VIEW", "display"},
     {"DEVICE_PROFILE", "display"}, {"ASSUME_FOCUS", "display"}, {"POPULATION", "display"}, {"PEOPLE_DETAIL", "display"}, {"POKEMON_DETAIL", "display"}, {"PEOPLE_SHOWN", "display"}, {"NO_EXCLUSIVES", "display"}, {"NO_TRADE_EVO", "display"}, {"OPERATION_MODE", "display"}, {"LUA_PRELUDE", "compatibility"}, {"MOD_PACK", "compatibility"},
     {"MENU_LANG", "language"}, {"LANG", "language"},
@@ -139,6 +140,7 @@ static const CfgMeta metas[] = {
     {"FIELD_PROMOTION", "1", "0|1|2", LIVE},
     {"TERRAIN_DETAIL", "2", "1|1.5|2|2.5|3", LIVE},   // sv_detail.c sv_terrain_base: ground mesh detail distance, times the game's
     {"OBJECT_DETAIL", "1.5", "1|1.5|2|2.5|3", LIVE}, {"CLIFF_DETAIL", "2", "1|1.5|2|2.5|3", LIVE},   // sv_detail.c update_objects
+    {"CLOD_DETAIL", "1", "1|1.25|1.5|2|3", LIVE},
     {"PEOPLE_VIEW", "48", "48|70|100", LIVE},   // sv_detail.c: metres at which town people appear
     {"POKEMON_VIEW", "auto", "auto|40|60|100|150", RESTART},   // data_patch.c: metres; auto follows POPULATION
     {"NO_EXCLUSIVES", "0", "0|1", RESTART},   // data_patch.c: both editions' exclusive wild Pokemon spawn

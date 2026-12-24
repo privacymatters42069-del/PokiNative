@@ -1358,6 +1358,9 @@ sealed partial class MainWindow : Window
             return index < 0 ? fallback : index;
         }
         var terrainDetail = ChoiceBox(["Original game", "1.5x", "2x (default)", "2.5x", "3x"], "2x (default)");
+        string[] clodLevels = ["1", "1.25", "1.5", "2", "3"];
+        var clodDetail = ChoiceBox(["Original game", "1.25x", "1.5x", "2x", "3x"], "Original game");
+        clodDetail.SelectedIndex = Saved(clodLevels, "clod_detail", 0);
         var cliffDetail = ChoiceBox(detailNames, detailNames[2]);
         var objectDetail = ChoiceBox(detailNames, detailNames[1]);
         var objectView = ChoiceBox(["Original game", "Larger objects earlier (default)", "Even earlier"], "Larger objects earlier (default)");
@@ -1446,6 +1449,7 @@ sealed partial class MainWindow : Window
             ao.SelectedItem = "0";
             indirectLight.SelectedItem = "0";
             terrainDetail.SelectedIndex = 2;
+            clodDetail.SelectedIndex = 0;
             cliffDetail.SelectedIndex = 2;
             objectDetail.SelectedIndex = 1;
             objectView.SelectedIndex = 1;
@@ -1507,6 +1511,7 @@ sealed partial class MainWindow : Window
                     fsr3.IsChecked == true, fsr3Window.IsChecked == true,
                     fsr3FrameGen: fsr3FrameGen.SelectedIndex == 1, staticColor: staticColor.IsChecked == true,
                     terrainDetail: detailLevels[terrainDetail.SelectedIndex], cliffDetail: detailLevels[cliffDetail.SelectedIndex],
+                    clodDetail: clodLevels[clodDetail.SelectedIndex],
                     objectDetail: detailLevels[objectDetail.SelectedIndex], objectView: objectViewLevels[objectView.SelectedIndex],
                     peopleView: peopleViewLevels[peopleView.SelectedIndex], pokemonView: pokemonViewLevels[pokemonView.SelectedIndex]);
             state.Colour = (string)colour.SelectedItem!;
@@ -1546,6 +1551,7 @@ sealed partial class MainWindow : Window
             Text("Indirect light (0 = off; 1-3 quality)", 14), indirectLight,
             Text("Screen-space GPU effects; the game's memory pools stay unchanged.", 13, "#B9AECF"),
             Text("Terrain detail distance", 14), terrainDetail, Text("Cliff and mountain detail distance", 14), cliffDetail,
+            Text("Combined model distance (CLOD)", 14), clodDetail,
             Text("Object detail distance", 14), objectDetail, Text("Object view distance", 14), objectView,
             Text("Wild Pokémon", 14), population,
             Text("Town people shown", 14), peopleShown,

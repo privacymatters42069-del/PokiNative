@@ -41,7 +41,7 @@ uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
     return 0;
 }
 void mem_thaw(uint64_t a, uint64_t n) { assert(a >= test_base && a + n <= test_base + test_size); }
-static double terrain_want = 1, object_want = 1, cliff_want = 1, people_want = 48;
+static double terrain_want = 1, object_want = 1, cliff_want = 1, clod_want = 1, people_want = 48;
 static unsigned terrain_version;
 static int promotion, shown = 12;
 static void set_promotion(int value) {
@@ -50,6 +50,7 @@ static void set_promotion(int value) {
 }
 unsigned cfg_version(void) { return terrain_version; }
 double cfg_double(const char *name) {
+    if (!strcmp(name, "TOTK_CLOD_DETAIL")) return clod_want;
     if (!strcmp(name, "TOTK_FIELD_PROMOTION")) return promotion;
     if (!strcmp(name, "TOTK_PEOPLE_SHOWN")) return shown;
     if (!strcmp(name, "TOTK_OBJECT_DETAIL")) return object_want;
@@ -193,8 +194,40 @@ static void check_people(uint64_t component, uint64_t scene, float *profile) {
     ST64(component, 0x70044a1f38ull);
 }
 
+static void check_clod(uint64_t component, uint64_t scene) {
+    uint64_t group = test_base + 0x3000, handles = group + 0xa00, handle = handles + 64, list = handle + 64;
+    ST64(group, 0x70044a2ed8ull);
+    ST64(group + 0x880, group + 0xb00);
+    ST64(group + 0x888, group + 0xb00 + 40);
+    ST64(group + 0x8b8, handles);
+    ST64(group + 0x8c0, handles + 16);
+    ST64(handles, handle);
+    ST64(handles + 8, 17);
+    ST64(handle, 17);
+    ST64(handle + 16, scene + 40);
+    ST64(scene + 0x638, list);
+    ST64(scene + 0x640, list + 32);
+    ST64(list, component);
+    assert(sv_clod_limit(group, 480*480, 481*481) == 480*480);
+    clod_want = 1.25;
+    ++terrain_version;
+    assert(sv_clod_limit(group, 480*480, 481*481) == 600*600);
+    assert(sv_clod_limit(group, 500*500, 610*610) == 625*625);
+    ST32(component + 0x28, 1);
+    assert(sv_clod_limit(group, 480*480, 481*481) == 480*480);
+    ST32(component + 0x28, 2);
+    ST64(handle, 18);
+    assert(sv_clod_limit(group, 480*480, 481*481) == 480*480);
+    ST64(handle, 17);
+    clod_want = 1;
+    ++terrain_version;
+    assert(sv_clod_limit(group, 500*500, 610*610) == 500*500);
+    ST64(scene + 0x638, 0);
+    ST64(scene + 0x640, 0);
+}
+
 static void check_field_bounds(void) {
-    test_size = 0x3000;
+    test_size = 0x4000;
 #ifdef _WIN32
     void *guest = VirtualAlloc((void *)(uintptr_t)0x400000000ull, test_size,
                                MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
@@ -221,6 +254,7 @@ static void check_field_bounds(void) {
     ST64(scene, 0x70044a4b90ull);
     ST64(scene + 0x370, (uintptr_t)root);
     ST64(model, 0x70044d1c88ull);
+    check_clod(component, scene);
     float *radius = (float *)(uintptr_t)(model + 0x30c);
     float *offset = (float *)(uintptr_t)(scene + 0x7b0);
     float *scale = (float *)(uintptr_t)(scene + 0xc0);
