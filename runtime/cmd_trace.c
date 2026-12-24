@@ -546,8 +546,10 @@ static int anim_dump_n;
 static uint64_t cmd_rd64_guarded(uint64_t a) {
     uint64_t v = 0;
     RtMemoryInfo info;
-    if (!a || a >= RT_ADDRESS_LIMIT || mem_query(a, &info)) return 0;
-    if (a - info.base <= info.size - sizeof v && (info.perm & 1u))
+    // The throw hook reads thousands of pointers. Even an unaligned word spans
+    // at most two pages, so it never needs the full alias allocation's bounds.
+    if (!a || a > RT_ADDRESS_LIMIT - sizeof v || mem_query_local(a, &info)) return 0;
+    if (a >= info.base && info.size >= sizeof v && a - info.base <= info.size - sizeof v && (info.perm & 1u))
         memcpy(&v, (const void *)(uintptr_t)a, sizeof v);
     return v;
 }
