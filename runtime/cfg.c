@@ -162,7 +162,7 @@ static const CfgMeta metas[] = {
     {"AUDIO_DRIVER", "", NULL, RESTART},
 #endif
     {"MOTION", "1", "0|1", LIVE}, {"RUMBLE_STRENGTH", "130", "0..300", LIVE}, {"RUMBLE_CURVE", "0.6", "0.2..1.5", LIVE},
-    {"SAVE_SLOTS", "0", "0|1", RESTART},     // fs_host.c: up to 8 save slots, the Saves page (F1 menu)
+    {"SAVE_SLOTS", "1", "0|1", RESTART},     // fs_host.c: up to 8 save slots, the Saves page (F1 menu)
     {"RUMBLE_TRIGGERS", "0", "0|1", LIVE}, {"PAD_LAYOUT", "auto", "auto|nintendo|xbox|xbox_prompts", LIVE},
     {"PAD_PROMPTS", "nintendo", "nintendo|auto|xbox", RESTART},   // data_patch.c: chosen at boot
     {"STICK_DEADZONE", "8", "0..50", LIVE}, {"MOUSE_CAPTURE", "1", "0|1", RESTART}, {"MOUSE_SENS", "1", "0..10", LIVE},

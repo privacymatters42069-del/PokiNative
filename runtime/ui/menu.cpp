@@ -565,7 +565,7 @@ extern "C" void menu_vk_release(void) {
 // TOTK_MENU_TEST_SET=<frame>:<key>=<value>[,<key>=<value>...][;<frame>:...]: cfg_set of each key (TOTK_ prefix
 // optional) at that presented frame; changes live settings with no input, menu open or not. totk.ini is written only by
 // the pseudo-key SAVE=1 (cfg_save, as a row change does; a failed write shows the menu's save note).
-enum { TAB_GRAPHICS, TAB_DISTANCE, TAB_SETTINGS, TAB_CONTROLS, TAB_ADVANCED, TAB_DEVELOPER, TAB_LOGS, TAB_COUNT };
+enum { TAB_GRAPHICS, TAB_DISTANCE, TAB_SETTINGS, TAB_CONTROLS, TAB_ADVANCED, TAB_DEVELOPER, TAB_LOGS, TAB_SAVES, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
 static struct {
@@ -1350,7 +1350,7 @@ static void tab_logs(float scale) {
 }
 
 static const UiTextId kTabNames[TAB_COUNT] = {UI_MENU_TAB_SCREEN, UI_MENU_TAB_DISTANCE, UI_MENU_TAB_GAME, UI_MENU_TAB_CONTROLS,
-                                              UI_MENU_TAB_ADVANCED, UI_MENU_TAB_DEVELOPER, UI_MENU_TAB_LOGS};
+                                              UI_MENU_TAB_ADVANCED, UI_MENU_TAB_DEVELOPER, UI_MENU_TAB_LOGS, UI_SAVES_OPEN};
 static int g_tab;               // the tab shown
 static int g_tab_request = -1;  // select this tab at the next layout; -1 none
 static std::atomic<int> g_tab_wanted{-1};   // menu_open_controls, from another thread
@@ -1363,7 +1363,8 @@ extern "C" void menu_open_controls(void) {
 }
 extern "C" void menu_open_saves(void) {
     if (g_failed_flag() || !fs_slots_enabled()) return;
-    g_saves_view.store(1);
+    if (g_locked.load()) g_saves_view.store(1);
+    else g_tab_wanted.store(TAB_SAVES);
     set_open(1);
 }
 static int g_focus_page = -1;   // this tab's first row takes the cursor once it is shown; -1 none
@@ -1487,7 +1488,7 @@ static void layout_controls(uint32_t w, uint32_t h, float scale) {
 // ---- the Saves page (TOTK_SAVE_SLOTS=1, fs_host.c "save slots"): the eight slots in the look of the Controls page.
 // A row opens its actions: load it or start a new game there (both restart the game), copy the last save there, name
 // it. L / R go back to the Controls page, B closes the menu ("Continue" with the slot in use).
-enum { SA_NONE, SA_LOAD, SA_NEW, SA_COPY };
+enum { SA_NONE, SA_LOAD, SA_NEW, SA_COPY, SA_DELETE, SA_RESTORE };
 static int g_slot_sel = -1;    // the slot whose actions are open
 static int g_slot_ask;         // SA_*: the action waiting for its confirmation
 static char g_slot_msg[160];   // the last copy's result, under the list
@@ -1503,7 +1504,8 @@ static void slot_label(int n, const FsSlotInfo *s, char *out, size_t cap) {
 static void slot_detail(const FsSlotInfo *s, char *out, size_t cap) {
     *out = 0;
     if (!s->used) {
-        snprintf(out, cap, "%s", menu_text(UI_SAVES_EMPTY));
+        snprintf(out, cap, "%s", menu_text(s->restorable ? UI_SAVES_AVAILABLE : UI_SAVES_EMPTY));
+        if (s->active) snprintf(out + strlen(out), cap - strlen(out), ",  %s", menu_text(UI_SAVES_CURRENT));
         return;
     }
     char when[64] = "";
@@ -1523,6 +1525,7 @@ static void slot_detail(const FsSlotInfo *s, char *out, size_t cap) {
     }
 }
 
+static void save_rows(float scale, bool standalone);
 static void layout_saves(uint32_t w, uint32_t h, float scale) {
     const float bar = floorf(84 * scale), foot = floorf(72 * scale), fw = (float)w, fh = (float)h;
     const ImU32 purple = menu_edition() == MENU_EDITION_SCARLET ? IM_COL32(255, 128, 111, 255)
@@ -1565,6 +1568,18 @@ static void layout_saves(uint32_t w, uint32_t h, float scale) {
         dl->AddText(ImVec2(fw - 64 * scale - ImGui::CalcTextSize(hint).x, (bar - fs) * 0.5f), white, hint);
     }
     ImGui::SetCursorPosY(bar + 24 * scale);
+    save_rows(scale, true);
+    ImGui::End();
+    ImGui::PopStyleColor(9);
+    ImGui::PopStyleVar(2);
+}
+
+static void save_rows(float scale, bool standalone) {
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    ImFont *font = ImGui::GetFont();
+    float fs = ImGui::GetFontSize();
+    const ImU32 white = ImGui::GetColorU32(ImGuiCol_Text);
+    const ImU32 yellow = ImGui::GetColorU32(menu_accent());
     ImGui::TextWrapped("%s", menu_text(UI_SAVES_HINT));
     ImGui::Spacing();
 
@@ -1580,7 +1595,7 @@ static void layout_saves(uint32_t w, uint32_t h, float scale) {
         for (int n = 1; n <= FS_SLOTS; n++) fs_slot_info(n, &slots[n]);
         slots_read_ns = now, slots_stamp = stamp;
     }
-    float row_h = fs * 2.2f;
+    float row_h = fs * (standalone ? 2.2f : 1.65f);
     for (int n = 1; n <= FS_SLOTS; n++) {
         char label[128], detail[128], id[16];
         slot_label(n, &slots[n], label, sizeof label);
@@ -1590,6 +1605,7 @@ static void layout_saves(uint32_t w, uint32_t h, float scale) {
         float avail = ImGui::GetContentRegionAvail().x;
         if (ImGui::Selectable(id, n == active, 0, ImVec2(0, row_h))) {
             g_slot_sel = n;
+            *g_slot_msg = 0;
             g_slot_ask = SA_NONE;
             snprintf(g_slot_edit, sizeof g_slot_edit, "%s", slots[n].name);
             ImGui::OpenPopup("##slot_actions");
@@ -1601,13 +1617,16 @@ static void layout_saves(uint32_t w, uint32_t h, float scale) {
             focus_row = false;
         }
         float ty = at.y + (row_h - fs) * 0.5f;
+        float right = at.x + avail - ImGui::CalcTextSize(detail).x - 16 * scale;
+        dl->PushClipRect(at, ImVec2(right - 8 * scale, at.y + row_h), true);
         dl->AddText(ImVec2(at.x + 16 * scale, ty), slots[n].used ? white : IM_COL32(170, 170, 200, 255), label);
-        dl->AddText(ImVec2(at.x + avail - ImGui::CalcTextSize(detail).x - 16 * scale, ty),
+        dl->PopClipRect();
+        dl->AddText(ImVec2(right, ty),
                     slots[n].active ? yellow : IM_COL32(200, 200, 225, 255), detail);
     }
     if (*g_slot_msg) {
         ImGui::Spacing();
-        ImGui::TextColored(menu_accent(), "%s", g_slot_msg);
+        ImGui::TextWrapped("%s", g_slot_msg);
     }
 
     // a slot's actions, then the confirmation of the one chosen
@@ -1620,7 +1639,7 @@ static void layout_saves(uint32_t w, uint32_t h, float scale) {
         char name[128];
         slot_label(n, s, name, sizeof name);
         const ImGuiStyle &st = ImGui::GetStyle();
-        float bw = fs * 18;
+        float bw = fs * 22;
         bool close = false;
         static int ask_seen = SA_NONE;   // the confirmation just replaced the actions: Cancel takes the cursor
         if (g_slot_ask == SA_NONE) {
@@ -1634,28 +1653,40 @@ static void layout_saves(uint32_t w, uint32_t h, float scale) {
                 first = false;
                 return hit;
             };
+            if (s->active && button(menu_text(UI_MENU_CONTINUE))) { close = true; set_open(0); }
             if (s->used && !s->active && button(menu_text(UI_SAVES_LOAD))) g_slot_ask = SA_LOAD;
             if (!s->used && button(menu_text(UI_SAVES_NEW_GAME))) g_slot_ask = SA_NEW;
+            if (s->restorable && button(menu_text(UI_SAVES_RESTORE))) g_slot_ask = SA_RESTORE;
             if (!s->active && slots[active].used && button(menu_text(UI_SAVES_COPY))) g_slot_ask = SA_COPY;
             ImGui::Spacing();
             ImGui::SetNextItemWidth(bw - ImGui::CalcTextSize(menu_text(UI_SAVES_RENAME)).x - st.ItemInnerSpacing.x);
             ImGui::InputText(menu_text(UI_SAVES_RENAME), g_slot_edit, sizeof g_slot_edit);
-            if (ImGui::IsItemDeactivatedAfterEdit()) fs_slot_rename(n, g_slot_edit);
+            if (ImGui::IsItemDeactivatedAfterEdit()) {
+                if (fs_slot_rename(n, g_slot_edit)) snprintf(g_slot_msg, sizeof g_slot_msg, "%s", menu_text(UI_SAVES_FAILED));
+                slots_read_ns = 0;
+            }
             ImGui::Spacing();
+            if (s->used && button(menu_text(UI_SAVES_DELETE))) g_slot_ask = SA_DELETE;
             if (button(menu_text(UI_SAVES_CANCEL))) close = true;
         } else {
             char q[320];
             UiTextId ask = g_slot_ask == SA_LOAD ? UI_SAVES_LOAD_CONFIRM
+                         : g_slot_ask == SA_DELETE ? UI_SAVES_DELETE_CONFIRM
+                         : g_slot_ask == SA_RESTORE ? UI_SAVES_RESTORE_CONFIRM
                          : g_slot_ask == SA_NEW  ? UI_SAVES_NEW_CONFIRM
                          : s->used               ? UI_SAVES_COPY_OVER
                                                  : UI_SAVES_COPY_CONFIRM;
             snprintf(q, sizeof q, menu_text(ask), name);
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + bw * 1.6f);
             ImGui::TextUnformatted(q);
+            if (s->active && (g_slot_ask == SA_DELETE || g_slot_ask == SA_RESTORE))
+                ImGui::TextUnformatted(menu_text(UI_SAVES_RESTART));
             ImGui::PopTextWrapPos();
             ImGui::Spacing();
             const char *no = menu_text(UI_MENU_RESET_NO);
             const char *yes = g_slot_ask == SA_LOAD ? menu_text(UI_SAVES_LOAD)
+                            : g_slot_ask == SA_DELETE ? menu_text(UI_SAVES_DELETE)
+                            : g_slot_ask == SA_RESTORE ? menu_text(UI_SAVES_RESTORE)
                             : g_slot_ask == SA_NEW  ? menu_text(UI_SAVES_NEW_GAME)
                                                     : menu_text(UI_SAVES_COPY);
             float cw = fmaxf(ImGui::CalcTextSize(yes).x, ImGui::CalcTextSize(no).x) + st.FramePadding.x * 4;
@@ -1667,7 +1698,17 @@ static void layout_saves(uint32_t w, uint32_t h, float scale) {
             }
             ImGui::SameLine();
             if (ImGui::Button(yes, ImVec2(cw, 0))) {
-                if (g_slot_ask == SA_COPY) {
+                slots_read_ns = 0;
+                FsSlotInfo current;
+                if (!fs_slot_info(n, &current) || current.used != s->used ||
+                    (g_slot_ask == SA_NEW && current.used)) {
+                    snprintf(g_slot_msg, sizeof g_slot_msg, "%s", menu_text(UI_SAVES_FAILED));
+                } else if (g_slot_ask == SA_DELETE || g_slot_ask == SA_RESTORE) {
+                    bool restore = g_slot_ask == SA_RESTORE;
+                    if (fs_slot_archive(n, restore)) snprintf(g_slot_msg, sizeof g_slot_msg, "%s", menu_text(UI_SAVES_FAILED));
+                    else if (s->active) gfx_window_request_close();
+                    else snprintf(g_slot_msg, sizeof g_slot_msg, "%s", menu_text(restore ? UI_SAVES_RESTORED : UI_SAVES_DELETED));
+                } else if (g_slot_ask == SA_COPY) {
                     if (fs_slot_copy(n) == 0) snprintf(g_slot_msg, sizeof g_slot_msg, menu_text(UI_SAVES_COPIED), name);
                     else snprintf(g_slot_msg, sizeof g_slot_msg, "%s", menu_text(UI_SAVES_COPY_FAILED));
                 } else if (fs_slot_switch(n) == 0) {
@@ -1686,6 +1727,12 @@ static void layout_saves(uint32_t w, uint32_t h, float scale) {
         ImGui::EndPopup();
     }
 
+    if (!standalone) {
+        g_modal = modal;
+        return;
+    }
+    float fw = ImGui::GetWindowWidth(), fh = ImGui::GetWindowHeight(), foot = floorf(72 * scale);
+    const ImU32 purple = ImGui::GetColorU32(ImGuiCol_WindowBg);
     // the lower bar: "Continue: Save n" (B) on the right
     char cont[160], cur[128];
     slot_label(active, &slots[active], cur, sizeof cur);
@@ -1708,9 +1755,6 @@ static void layout_saves(uint32_t w, uint32_t h, float scale) {
             g_tab_wanted.store(TAB_CONTROLS);
         }
     }
-    ImGui::End();
-    ImGui::PopStyleColor(9);
-    ImGui::PopStyleVar(2);
 }
 
 // ---- the window: title, tabs (L / R or Q / E switch), the page, and the bottom row with "Continue" and "Quit game".
@@ -1735,14 +1779,15 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
              : ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) || ImGui::IsKeyPressed(ImGuiKey_E, false) ? 1
              : ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) || ImGui::IsKeyPressed(ImGuiKey_Q, false) ? -1
                                                                                                          : 0;
-    if (step) g_tab_request = (g_tab + step + TAB_COUNT) % TAB_COUNT;
+    int tabs = fs_slots_enabled() ? TAB_COUNT : TAB_SAVES;
+    if (step) g_tab_request = (g_tab + step + tabs) % tabs;
     if (int wanted = g_tab_wanted.exchange(-1); wanted >= 0) g_tab_request = wanted;
     if (g_tab_request >= 0) g_focus_page = g_tab_request;   // the new page's first row takes the cursor
 
     const ImGuiStyle &st = ImGui::GetStyle();
     float bottom = ImGui::GetFrameHeight() + st.ItemSpacing.y * 2 + ImGui::GetTextLineHeightWithSpacing();
     if (ImGui::BeginTabBar("##tabs", ImGuiTabBarFlags_NoTabListScrollingButtons)) {
-        for (int k = 0; k < TAB_COUNT; k++) {
+        for (int k = 0; k < tabs; k++) {
             char label[128];
             snprintf(label, sizeof label, "  %s  ###tab%d", menu_text(kTabNames[k]), k);   // the id stays per language
             if (!ImGui::BeginTabItem(label, nullptr, g_tab_request == k ? ImGuiTabItemFlags_SetSelected : 0)) continue;
@@ -1764,6 +1809,11 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
             case TAB_ADVANCED: tab_advanced(scale); break;
             case TAB_DEVELOPER: tab_developer(scale); break;
             case TAB_LOGS: tab_logs(scale); break;
+            case TAB_SAVES:
+                ImGui::BeginChild("##save_rows", ImVec2(0, -bottom), ImGuiChildFlags_NavFlattened);
+                save_rows(scale, false);
+                ImGui::EndChild();
+                break;
             }
             ImGui::EndTabItem();
         }
@@ -1786,7 +1836,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     ImGui::SameLine();
     if (ImGui::Button(quit, ImVec2(bw, 0))) gfx_window_request_close();
     bool was_modal = g_modal || binds_modal();
-    if (g_tab != TAB_ADVANCED) g_modal = false;
+    if (g_tab != TAB_ADVANCED && g_tab != TAB_SAVES) g_modal = false;
     if (!was_modal && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)))
         set_open(0);
     ImGui::End();
@@ -2246,7 +2296,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, int sample_game_frame, const M
         const char *dir = cfg_get("TOTK_MENU_TEST_DIR");
         snprintf(path, sizeof path, "%s/menu-test-%llu-%d.png", dir ? dir : ".", (unsigned long long)frame, g_test.page);
         *shot = path;
-        if (++g_test.page == TAB_COUNT) {
+        if (++g_test.page >= (fs_slots_enabled() ? TAB_COUNT : TAB_SAVES)) {
             g_test.page = -1;
             set_open(0);   // the next frame lays out nothing
         } else {

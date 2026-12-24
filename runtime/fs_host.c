@@ -180,6 +180,7 @@ static char tx_root[1100], backup_root[1100], new_root[1100], old_root[1100];
 static char ready_root[1100];   // the newest finished commit not swapped in, empty when none
 static unsigned ready_seq;      // the highest ready-<n> this run made or found
 static PlatMutex tx_lock = PLAT_MUTEX_INIT;   // taken before lock, never inside it
+static int slot_restarting;   // mounted working copy is obsolete; protected by tx_lock
 static int save_mounts;                  // M_SAVE mounts: the working copy exists while this is above 0
 
 // Probe hook: Commit stops at its tx_crash_at-th step (from 1) and leaves the disk as a process killed there would.
@@ -475,6 +476,7 @@ static void work_discard(void) {
 // Commit of the save mount, tx_lock held. Steps (1) to (5) above; a failure before (2) leaves the newest save as it
 // was, one after it leaves the commit waiting in ready_root.
 static uint32_t save_commit_locked(void) {
+    if (slot_restarting) return FS_R_INVALID_ARGUMENT;
     uint64_t t0 = plat_now_ns(), bytes = 0;
     int nfiles = 0, linked = 0;
     tx_step = tx_dead = 0;
@@ -682,14 +684,121 @@ static int slots_choose(void) {
     return best;
 }
 
-int fs_slots_enabled(void) { return slots_on; }
+int fs_slots_enabled(void) { return plat_cas32(&storage_ready, 0, 0) && slots_on; }
 int fs_slot_active(void) { return slot_active; }
+
+// Keep deleted saves outside normal backup rotation. Only a completed move to "data" counts.
+static unsigned slot_archive_top(const char *root, char *latest, size_t cap) {
+    *latest = 0;
+    if (!exists(root)) return 0;
+    Listing l;
+    if (plat_fs_kind(root) != PLAT_FS_DIR || list_dir(root, &l)) return ~0u;
+    unsigned top = 0, found = 0;
+    for (int i = 0; i < l.n; i++) {
+        unsigned k = ready_number(l.e[i].name);
+        if (k > top) top = k;
+        if (k <= found || l.e[i].kind != PLAT_FS_DIR) continue;
+        char path[1300];
+        snprintf(path, sizeof path, "%s/ready-%010u/data", root, k);
+        if (plat_fs_kind(path) == PLAT_FS_DIR && dir_has_files(path)) {
+            snprintf(latest, cap, "%s", path);
+            found = k;
+        }
+    }
+    listing_free(l.e, l.n);
+    return top;
+}
+
+static void archive_path(int n, char *root, size_t cap) {
+    char d[120];
+    slot_dir_name(n, d, sizeof d);
+    snprintf(root, cap, "%s/deleted-%s-%s", profile, d, uid_dir);
+}
+
+// Move older versions first. Until the last rename the newest commit stays loadable,
+// including a copy still waiting in the destination journal. Never touch savestates.
+static int archive_locked(int n, int restore) {
+    char save[1200], tx[1200], root[1200], latest[1300], dest[1300], path[1400];
+    slot_paths(n, save, sizeof save, tx, sizeof tx);
+    archive_path(n, root, sizeof root);
+    unsigned top = slot_archive_top(root, latest, sizeof latest);
+    if (top == ~0u || (exists(save) && plat_fs_kind(save) != PLAT_FS_DIR)) return -1;
+    Listing l = {0};
+    if (exists(tx) && (plat_fs_kind(tx) != PLAT_FS_DIR || list_dir(tx, &l))) return -1;
+    int result = -1;
+    unsigned newest = 0;
+    for (int i = 0; i < l.n; i++) {
+        const char *name = l.e[i].name;
+        if (!strcmp(name, "new") || !strcmp(name, "old")) goto done; // recover first
+        unsigned k = ready_number(name);
+        if (!k) continue;
+        snprintf(path, sizeof path, "ready-%010u", k);
+        if (strcmp(path, name) || l.e[i].kind != PLAT_FS_DIR) goto done;
+        if (k > newest) newest = k;
+    }
+    if (restore) {
+        if (!*latest || newest || dir_has_files(save)) goto done;
+        if (exists(save) && plat_fs_rmdir(save)) goto done; // only an empty directory
+        result = move_dir(latest, save, MOVE_TRIES);
+        goto done;
+    }
+    if (newest) snprintf(latest, sizeof latest, "%s/ready-%010u", tx, newest);
+    else snprintf(latest, sizeof latest, "%s", save);
+    if (!dir_has_files(latest) || !make_dir(root)) goto done;
+    snprintf(dest, sizeof dest, "%s/ready-%010u", root, top + 1);
+    if (plat_fs_mkdir(dest)) goto done;
+    plat_fs_sync_dir(profile);
+    plat_fs_sync_dir(root);
+    if (newest && exists(save)) {
+        snprintf(path, sizeof path, "%s/previous", dest);
+        if (move_dir(save, path, MOVE_TRIES)) goto done;
+    }
+    for (int i = 0; i < l.n; i++) {
+        unsigned k = ready_number(l.e[i].name);
+        if (!k || k == newest) continue;
+        char src[1300];
+        snprintf(src, sizeof src, "%s/ready-%010u", tx, k);
+        snprintf(path, sizeof path, "%s/ready-%010u", dest, k);
+        if (move_dir(src, path, MOVE_TRIES)) goto done;
+    }
+    snprintf(path, sizeof path, "%s/data", dest);
+    result = move_dir(latest, path, MOVE_TRIES);
+done:
+    listing_free(l.e, l.n);
+    return result;
+}
+
+int fs_slot_archive(int n, int restore) {
+    if (!fs_slots_enabled() || n < 1 || n > FS_SLOTS) return -1;
+    fs_save_flush();
+    plat_mutex_lock(&tx_lock);
+    plat_mutex_lock(&slot_lock);
+    int r = -1;
+    if (!slot_restarting && (n != slot_active || !fs_save_busy())) r = archive_locked(n, restore);
+    if (!r) {
+        slot_saved[n] = restore ? (int64_t)(plat_unix_time_ns() / 1000000000ull) : 0;
+        slots_write();
+        if (n == slot_active) {
+            slot_restarting = 1;
+            plat_xchg32(&slot_relaunch, n);
+        }
+    }
+    plat_mutex_unlock(&slot_lock);
+    plat_mutex_unlock(&tx_lock);
+    return r;
+}
 
 int fs_slot_info(int n, FsSlotInfo *out) {
     memset(out, 0, sizeof *out);
-    if (!slots_on || n < 1 || n > FS_SLOTS || !plat_cas32(&storage_ready, 0, 0)) return 0;
+    if (!fs_slots_enabled() || n < 1 || n > FS_SLOTS) return 0;
     plat_mutex_lock(&slot_lock);
     out->used = slot_used(n);
+    if (!out->used) {
+        char root[1200], latest[1300];
+        archive_path(n, root, sizeof root);
+        slot_archive_top(root, latest, sizeof latest);
+        out->restorable = *latest != 0;
+    }
     out->saved = slot_saved[n];
     out->active = n == slot_active;
     snprintf(out->name, sizeof out->name, "%s", slot_names[n]);
@@ -705,8 +814,11 @@ int fs_slot_rename(int n, const char *name) {
     for (const char *p = name ? name : ""; *p && j < FS_SLOT_NAME - 1; p++)
         if ((unsigned char)*p >= 0x20 && *p != '=') clean[j++] = *p;   // one line, no '=' (the file's syntax)
     clean[j] = 0;
+    char previous[FS_SLOT_NAME];
+    memcpy(previous, slot_names[n], sizeof previous);
     snprintf(slot_names[n], FS_SLOT_NAME, "%s", clean);
     int r = slots_write();
+    if (r) memcpy(slot_names[n], previous, sizeof previous);
     plat_mutex_unlock(&slot_lock);
     rt_log("host save slots: slot %d named \"%s\"", n, clean);
     return r;
@@ -2039,6 +2151,18 @@ static void probe_save_tx(const uint64_t *uid) {
           FS_R_UNSUPPORTED_OPEN && RES(S_CREATE_FILE, U("ro:/x"), 0) == FS_R_UNSUPPORTED_OPEN &&
           RES(S_RENAME_FILE, U("save:/tx_a.sav"), U("ro:/y")) == FS_R_INVALID_PATH, "MountSaveDataReadOnly");
     CALL(S_UNMOUNT, U("ro"));
+    if (slots_on) {
+        int n = slot_active == 2 ? 3 : 2;
+        FsSlotInfo info;
+        CHECK(fs_slot_copy(n) == 0 && fs_slot_copy(n) == 0 && fs_slot_rename(n, "Second") == 0, "slot copy");
+        CHECK(!fs_slot_archive(n, 0) && fs_slot_info(n, &info) && !info.used && info.restorable,
+              "archive pending copies");
+        CHECK(!fs_slot_archive(n, 1) && fs_slot_info(n, &info) && info.used && !strcmp(info.name, "Second"),
+              "restore pending copy");
+        CHECK(fs_slot_archive(n, 1) && fs_slot_archive(0, 0) && fs_slot_archive(FS_SLOTS + 1, 1), "guard slot actions");
+        CHECK(!fs_slot_archive(n, 0) && !fs_slot_archive(n, 1) && tx_read_committed("tx_a.sav") == committed,
+              "archive and restore committed slot without touching source");
+    }
     CHECK(RES(S_DELETE_FILE, U(a)) == 0 && RES(S_DELETE_FILE, U(b)) == 0 && tx_commit() == 0 &&
           tx_read_committed("tx_a.sav") == -1, "Commit of deletions");
     printf("save tx: uncommitted writes visible to the game and dropped by a restart and by Unmount, commits kept; a "
@@ -2088,6 +2212,17 @@ static void probe_storage(void) {
     CALL(S_CLOSE_FILE, h);
     CHECK(fs_save_busy(), "closed but uncommitted save data does not count as a save in progress");
     CHECK(tx_commit() == 0 && !fs_save_busy(), "Commit");
+    if (slots_on) {
+        CHECK(!fs_slot_archive(slot_active, 0) && fs_slot_relaunch_pending() == slot_active &&
+              !slot_used(slot_active), "delete active save and request restart");
+        CHECK(save_commit_locked() == FS_R_INVALID_ARGUMENT, "obsolete working copy cannot commit");
+        slot_restarting = 0;
+        plat_xchg32(&slot_relaunch, 0);
+        CHECK(!fs_slot_archive(slot_active, 1) && fs_slot_relaunch_pending() == slot_active &&
+              slot_used(slot_active), "restore active save and request restart");
+        slot_restarting = 0;
+        plat_xchg32(&slot_relaunch, 0);
+    }
     CHECK(RES(S_COMMIT, U("nomount")) == FS_R_PATH_NOT_FOUND, "Commit of an unknown mount");
 
     // paths
