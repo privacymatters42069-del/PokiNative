@@ -70,7 +70,11 @@
 #include "cfg.h"
 #include "fs.h"
 #include "host.h"
+#include "input.h"
+#include "input_map.h"
+#include "pad_prompts.h"
 #include "platform/platform.h"
+#include "trpfs.h"
 
 double gfx_window_refresh_hz(void);   // ui/menu.h, which is for the menu's C++ side too
 
@@ -411,11 +415,194 @@ static int step_wanted(void) {
 
 int data_patch_script_step_enabled(void) { return step_wanted(); }
 
-int data_patch_wants_decodes(void) { return ndecoded > 0 || ntexts > 0 || nmod_files > 0 || find_on || step_wanted(); }
+// TOTK_PAD_PROMPTS (pad_prompts.c, off by default): the A/B and X/Y prompt textures of the UI archives the game
+// unpacks, or reads whole from a mod pack's files, swapped when the letters the game shows differ from the ones on
+// the controller. Chosen once, at boot before the game runs (rt_boot -> data_patch_prompts_prepare), from the gamepad
+// found within PROMPTS_WAIT_MS; the game reads most UI archives once, early, so a later choice would miss them. A
+// controller or layout that asks for other letters later applies at the next start (logged; ui/menu.cpp says so).
+// Only a choice to swap turns the decoder redirect on (data_watch.c), so the default changes nothing.
+#define PROMPTS_WAIT_MS 1500
+static int prompts_style = PAD_PROMPTS_NINTENDO;   // at boot
+static volatile int32_t prompts_on;                // 1: swap, chosen at boot
+static volatile int64_t prompts_logged;
+static volatile int32_t prompts_later = -1;        // the last "would differ" choice logged
+static volatile int32_t prompts_chosen;            // data_patch_prompts_prepare is done
+
+static const char *label_name(int label) {
+    static const char *const names[] = {"unknown", "A", "B", "X", "Y", "cross", "circle", "square", "triangle"};
+    return label >= 0 && label < 9 ? names[label] : "?";
+}
+
+static void prompts_choose(const char *value) {
+    if (!strcasecmp(cfg_value("TOTK_PAD_LAYOUT"), "xbox_prompts")) {   // romfs-patches-xbox swaps them itself
+        rt_log("pad prompts: %s, but pad_layout = xbox_prompts brings its own prompts: left to it", value);
+        return;
+    }
+    int found = input_wait_pad(PROMPTS_WAIT_MS), present, layout, south, east;
+    input_pad_snapshot(&present, &layout, &south, &east);
+    if (!present) {
+        if (found) rt_log("pad prompts: %s, the controller went away while choosing: keeping the game's letters", value);
+        else rt_log("pad prompts: %s, no controller within %.1f s: keeping the game's letters", value, PROMPTS_WAIT_MS / 1000.0);
+        return;
+    }
+    int d = pad_prompts_decide(prompts_style, present, layout, south, east);
+    int a = layout == PAD_LAYOUT_XBOX ? south : east;
+    if (d < 0) {
+        rt_log("pad prompts: %s, the controller's layout was not picked yet: keeping the game's letters", value);
+        return;
+    }
+    plat_xchg32(&prompts_on, d);
+    plat_xchg32(&prompts_later, d);
+    rt_log("pad prompts: %s, %s layout, the button for A labelled %s: %s", value,
+           layout == PAD_LAYOUT_XBOX ? "xbox" : "nintendo", label_name(a),
+           d ? "A/B and X/Y prompts swapped" : "the game's letters");
+}
+
+void data_patch_prompts_prepare(void) {
+    static int done;
+    if (done) return;
+    done = 1;
+    const char *value = cfg_value("TOTK_PAD_PROMPTS");
+    prompts_style = pad_prompts_style(value);
+    if (prompts_style != PAD_PROMPTS_NINTENDO) prompts_choose(value);
+    plat_xchg32(&prompts_chosen, 1);
+}
+
+// input.c, when the gamepad's layout is picked (a controller connected, or pad_layout changed), under its lock.
+void data_patch_prompts_pad(int layout, int south, int east) {
+    if (prompts_style == PAD_PROMPTS_NINTENDO || !plat_cas32(&prompts_chosen, 0, 0)) return;
+    int d = pad_prompts_decide(prompts_style, 1, layout, south, east);
+    if (d < 0 || plat_xchg32(&prompts_later, d) == d || d == plat_cas32(&prompts_on, 0, 0)) return;
+    rt_log("pad prompts: this controller and layout ask for %s; that applies at the next start",
+           d ? "the A/B and X/Y prompts swapped" : "the game's letters");
+}
+
+// The four letters for archives that have only the one they show, from a small archive of the game that has them all.
+// Read through the game's own files and decoder right after the game's first decode (the decoder's arguments come from
+// that call), which is one of its tables and came before any UI archive in every log, mod pack files included.
+// Another thread with a UI archive meanwhile waits for them (prompts_icons_get). Without them those archives keep the
+// game's letters.
+#define PROMPTS_ICONS_FILE "appli/data/hud_announce/hud_announce_00.arc"
+static PadPromptsIcons prompts_icons;
+enum { ICONS_NOT_YET, ICONS_LOADING, ICONS_READY, ICONS_FAILED };
+static volatile int32_t prompts_icons_state;
+
+// n bytes at off of a RomFS file (to its end with n 0) in a new buffer; *n the size read. At most 64 MiB.
+static uint8_t *prompts_read(const char *path, uint64_t off, uint64_t *n) {
+    uint64_t h, got = 0;
+    int64_t size = 0;
+    if (romfs_open(&h, path, FS_OPEN_READ)) return NULL;
+    uint8_t *b = NULL;
+    if (!romfs_size(&size, h) && off < (uint64_t)size) {
+        uint64_t left = (uint64_t)size - off;
+        if (!*n) *n = left;
+        if (*n <= left && *n <= 64ull << 20 && (b = malloc((size_t)*n)) && (romfs_read(&got, h, (int64_t)off, b, *n) || got != *n))
+            free(b), b = NULL;
+    }
+    romfs_close(h);
+    return b;
+}
+
+// Decodes PROMPTS_ICONS_FILE with the game's decoder, called as in the call just made (a: its x0..x7; its other
+// arguments are still on the guest stack), in memory of its own that guest code can address. What went wrong, or NULL.
+static const char *prompts_icons_load(Cpu *c, uint64_t decoder, const uint64_t a[8]) {
+    uint64_t file = trpfs_hash(PROMPTS_ICONS_FILE), pack, size, at, packed, unpacked, n = 0, head_n = 16, buf = 0;
+    const uint8_t *data;
+    uint8_t *b = prompts_read("data:/arc/data.trpfd", 0, &n);
+    int ok = b && trpfs_find(b, n, file, &pack, &size) && size;
+    free(b);
+    if (!ok) return "not in arc/data.trpfd";
+    uint8_t *head = prompts_read("data:/arc/data.trpfs", 0, &head_n);
+    uint64_t root_at = 0;
+    if (head) memcpy(&root_at, head + 8, 8);
+    free(head);
+    n = 0;
+    b = root_at ? prompts_read("data:/arc/data.trpfs", root_at, &n) : NULL;
+    ok = b && trpfs_pack_offset(b, n, pack, &at);
+    free(b);
+    if (!ok) return "its pack is not in arc/data.trpfs";
+    b = prompts_read("data:/arc/data.trpfs", at, &size);
+    const uint64_t room = 4ull << 20, half = room / 2;
+    if (!b || !trpfs_packed_file(b, size, file, &data, &packed, &unpacked) || packed > half - 64 || !unpacked ||
+        unpacked > half - 64) {
+        free(b);
+        return "its pack does not read as expected";
+    }
+    for (uint64_t p = 0x7E00000000ull; p >= 0x4000000000ull && !buf; p -= 0x200000000ull)
+        if (plat_mem_reserve(p, room, 0)) {
+            if (!plat_mem_commit(p, room)) break;
+            buf = p;
+        }
+    if (buf) memcpy((void *)(uintptr_t)buf, data, packed);
+    free(b);
+    if (!buf) return "no memory for it";
+    const uint8_t *out = (const uint8_t *)(uintptr_t)(buf + half);
+    ok = rt_call(c, decoder, 8, buf, packed, buf + half, unpacked, a[4], a[5], a[6], a[7]) == unpacked;
+    const char *err = !ok ? "it does not unpack" : pad_prompts_icons(out, unpacked, &prompts_icons) ? NULL :
+                      "it does not have the four letters";
+    plat_mem_decommit(buf, room);
+    return err;
+}
+
+// data_watch.c, after each decode: the letters, once.
+void data_patch_prompts_icons(Cpu *c, uint64_t decoder, const uint64_t a[8]) {
+    if (plat_cas32(&prompts_on, 0, 0) != 1 || plat_cas32(&prompts_icons_state, ICONS_LOADING, ICONS_NOT_YET) != ICONS_NOT_YET)
+        return;
+    uint64_t t0 = plat_now_ns();
+    const char *err = prompts_icons_load(c, decoder, a);
+    plat_xchg32(&prompts_icons_state, err ? ICONS_FAILED : ICONS_READY);
+    if (err) {
+        rt_log("pad prompts: %s: %s; screens with only one of two letters keep the game's", PROMPTS_ICONS_FILE, err);
+        return;
+    }
+    rt_log("pad prompts: the four letters read from %s in %.1f ms", PROMPTS_ICONS_FILE, (plat_now_ns() - t0) / 1e6);
+}
+
+// The letters, or NULL. While another thread loads them (some 10 ms) it waits, without its virtual core, which the
+// loading thread may need; not longer than 2 s.
+static const PadPromptsIcons *prompts_icons_get(void) {
+    if (plat_cas32(&prompts_icons_state, 0, 0) == ICONS_LOADING) {
+        int away = kern_core_away();
+        for (int i = 0; i < 2000 && plat_cas32(&prompts_icons_state, 0, 0) == ICONS_LOADING; i++) plat_sleep_ms(1);
+        kern_core_back(&away);
+    }
+    return plat_cas32(&prompts_icons_state, 0, 0) == ICONS_READY ? &prompts_icons : NULL;
+}
+
+static void prompts_file(uint8_t *b, uint64_t n) {
+    if (plat_cas32(&prompts_on, 0, 0) != 1 || n < 4 || memcmp(b, "SARC", 4)) return;
+    PadPromptsResult res;
+    int r = pad_prompts_rename(b, n, 1, prompts_icons_get(), &res);
+    if (!r || plat_inc64(&prompts_logged) > 512) return;
+    const char *name = res.layout[0] ? res.layout : "an archive";
+    if (r > 0 && res.redrawn) rt_log("pad prompts: %s: %d names swapped, %d redrawn", name, r - res.redrawn, res.redrawn);
+    else if (r > 0) rt_log("pad prompts: %s: %d names swapped", name, r);
+    else if (r == -2) rt_log("pad prompts: %s: no texture %s to swap to; left as it is", name, res.missing);
+    else rt_log("pad prompts: an archive of %llu bytes does not parse; left as it is", (unsigned long long)n);
+}
+
+// The menu: 1 when the pad_prompts value, controller or layout now asks for other letters than this run shows.
+int data_patch_prompts_restart(void) {
+    if (!strcasecmp(cfg_value("TOTK_PAD_LAYOUT"), "xbox_prompts")) return 0;   // its prompts; pad_layout_note covers it
+    int present, layout, south, east;
+    input_pad_snapshot(&present, &layout, &south, &east);
+    int d = pad_prompts_decide(pad_prompts_style(cfg_value("TOTK_PAD_PROMPTS")), present, layout, south, east);
+    return d >= 0 && d != plat_cas32(&prompts_on, 0, 0);
+}
+
+void data_patch_overlay_file(const char *name, void *buf, uint64_t n) {
+    size_t len = name ? strlen(name) : 0;
+    if (len > 4 && !strcmp(name + len - 4, ".arc")) prompts_file(buf, n);
+}
+
+int data_patch_wants_decodes(void) {
+    return ndecoded > 0 || ntexts > 0 || nmod_files > 0 || find_on || step_wanted() || plat_cas32(&prompts_on, 0, 0) == 1;
+}
 
 // Fields of packed files not set yet (data_watch.c turns its decoder redirect off at 0).
 int data_patch_open(void) {
     if (find_on || step_wanted() || nmod_files) return 1;   // the search, the step and mod files want every decode
+    if (plat_cas32(&prompts_on, 0, 0) == 1) return 1;   // pad prompts: UI archives load all through the run
     int n = 0;
     for (int i = 0; i < ndecoded; i++) n += !__atomic_load_n(&decoded[i].done, __ATOMIC_RELAXED);
     for (int i = 0; i < ntexts; i++) n += !__atomic_load_n(&texts[i].done, __ATOMIC_RELAXED);
@@ -993,4 +1180,5 @@ void data_patch_decoded(const uint8_t *packed, uint64_t packed_n, uint8_t *out, 
         if (!dry) apply_text(t, out, n);
         __atomic_store_n(&t->done, 1, __ATOMIC_RELAXED);
     }
+    prompts_file(out, n);
 }

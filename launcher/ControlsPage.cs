@@ -33,7 +33,12 @@ partial class MainForm
         { ("auto", "Automatic (from the controller)"), ("nintendo", "Nintendo (A on the right)"), ("xbox", "Xbox (A at the bottom)"),
           ("xbox_prompts", "Nintendo positions, Xbox button names") };
 
+    // pad_prompts (runtime/data_patch.c): the letters the game's A/B/X/Y prompts show; chosen at the game's start.
+    static readonly (string, string)[] PadPrompts =
+        { ("nintendo", "Game's letters"), ("auto", "Match the controller"), ("xbox", "Xbox letters") };
+
     readonly ComboBox padLayout = Combo();
+    readonly ComboBox padPrompts = Combo();
     readonly TrackBar deadzone = new FocusSlider { Minimum = 0, Maximum = 50, TickFrequency = 5, Width = 280, BackColor = Theme.Card };
     readonly TrackBar mouseSens = new FocusSlider { Minimum = 1, Maximum = 50, TickFrequency = 5, Width = 280, BackColor = Theme.Card };
     readonly TrackBar rumble = new FocusSlider { Minimum = 0, Maximum = 300, TickFrequency = 25, SmallChange = 10, LargeChange = 25, Width = 280, BackColor = Theme.Card };
@@ -68,6 +73,9 @@ partial class MainForm
         Fill(padLayout, PadLayouts);
         padLayout.Width = 360;
         SettingRow(grid, "Controller layout", padLayout);
+        Fill(padPrompts, PadPrompts);
+        padPrompts.Width = 360;
+        SettingRow(grid, "Button prompts", padPrompts);
         SettingRow(grid, "Stick deadzone", Slider(deadzone, deadzoneValue));
         SettingRow(grid, "Sticks", stickSwap);
         SettingRow(grid, "", camInvX);
@@ -200,6 +208,7 @@ partial class MainForm
         bool built = targetBox.Text != "" && File.Exists(Builder.Exe(targetBox.Text));
         var ini = new Ini(built ? Builder.Ini(targetBox.Text) : "");
         Select(padLayout, built ? ini.Get("pad_layout") : null, "auto");
+        Select(padPrompts, built ? ini.Get("pad_prompts") : null, "nintendo");
         deadzone.Value = Math.Clamp(int.TryParse(built ? ini.Get("stick_deadzone") : null, out int dz) ? dz : 8, 0, 50);
         double ms = double.TryParse(built ? ini.Get("mouse_sens") : null, System.Globalization.NumberStyles.Float,
                                     System.Globalization.CultureInfo.InvariantCulture, out double m) ? m : 1.0;
@@ -220,7 +229,7 @@ partial class MainForm
             keyButtons[i].Key = KeyOf(bind);
             if (padButtons[i] != null) padButtons[i]!.Pad = PadOf(bind);
         }
-        foreach (Control c in new Control[] { padLayout, deadzone, stickSwap, camInvX, camInvY, mouseSens, mouseCapture, rumble, rumbleTriggers, motion, saveControls, defaultKeys })
+        foreach (Control c in new Control[] { padLayout, padPrompts, deadzone, stickSwap, camInvX, camInvY, mouseSens, mouseCapture, rumble, rumbleTriggers, motion, saveControls, defaultKeys })
             c.Enabled = built;
         foreach (var b in keyButtons) b.Enabled = built;
         foreach (var b in padButtons) if (b != null) b.Enabled = built;
@@ -233,6 +242,7 @@ partial class MainForm
         {
             var ini = new Ini(Builder.Ini(targetBox.Text));
             ini.Set("input", "pad_layout", Value(padLayout));
+            ini.Set("input", "pad_prompts", Value(padPrompts));
             ini.Set("input", "stick_deadzone", deadzone.Value.ToString());
             ini.Set("input", "mouse_sens", (mouseSens.Value / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
             ini.Set("input", "mouse_capture", mouseCapture.Checked ? "1" : "0");

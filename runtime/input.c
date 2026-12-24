@@ -362,8 +362,10 @@ static int pad_layout_get(void) {
     int was = pad_layout;
     const char *set = cfg_value("TOTK_PAD_LAYOUT");
     pad_layout = input_deck_mode() && !strcmp(set, "auto") ? PAD_LAYOUT_NINTENDO : input_pad_layout_pick(set, pad_east_a);
-    if (pad_layout != was)
+    if (pad_layout != was) {
         rt_log("input: gamepad layout %s (pad_layout = %s)", pad_layout == PAD_LAYOUT_XBOX ? "xbox" : "nintendo", set);
+        data_patch_prompts_pad(pad_layout, pad_labels[0], pad_labels[1]);   // logs when the prompts would differ
+    }
     plat_xchg32(&pad_layout_shown, pad_layout);
     return pad_layout;
 }
@@ -427,6 +429,10 @@ static void start(void) {
     if (e && !strcmp(e, "none")) { state = -1; rt_log("input: disabled (TOTK_INPUT=none)"); return; }
 #if defined(__linux__)
     if (input_deck_mode()) SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK, "1");
+#elif defined(_WIN32)
+    // Device arrival on SDL's own thread (SDL3's default, pinned): SDL may start on the boot thread (input_wait_pad),
+    // which never pumps its window messages again, and a controller plugged in later must still be seen.
+    SDL_SetHint(SDL_HINT_JOYSTICK_THREAD, "1");
 #endif
     if (!SDL_Init(SDL_INIT_GAMEPAD)) { state = -1; rt_log("input: SDL gamepad init failed (%s), keyboard only", SDL_GetError()); }
     else state = 1;
@@ -611,6 +617,33 @@ uint16_t rumble_motor(float a, float curve, float strength) {
 
 int input_pad_layout(void) {
     return (int)plat_cas32(&pad_layout_shown, 0, 0);
+}
+
+int input_wait_pad(uint32_t ms) {
+    uint64_t end = plat_now_ns() / 1000000u + ms;
+    for (;;) {
+        plat_mutex_lock(&lock);
+        if (!state) start();
+        int live = state == 1;
+        if (live && !pad) {
+            SDL_UpdateGamepads();   // lets SDL find devices that arrive after SDL_Init
+            scan_pads();
+        }
+        if (live && pad) pad_layout_get();
+        int found = live && pad;
+        plat_mutex_unlock(&lock);
+        if (found || !live || plat_now_ns() / 1000000u >= end) return found;
+        plat_sleep_ms(50);
+    }
+}
+
+void input_pad_snapshot(int *present, int *layout, int *south, int *east) {
+    plat_mutex_lock(&lock);
+    *present = state == 1 && pad;
+    *layout = *present ? pad_layout : -1;
+    *south = *present ? pad_labels[0] : PAD_LABEL_NONE;
+    *east = *present ? pad_labels[1] : PAD_LABEL_NONE;
+    plat_mutex_unlock(&lock);
 }
 
 int input_pad_label(int pad_id) {

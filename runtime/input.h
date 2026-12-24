@@ -29,6 +29,13 @@ int input_pad_layout(void);
 enum { PAD_LABEL_NONE, PAD_LABEL_A, PAD_LABEL_B, PAD_LABEL_X, PAD_LABEL_Y, PAD_LABEL_CROSS, PAD_LABEL_CIRCLE,
        PAD_LABEL_SQUARE, PAD_LABEL_TRIANGLE };
 int input_pad_label(int pad);
+// At boot, before the game runs (rt_boot, the main thread): starts SDL's gamepad support and waits up to ms for a
+// gamepad, then picks its layout. 1 with a gamepad. Choices made from the gamepad (pad_prompts) are ready before the
+// game loads anything.
+int input_wait_pad(uint32_t ms);
+// The open gamepad, its layout (PAD_LAYOUT_*, -1 not picked yet) and the labels of its south and east buttons, read
+// together. Any thread; no SDL call.
+void input_pad_snapshot(int *present, int *layout, int *south, int *east);
 // The menu's remapping rows (Controls tab). input_map_snapshot copies the tables in effect (after any changed TOTK_BIND_* line).
 // input_capture polls the keys, the mouse buttons and the gamepad for a press: reset 1 takes what is held now as the
 // start (a held key counts once released and pressed again) and returns NONE; then it returns KEY or PAD with *id the

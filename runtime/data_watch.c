@@ -90,6 +90,8 @@ static void host_oodle(Cpu *c) {
     else r = rt_call(c, guest_decoder, 8, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]);
     // PokiNative TOTK_SHADER_CENSUS: after the game's first decode, the census unpacks every Oodle file itself (shader_census.c)
     if (shader_census_wanted()) shader_census_run(c, guest_decoder, a);
+    data_patch_prompts_icons(c, guest_decoder, a);   // pad_prompts: once, a decode of its own
+    c->x[0] = r;   // the result of the game's call
     uint64_t n = __atomic_add_fetch(&S.calls, 1, __ATOMIC_RELAXED);
     __atomic_add_fetch(&S.out, r, __ATOMIC_RELAXED);
     if (!r) __atomic_add_fetch(&S.failed, 1, __ATOMIC_RELAXED);
@@ -140,7 +142,7 @@ void data_watch_init(void) {
     }
     if (!rt_patch_enabled(set) && data_patch_wants_decodes()) {
         rt_patch_enable(set);
-        rt_log("data watch: set data_watch on for the distance fields in packed files (VIEW_DIST / SPAWN_DIST)");
+        rt_log("data watch: set data_watch on for changes in packed files (VIEW_DIST / SPAWN_DIST, mods, PAD_PROMPTS)");
     }
     if (!rt_patch_enabled(set)) return;
     rt_log("data watch: every call of the Oodle decoder main+%#x goes through the host", OODLE_DECOMPRESS);

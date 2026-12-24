@@ -302,6 +302,11 @@ int data_patch_open(void);
 uint64_t data_patch_replace(const uint8_t *packed, uint64_t packed_n, uint8_t *out, uint64_t out_n);   // a mod file for this decode, or 0                                 // fields of packed files not set yet
 void data_watch_init(void);                                // PokiNative data_watch.c: from rt_patches_init
 int data_patch_ui_loaded(void);                            // data_patch.c: the UI list (game/ui_patch.txt) is in use
+void data_patch_overlay_file(const char *name, void *buf, uint64_t n);   // data_patch.c: a mod pack file read whole
+int data_patch_prompts_restart(void);                     // data_patch.c: pad_prompts asks for other letters now
+void data_patch_prompts_prepare(void);                    // data_patch.c: rt_boot, before the patches: the pad_prompts choice
+void data_patch_prompts_icons(Cpu *c, uint64_t decoder, const uint64_t a[8]);   // data_patch.c: data_watch.c, after a decode
+void data_patch_prompts_pad(int layout, int south, int east);   // data_patch.c: input.c picked a gamepad's layout
 void lua_mod_init(void);                                   // PokiNative lua_mod.c: from rt_patches_init
 void lua_mod_command(const char *text, uint64_t n);        // lua_mod.c: a guest debug string; acts on POKINATIVE_CMD lines
 void sv_move_arrival_init(void);                           // sv_move_arrival.c: scripted-walk hook
