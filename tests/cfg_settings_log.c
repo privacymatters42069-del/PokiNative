@@ -87,7 +87,7 @@ int main(void) {
     CHECK(strstr(output, "FPS_LIMIT = 40 (Steam Deck profile; matches default; default 40; live)"));
     used = 0; output[0] = 0;
     log_setting("VK_PRESENT", "snapshot");
-    CHECK(strstr(output, "VK_PRESENT = mailbox (Steam Deck profile; matches default"));
+    CHECK(strstr(output, "VK_PRESENT = fifo (Steam Deck profile; matches default"));
 #ifdef _WIN32
     _putenv_s("TOTK_FPS_LIMIT", "60");
 #else

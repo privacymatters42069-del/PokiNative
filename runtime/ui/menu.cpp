@@ -2128,7 +2128,7 @@ static void show_startup_hint() {
     uint64_t now = plat_now_ns();
     if (now >= toast_until) {
         snprintf(toast_text, sizeof toast_text, "%s%s", keys, recording);
-        toast_until = now + 4000000000ull;
+        toast_until = now + 6000000000ull;
         startup_pending = false;
     }
     plat_mutex_unlock(&toast_lock);

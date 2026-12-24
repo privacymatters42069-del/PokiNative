@@ -1026,7 +1026,7 @@ partial class MainForm : Form
         SelectProbe(fpsLimit, "FPS_LIMIT", "60");
         SelectProbe(windowSize, "WINDOW_SIZE", "1920x1080");
         SelectProbe(renderScale, "OUTPUT_RES", "1920x1080");
-        SelectProbe(present, "VK_PRESENT", "mailbox");
+        SelectProbe(present, "VK_PRESENT", "fifo");
         SelectProbe(opMode, "OPERATION_MODE", "docked");
         SelectProbe(dlssModel, "DLAA_PRESET", "5");
         SelectProbe(frameGen, "FRAMEGEN", "0");
@@ -1645,7 +1645,7 @@ partial class MainForm : Form
         Select(windowSize, built ? ini.Get("window_size") : null, "1920x1080");
         Select(renderScale, built ? ini.Get("output_res") : null, "1920x1080");
         Select(fpsLimit, built ? ini.Get("fps_limit") : null, "60");
-        Select(present, built ? ini.Get("vk_present") : null, "mailbox");
+        Select(present, built ? ini.Get("vk_present") : null, "fifo");
         loadingGame = true;
         bool fsr3On = built && ini.Get("fsr3") == "1";
         bool dlssFrameGenOn = int.TryParse(built ? ini.Get("framegen") : null, out int frameGenMode) && frameGenMode >= 2;
@@ -1721,7 +1721,7 @@ partial class MainForm : Form
         Select(windowSize, "1920x1080", "1920x1080");
         Select(renderScale, "1920x1080", "1920x1080");
         Select(fpsLimit, "60", "60");
-        Select(present, "mailbox", "mailbox");
+        Select(present, "fifo", "fifo");
         Select(gpu, "", "");
         Select(opMode, "docked", "docked");
         Select(antiAliasing, "0", "0");
@@ -1897,7 +1897,7 @@ partial class MainForm : Form
                 ini.Set("display", "svhost_test", "1"); // also bypasses the unrelated generic HeapDef growth at 1080p
             }
             ini.SetDefault("frame rate", "fps_limit", Value(fpsLimit), Value(fpsLimit) != "60");
-            ini.SetDefault("display", "vk_present", Value(present), Value(present) != "mailbox");
+            ini.SetDefault("display", "vk_present", Value(present), Value(present) != "fifo");
             ini.SetDefault("display", "gpu_name", Value(gpu), Value(gpu) != "");
             ini.Set("display", "gpu_index", "");   // clears a stale manual TOTK_GPU_INDEX: both set at once can match no device
             string up = Value(upscaler);

@@ -91,7 +91,7 @@ local PC = {
   { key = "FPS_LIMIT", name = "fps", values = { "30", "60", "90", "120", "144", "display" },
     labels = { "fps_30", "fps_60", "fps_90", "fps_120", "fps_144", "fps_display" }, default = 2 },
   { key = "VK_PRESENT", name = "sync", values = { "mailbox", "fifo", "immediate" },
-    labels = { "sync_mailbox", "sync_vsync", OFF }, default = 1 },
+    labels = { "sync_mailbox", "sync_vsync", OFF }, default = 2 },
   { key = "UPSCALER", name = "upscaler", values = { "fsr", "bilinear" },
     labels = { "upscaler_fsr", "upscaler_bilinear" }, default = 1 },
   { key = "SHARPNESS", name = "sharpness", values = { "0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100" },

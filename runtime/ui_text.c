@@ -24,9 +24,9 @@ typedef struct { const char *lang; const char *const *text; } Row;
     [UI_SWKBD_CANCEL] = cancel, [UI_SWKBD_PAD_HINT] = hint, LANG_NAMES
 
 static const char *const text_en[UI_TEXT_COUNT] = {
-    [UI_MENU_KEYS] = "%s Menu    F10 Performance overlay    F11 Fullscreen%s",
-    [UI_MENU_STATE_KEYS] = "\nExperimental: F5 Save state    F7 Load state",
-    [UI_MENU_INPUT_KEYS] = "\nF2 Record inputs    F3 Replay inputs",
+    [UI_MENU_KEYS] = "%s Menu\nF10 Performance overlay\nF11 Fullscreen%s",
+    [UI_MENU_STATE_KEYS] = "\nF5 Save state (experimental)\nF7 Load state (experimental)",
+    [UI_MENU_INPUT_KEYS] = "\nF2 Record inputs\nF3 Replay inputs",
     SWKBD("Text entry", "Enter a name", "Horse", "OK", "Cancel", "Controller: A = OK, B = Cancel"),
 
     [UI_MENU_TITLE] = "Settings",
@@ -478,9 +478,9 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_SAVES_DELETED] = "Сохранение удалено. Для восстановления выберите пустую ячейку.",
     [UI_SAVES_RESTORED] = "Сохранение восстановлено.",
     [UI_SAVES_FAILED] = "Не удалось изменить сохранение. Дождитесь окончания записи и проверьте права доступа.",
-    [UI_MENU_KEYS] = "%s Меню    F10 Производительность    F11 Полный экран%s",
-    [UI_MENU_STATE_KEYS] = "\nЭкспериментально: F5 Сохранить состояние    F7 Загрузить",
-    [UI_MENU_INPUT_KEYS] = "\nF2 Запись ввода    F3 Повтор ввода",
+    [UI_MENU_KEYS] = "%s Меню\nF10 Производительность\nF11 Полный экран%s",
+    [UI_MENU_STATE_KEYS] = "\nF5 Сохранить состояние (экспериментально)\nF7 Загрузить состояние (экспериментально)",
+    [UI_MENU_INPUT_KEYS] = "\nF2 Запись ввода\nF3 Повтор ввода",
     SWKBD("Ввод текста", "Введите имя", "Лошадь", "ОК", "Отмена", "Контроллер: A — ОК, B — отмена"),
 
     [UI_MENU_TITLE] = "Настройки",
@@ -921,9 +921,9 @@ static const char *const text_de[UI_TEXT_COUNT] = {
     [UI_SAVES_DELETED] = "Spielstand gelöscht. Zum Wiederherstellen den leeren Platz auswählen.",
     [UI_SAVES_RESTORED] = "Spielstand wiederhergestellt.",
     [UI_SAVES_FAILED] = "Änderung fehlgeschlagen. Warte, bis das Speichern abgeschlossen ist, und prüfe die Zugriffsrechte.",
-    [UI_MENU_KEYS] = "%s Menü    F10 Leistungsanzeige    F11 Vollbild%s",
-    [UI_MENU_STATE_KEYS] = "\nExperimentell: F5 Zustand speichern    F7 Zustand laden",
-    [UI_MENU_INPUT_KEYS] = "\nF2 Eingaben aufnehmen    F3 Eingaben abspielen",
+    [UI_MENU_KEYS] = "%s Menü\nF10 Leistungsanzeige\nF11 Vollbild%s",
+    [UI_MENU_STATE_KEYS] = "\nF5 Zustand speichern (experimentell)\nF7 Zustand laden (experimentell)",
+    [UI_MENU_INPUT_KEYS] = "\nF2 Eingaben aufnehmen\nF3 Eingaben abspielen",
     SWKBD("Texteingabe", "Gib einen Namen ein", "Pferd", "OK", "Abbrechen", "Controller: A = OK, B = Abbrechen"),
     [UI_MENU_TAB_CONTROLS] = "Steuerung", [UI_MENU_CONTINUE] = "Zurück", [UI_MENU_QUIT] = "Spiel beenden",
     [UI_MENU_QUIT_CONFIRM] = "Spiel beenden? Was seit dem letzten Speichern passiert ist, geht verloren.", [UI_MENU_RESET_NO] = "Abbrechen",
