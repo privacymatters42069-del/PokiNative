@@ -46,8 +46,46 @@ static uint64_t read_ptr(uint64_t addr) {
     return value;
 }
 
+// A live numeric setting, looked up again only after a settings change. Sensor and terrain hooks run on several guest
+// threads. A value that is not in the list counts as the first one, the game's own.
+typedef struct { const char *key; const float *values; int n; unsigned seen; int ready; float value; } Live;
+
+static float live_value(Live *l) {
+    unsigned v = cfg_version();
+    float s = l->values[0];
+    if (!__atomic_load_n(&l->ready, __ATOMIC_ACQUIRE) || __atomic_load_n(&l->seen, __ATOMIC_RELAXED) != v) {
+        float want = (float)cfg_double(l->key);
+        for (int i = 0; i < l->n; i++)
+            if (want == l->values[i]) s = want;
+        __atomic_store(&l->value, &s, __ATOMIC_RELAXED);
+        __atomic_store_n(&l->seen, v, __ATOMIC_RELAXED);
+        __atomic_store_n(&l->ready, 1, __ATOMIC_RELEASE);
+        return s;
+    }
+    __atomic_load(&l->value, &s, __ATOMIC_RELAXED);
+    return s;
+}
+
+static const float detail_scales[] = {1, 1.5f, 2, 2.5f, 3};
+enum { SCALES = sizeof detail_scales / sizeof *detail_scales };
+static const float people_views[] = {48, 70, 100};
+static Live terrain_detail = {.key = "TOTK_TERRAIN_DETAIL", .values = detail_scales, .n = SCALES};
+static Live object_detail = {.key = "TOTK_OBJECT_DETAIL", .values = detail_scales, .n = SCALES};
+static Live cliff_detail = {.key = "TOTK_CLIFF_DETAIL", .values = detail_scales, .n = SCALES};
+static Live people_view = {.key = "TOTK_PEOPLE_VIEW", .values = people_views, .n = 3};
+
+// TOTK_FIELD_PROMOTION: 0 the game's distances, 1 larger objects earlier, 2 the same with 1.5 times the distances
 static int promote;
-void sv_field_init(int enabled) { promote = enabled; }
+void sv_field_init(int level) { promote = level < 0 ? 0 : level > 2 ? 2 : level; }
+
+// ---- distance at which town people and placed Pokemon appear (TOTK_PEOPLE_VIEW)
+// All their components (script, character, Pokemon setup) share one sensor profile that nothing else uses.
+static int people_profile(const float *d) { return d[0] == 47.5f && d[1] == 49.5f && d[2] == 67.5f && d[3] == 69.5f; }
+
+static float people_shift(void) {
+    float view = live_value(&people_view);
+    return view > 48 ? view - 47.5f : 0;
+}
 
 // A scene's components usually share a readable mapping. Reuse its bounds
 // within one sensor call only; QueryMemory may scan a long run of pages.
@@ -132,7 +170,7 @@ static float field_shift(RtMemoryInfo *region, uint64_t component, uint64_t scen
     if (!isfinite(world)) return 0;
     float extra = world > offset ? world - offset : 0;
     if (eligible && world >= 2 && world < 10000) {
-        *outer = minimum_entry(world) - enter + extra;
+        *outer = minimum_entry(world) * (promote == 2 ? 1.5f : 1) - enter + extra;
         return *outer;
     }
     return extra > 0 && enter + extra < distances[2] && distances[1] + extra < distances[3] ? extra : 0;
@@ -145,6 +183,12 @@ static uint64_t st_calls, st_promoted, st_extra, st_ns, st_wake_calls, st_wakes,
 float sv_field_extra(uint64_t component, uint64_t scene, uint64_t caller, float *outer) {
     *outer = 0;
     if (caller != 0x7000c3e588ull || !component || !scene) return 0;
+    float people = people_shift();
+    if (people > 0) {
+        float d[4];   // the sensor reads this record itself right after this call
+        memcpy(d, (const void *)(uintptr_t)LD64(component + 0x30), sizeof d);
+        if (people_profile(d)) return *outer = people;
+    }
     RtMemoryInfo region = {0};
     if (!(rt_trace & RT_TRACE_PERF)) return field_shift(&region, component, scene, outer);
     uint64_t t0 = kern_now_ns();
@@ -175,18 +219,78 @@ int sv_field_wake(uint64_t scene, float distance) {
 
 static int field_wake(uint64_t scene, float distance) {
     RtMemoryInfo region = {0};
-    if (!promote || !field_readable(&region, scene, 0x7b4) || LD64(scene) != 0x70044a4b90ull ||
+    // Scenes that hold only a person's accessory are gated at 69.5 m. After the distance was lowered, let such a
+    // component run until the game has released it.
+    static int people_used;
+    float people = people_shift();
+    if (people > 0) __atomic_store_n(&people_used, 1, __ATOMIC_RELAXED);
+    int check_people = distance < 125 && __atomic_load_n(&people_used, __ATOMIC_RELAXED);
+    if ((!promote && !check_people) || !field_readable(&region, scene, 0x7b4) || LD64(scene) != 0x70044a4b90ull ||
         LD8(scene + 0x750)) return 0;
     uint64_t lo = LD64(scene + 0x638), hi = LD64(scene + 0x640);
     if (hi <= lo || hi - lo > 32768 || (hi - lo) % 32 || !field_readable(&region, lo, hi - lo)) return 0;
     for (uint64_t p = lo; p < hi; p += 32) {
         uint64_t component = LD64(p);
         if (!field_readable(&region, component, 0x50) || LD64(component + 0x48) != 0x7002a61328ull) continue;
+        if (check_people) {
+            float d[4];
+            uint64_t profile = LD64(component + 0x30);
+            if (field_readable(&region, profile, sizeof d)) {
+                memcpy(d, (const void *)(uintptr_t)profile, sizeof d);
+                if (people_profile(d) && (distance < d[3] + people || LD32(component + 0x28))) return 1;
+            }
+        }
+        if (!promote) continue;
         float outer;
         field_shift(&region, component, scene, &outer);
         if (outer > 0 && distance < 275 + outer) return 1;
     }
     return 0;
+}
+
+// ---- ground mesh detail distance (TOTK_TERRAIN_DETAIL)
+// Called by the lifted terrain update (recomp/gen.py TERRAIN_BASE) with the terrain object and the base distance it is
+// about to store at +0xf0. The split test and the tile walk both use base + table[level], so the table and the base
+// take the same factor. The game's table (floats +0xb8..+0xc0, coarsest first, last 0) grows by 1.5 tile diagonals per
+// level of the tile size at +0x100. Only that table, at a factor written here before, is changed; anything else keeps
+// the game's distances. Returns the base to store.
+uint32_t sv_terrain_base(uint64_t terrain, uint32_t base_bits) {
+    RtMemoryInfo region = {0};
+    float size, base, table[8], game[8] = {0};
+    if (!field_readable(&region, terrain, 0x104) || LD64(terrain) != 0x700449d098ull) return base_bits;
+    uint64_t at = LD64(terrain + 0xb8), end = LD64(terrain + 0xc0), bytes = end - at;
+    if (end <= at || bytes % 4 || bytes < 8 || bytes > sizeof table || !field_readable(&region, at, bytes)) return base_bits;
+    int n = (int)(bytes / 4);
+    memcpy(&size, (const void *)(uintptr_t)(terrain + 0x100), sizeof size);
+    memcpy(&base, &base_bits, sizeof base);
+    memcpy(table, (const void *)(uintptr_t)at, bytes);
+    if (!(size > 0 && size < 100000 && base >= 0 && base < 100000) || table[n - 1] != 0) return base_bits;
+    for (int i = n - 2; i >= 0; i--) game[i] = game[i + 1] + 2.12132034f * size / (float)(2 << i);
+    float now = 0;
+    for (int k = 0; k < SCALES && !now; k++) {
+        int same = 1;
+        for (int i = 0; i < n - 1; i++) same &= fabsf(table[i] - game[i] * detail_scales[k]) <= game[i] * 1e-4f;
+        if (same) now = detail_scales[k];
+    }
+    if (!now) {
+        static int told;
+        if (!__atomic_exchange_n(&told, 1, __ATOMIC_RELAXED))
+            rt_log("detail: terrain with an unknown distance table (%d levels, tile %.0f m) keeps the game's distances", n, size);
+        return base_bits;
+    }
+    float want = live_value(&terrain_detail);
+    if (now != want) {
+        for (int i = 0; i < n; i++) table[i] = game[i] * want;
+        mem_thaw(at, bytes);
+        memcpy((void *)(uintptr_t)at, table, bytes);
+        static float logged = 1;
+        float last;
+        __atomic_exchange(&logged, &want, &last, __ATOMIC_RELAXED);
+        if (last != want) rt_log("detail: terrain detail distance %.1fx (coarsest level within %.0f m)", want, table[0] + base * want);
+    }
+    base *= want;
+    memcpy(&base_bits, &base, sizeof base);
+    return base_bits;
 }
 
 static int level(const char *key, int maximum) {
@@ -297,64 +401,119 @@ static void update_people_shown(const RtLoaded *main, uint64_t frame) {
     fix_heap_counter(main, manager, target, &good_slots, frame);
 }
 
-static void update_entry(uint64_t map, Detail *entry, int multiplier) {
+static uint64_t find_node(uint64_t map, const char *name) {
     uint64_t node = read_ptr(map + 0x38);
-    const size_t name_size = strlen(entry->name);
+    const size_t name_size = strlen(name);
     for (int i = 0; i < 64 && node; ++i) {
-        if (!accessible(node, 0x64, 0)) return;
+        if (!accessible(node, 0x64, 0)) return 0;
         uint64_t chars = read_ptr(node + 0x18);
-        uint64_t length = read_ptr(node + 0x20);
-        if (length == name_size && accessible(chars, length, 0) &&
-            !memcmp((const void *)(uintptr_t)chars, entry->name, name_size)) {
-            uint64_t at = node + 0x58;
-            if (!accessible(at, sizeof entry->written, 1)) return;
-            float current[3];
-            memcpy(current, (const void *)(uintptr_t)at, sizeof current);
-            if (node != entry->node || memcmp(current, entry->written, sizeof current)) {
-                if (!(current[0] > 0 && current[0] < current[1] && current[1] < current[2] && current[2] < 10000)) {
-                    entry->node = 0;
-                    return;
-                }
-                if (node != entry->node || memcmp(current, entry->original, sizeof current)) entry->logged = -1;
-                entry->node = node;
-                memcpy(entry->original, current, sizeof current);
-                memcpy(entry->written, current, sizeof current);
-            }
-            float scaled[3];
-            // The UI lists distances based on the unmodded game. A mod may already raise
-            // individual thresholds (e.g. 24 / 9000 / 9999 m). Keep those as a floor,
-            // rather than multiplying them into enormous distances on every LOD tier.
-            for (int j = 0; j < 3; ++j) {
-                float requested = entry->baseline[j] * (float)multiplier;
-                scaled[j] = entry->original[j] > requested ? entry->original[j] : requested;
-            }
-            if (memcmp(current, scaled, sizeof scaled)) {
-                mem_thaw(at, sizeof scaled);
-                memcpy((void *)(uintptr_t)at, scaled, sizeof scaled);
-                memcpy(entry->written, scaled, sizeof scaled);
-            }
-            if (entry->logged != multiplier) {
-                entry->logged = multiplier;
-                rt_log("detail: %s full model within %.0f m (requested at least %.0f m, loaded %.0f m); thresholds %.0f / %.0f / %.0f m",
-                       entry->label, scaled[0], entry->baseline[0] * multiplier, entry->original[0],
-                       scaled[0], scaled[1], scaled[2]);
-            }
-            return;
-        }
+        if (read_ptr(node + 0x20) == name_size && accessible(chars, name_size, 0) &&
+            !memcmp((const void *)(uintptr_t)chars, name, name_size)) return node;
         uint64_t next = read_ptr(node);
-        if (next == node) return;
+        if (next == node) return 0;
         node = next;
     }
+    return 0;
+}
+
+static void update_entry(uint64_t map, Detail *entry, int multiplier) {
+    uint64_t node = find_node(map, entry->name);
+    if (!node) return;
+    uint64_t at = node + 0x58;
+    if (!accessible(at, sizeof entry->written, 1)) return;
+    float current[3];
+    memcpy(current, (const void *)(uintptr_t)at, sizeof current);
+    if (node != entry->node || memcmp(current, entry->written, sizeof current)) {
+        if (!(current[0] > 0 && current[0] < current[1] && current[1] < current[2] && current[2] < 10000)) {
+            entry->node = 0;
+            return;
+        }
+        if (node != entry->node || memcmp(current, entry->original, sizeof current)) entry->logged = -1;
+        entry->node = node;
+        memcpy(entry->original, current, sizeof current);
+        memcpy(entry->written, current, sizeof current);
+    }
+    float scaled[3];
+    // The UI lists distances based on the unmodded game. A mod may already raise
+    // individual thresholds (e.g. 24 / 9000 / 9999 m). Keep those as a floor,
+    // rather than multiplying them into enormous distances on every LOD tier.
+    for (int j = 0; j < 3; ++j) {
+        float requested = entry->baseline[j] * (float)multiplier;
+        scaled[j] = entry->original[j] > requested ? entry->original[j] : requested;
+    }
+    if (memcmp(current, scaled, sizeof scaled)) {
+        mem_thaw(at, sizeof scaled);
+        memcpy((void *)(uintptr_t)at, scaled, sizeof scaled);
+        memcpy(entry->written, scaled, sizeof scaled);
+    }
+    if (entry->logged != multiplier) {
+        entry->logged = multiplier;
+        rt_log("detail: %s full model within %.0f m (requested at least %.0f m, loaded %.0f m); thresholds %.0f / %.0f / %.0f m",
+               entry->label, scaled[0], entry->baseline[0] * multiplier, entry->original[0],
+               scaled[0], scaled[1], scaled[2]);
+    }
+}
+
+// ---- mesh detail distance of objects and of cliffs and mountains (TOTK_OBJECT_DETAIL, TOTK_CLIFF_DETAIL)
+// Three switch distances per size class (bounding radius below size). The first five rows are objects.
+static const struct { float size, d[3]; } object_classes[] = {
+    {0, {20, 40, 60}},   // the entry itself, for models without a class
+    {2, {30, 40, 60}}, {5, {40, 80, 100}}, {25, {80, 150, 250}}, {60, {100, 200, 300}},
+    {200, {180, 280, 400}}, {350, {350, 500, 1000}}, {1000, {650, 900, 1500}},
+};
+enum { CLIFF_CLASS = 5 };
+
+// Changes only distances that are the game's at a factor written here, so a mod's own table stays as it is.
+// Returns 0 for those.
+static int scale_class(uint64_t at, int k, float want) {
+    float now[3], next[3];
+    const float *game = object_classes[k].d;
+    if (!accessible(at, sizeof now, 1)) return 0;
+    memcpy(now, (const void *)(uintptr_t)at, sizeof now);
+    int known = 0;
+    for (int f = 0; f < SCALES && !known; f++)
+        known = now[0] == game[0] * detail_scales[f] && now[1] == game[1] * detail_scales[f] && now[2] == game[2] * detail_scales[f];
+    if (!known) return 0;
+    for (int i = 0; i < 3; i++) next[i] = game[i] * want;
+    if (memcmp(now, next, sizeof now)) {
+        mem_thaw(at, sizeof next);
+        memcpy((void *)(uintptr_t)at, next, sizeof next);
+    }
+    return 1;
+}
+
+static void update_objects(uint64_t map) {
+    uint64_t node = find_node(map, "field_graphic");
+    if (!node || !accessible(node, 0x78, 0)) return;
+    float objects = live_value(&object_detail), cliffs = live_value(&cliff_detail);
+    int done = scale_class(node + 0x58, 0, objects), left = !done;
+    uint64_t at = read_ptr(node + 0x68), end = read_ptr(node + 0x70);
+    if (end > at && end - at <= 64 * 0x18 && (end - at) % 0x18 == 0 && accessible(at, end - at, 1))
+        for (; at < end; at += 0x18) {
+            float size;
+            memcpy(&size, (const void *)(uintptr_t)(at + 8), sizeof size);
+            int k = 1;
+            while (k < (int)(sizeof object_classes / sizeof *object_classes) && object_classes[k].size != size) k++;
+            if (k < (int)(sizeof object_classes / sizeof *object_classes) &&
+                scale_class(at + 0xc, k, k < CLIFF_CLASS ? objects : cliffs)) done++;
+            else left++;
+        }
+    static float logged_objects = 1, logged_cliffs = 1;
+    static int logged_left;
+    if (objects != logged_objects || cliffs != logged_cliffs || left != logged_left)
+        rt_log("detail: object detail distance %.1fx, cliffs and mountains %.1fx (%d size classes set, %d left as loaded)",
+               objects, cliffs, done, left);
+    logged_objects = objects, logged_cliffs = cliffs, logged_left = left;
 }
 
 void sv_detail_present(uint64_t frame) {
     static int people_level, pokemon_level;
-    if (!people_level) {
+    static unsigned seen;
+    int changed = !people_level || seen != cfg_version();
+    if (changed) {
+        seen = cfg_version();
         people_level = level("TOTK_PEOPLE_DETAIL", 10);
         pokemon_level = level("TOTK_POKEMON_DETAIL", 8);
-        if (people_level > 1 || pokemon_level > 1)
-            rt_log("detail: people at least %.0f m, Pokemon at least %.0f m; original GPU and application pools unchanged",
-                   people.baseline[0] * people_level, pokemon.baseline[0] * pokemon_level);
     }
     if ((rt_trace & RT_TRACE_PERF) && frame % 300 == 0) {
         uint64_t c = __atomic_exchange_n(&st_calls, 0, __ATOMIC_RELAXED), pr = __atomic_exchange_n(&st_promoted, 0, __ATOMIC_RELAXED),
@@ -370,7 +529,8 @@ void sv_detail_present(uint64_t frame) {
     const RtLoaded *main = ldr_module(0);
     if (!main) return;
     update_people_shown(main, frame);
-    if (people_level == 1 && pokemon_level == 1) return;
+    // The table is rebuilt only on a load, so a look every 15 presents is enough.
+    if (!changed && frame % 15) return;
     if (LOD_GLOBAL + 8 > main->size || LOD_MGR_VTABLE >= main->size) return;
     uint64_t p = read_ptr(main->base + LOD_GLOBAL);
     p = read_ptr(p);
@@ -379,6 +539,8 @@ void sv_detail_present(uint64_t frame) {
     if (!p || read_ptr(p) != main->base + LOD_MGR_VTABLE) return;
     uint64_t map = read_ptr(p + 0x30);
     if (!map) return;
-    if (people_level > 1) update_entry(map, &people, people_level);
-    if (pokemon_level > 1) update_entry(map, &pokemon, pokemon_level);
+    // Once raised, an entry is kept up to date at level 1 too, which puts the loaded distances back.
+    if (people_level > 1 || people.node) update_entry(map, &people, people_level);
+    if (pokemon_level > 1 || pokemon.node) update_entry(map, &pokemon, pokemon_level);
+    update_objects(map);
 }

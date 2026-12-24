@@ -263,10 +263,10 @@ At the next normal start (step 8), **PC Settings** is in the main menu under Opt
 
 Frame rate limits above 60 are experimental: effects may stutter. Restart after changing the limit so walking indoors stays smooth.
 
-**F1** opens the full in-game settings menu: Graphics, Settings, Controls, Advanced, Developer and Logs. The optional Saves page
+**F1** opens the full in-game settings menu: Graphics, Distance & Detail, Settings, Controls, Advanced, Developer and Logs. The optional Saves page
 still appears only when save slots are enabled. The game's **PC Settings** page under Options remains available too.
-Graphics includes the game resolution, scaling, DLAA / DLSS, FSR 2, frame generation, lighting and shadows. Settings
-includes population and model detail, game mode, performance compatibility options, volume and menu language. Advanced
+Graphics includes the game resolution, scaling, DLAA / DLSS, FSR 2, frame generation, lighting and shadows. Distance &
+Detail includes terrain, objects, people and Pokémon. Settings includes game mode, performance compatibility options, volume and menu language. Advanced
 keeps the lower-level Vulkan and troubleshooting options. Developer contains runtime logging, performance tracing,
 the flight recorder, input recording and system-info tools. Runtime logging is on by default; turning it off suppresses
 routine messages while fatal and crash reports remain available. Rows that need a restart are marked in the menu. Logs

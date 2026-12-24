@@ -310,6 +310,14 @@ bool opt_choice_list(const char *key, UiTextId label, const char *const *values,
     return true;
 }
 
+int opt_pick(const char *id, UiTextId label, const char *const *names, int n, int cur, UiTextId desc) {
+    RowView v = {names[cur], false, true, NULL};
+    int step = row(id, label, desc, v);
+    if (!step) return cur;
+    if (step == 2) return (cur + 1) % n;
+    return cur + step < 0 ? 0 : cur + step >= n ? n - 1 : cur + step;
+}
+
 bool opt_choice(const char *key, UiTextId label, const UiTextId *names, int n, UiTextId desc, const char *note) {
     enum { MAX = 32 };
     const CfgMeta *m = cfg_meta(key);

@@ -336,6 +336,9 @@ def setjmp_targets(mod, starts_abs):
 FIELD_SENSOR = 0x7002a61328
 FIELD_SCENE = 0x7000c3e3c4
 FIELD_SKIP = 0x7000c3e484
+# The terrain update stores the base split distance into the terrain object (x8) each frame, before the split test.
+TERRAIN_UPDATE = 0x7000c4fbc0
+TERRAIN_BASE = 0x7000c4fbf8
 FIELD_LOADS = {
     0x7002a613c0: (22, 0), 0x7002a613dc: (22, 0), 0x7002a614a8: (22, 4),
     0x7002a614b8: (8, 0), 0x7002a61550: (22, 0),
@@ -628,6 +631,9 @@ class Emitter:
                 if (entry == lo == FIELD_SCENE and a == FIELD_SKIP and code ==
                         '{ uint64_t ea = c->x[19] + 0x7c3ull; uint64_t v = LD8(ea); c->x[8] = (uint64_t)(v); }'):
                     code = code.replace('LD8(ea);', 'LD8(ea); if (v && sv_field_wake(ea - 0x7c3ull, VSF32(8))) v = 0;')
+                if (entry == lo == TERRAIN_UPDATE and a == TERRAIN_BASE and code ==
+                        '{ uint64_t ea = c->x[8] + 0xf0ull; ST32(ea, (uint32_t)c->x[9]); }'):
+                    code = '{ uint64_t ea = c->x[8] + 0xf0ull; ST32(ea, sv_terrain_base(ea - 0xf0ull, (uint32_t)c->x[9])); }'
                 emit(i, '    ' + op(i, code))
                 if field_sensor and a in FIELD_LOADS:
                     extra = 'field_outer' if FIELD_LOADS[a][1] >= 8 else 'field_extra'

@@ -1347,6 +1347,29 @@ sealed partial class MainWindow : Window
         var shadow = ChoiceBox(["0", "2048", "3072", "4096", "off"], ini.Get("shadow_res") ?? "0");
         var ao = ChoiceBox(["0", "1", "2", "3"], ini.Get("ao") ?? "0");
         var indirectLight = ChoiceBox(["0", "1", "2", "3"], ini.Get("indirect_light") ?? "0");
+        string[] detailLevels = ["1", "1.5", "2", "2.5", "3"];
+        string[] detailNames = ["Original game", "1.5x", "2x", "2.5x", "3x"];
+        string[] objectViewLevels = ["0", "1", "2"];
+        string[] peopleViewLevels = ["48", "70", "100"];
+        string[] pokemonViewLevels = ["auto", "40", "60", "100", "150"];
+        int Saved(string[] levels, string key, int fallback)
+        {
+            int index = Array.IndexOf(levels, ini.Get(key));
+            return index < 0 ? fallback : index;
+        }
+        var terrainDetail = ChoiceBox(["Original game", "1.5x", "2x (default)", "2.5x", "3x"], "2x (default)");
+        var cliffDetail = ChoiceBox(detailNames, detailNames[0]);
+        var objectDetail = ChoiceBox(detailNames, detailNames[0]);
+        var objectView = ChoiceBox(["Original game", "Larger objects earlier (default)", "Even earlier"], "Larger objects earlier (default)");
+        var peopleView = ChoiceBox(["Game (48 m)", "70 m", "100 m"], "Game (48 m)");
+        var pokemonView = ChoiceBox(["Automatic (40 m, 60 m from switch2 up)", "40 m", "60 m", "100 m", "150 m"],
+            "Automatic (40 m, 60 m from switch2 up)");
+        terrainDetail.SelectedIndex = Saved(detailLevels, "terrain_detail", 2);
+        cliffDetail.SelectedIndex = Saved(detailLevels, "cliff_detail", 0);
+        objectDetail.SelectedIndex = Saved(detailLevels, "object_detail", 0);
+        objectView.SelectedIndex = Saved(objectViewLevels, "field_promotion", 1);
+        peopleView.SelectedIndex = Saved(peopleViewLevels, "people_view", 0);
+        pokemonView.SelectedIndex = Saved(pokemonViewLevels, "pokemon_view", 0);
         var population = ChoiceBox(["switch", "switch2", "enhanced", "extreme"], ini.Get("population") ?? "switch");
         string Capped(string key, int maximum, string fallback) =>
             int.TryParse(ini.Get(key), out int saved) && saved > maximum ? maximum.ToString() : ini.Get(key) ?? fallback;
@@ -1369,10 +1392,6 @@ sealed partial class MainWindow : Window
             shadow.SelectedItem = values.ShadowResolution;
             ao.SelectedItem = values.AmbientOcclusion;
             indirectLight.SelectedItem = values.IndirectLight;
-            population.SelectedItem = values.Population;
-            peopleShown.SelectedItem = values.PeopleShown;
-            peopleDetail.SelectedIndex = Array.IndexOf(peopleLevels, values.PeopleDetail);
-            pokemonDetail.SelectedIndex = Array.IndexOf(pokemonLevels, values.PokemonDetail);
             stutter.SelectedItem = values.StutterReduction;
             runAhead.SelectedItem = values.RunAhead;
             Report((string)performancePreset.SelectedItem! + " preset selected. Click Save settings to apply it.");
@@ -1426,6 +1445,12 @@ sealed partial class MainWindow : Window
             shadow.SelectedItem = "0";
             ao.SelectedItem = "0";
             indirectLight.SelectedItem = "0";
+            terrainDetail.SelectedIndex = 2;
+            cliffDetail.SelectedIndex = 0;
+            objectDetail.SelectedIndex = 0;
+            objectView.SelectedIndex = 1;
+            peopleView.SelectedIndex = 0;
+            pokemonView.SelectedIndex = 0;
             population.SelectedItem = "switch";
             peopleShown.SelectedItem = "12";
             peopleDetail.SelectedIndex = 0;
@@ -1480,7 +1505,10 @@ sealed partial class MainWindow : Window
                     keepHotMemory.IsChecked == true, (string)renderScale.SelectedItem!,
                     (string)runAhead.SelectedItem!, replayAsync.IsChecked == true,
                     fsr3.IsChecked == true, fsr3Window.IsChecked == true,
-                    fsr3FrameGen: fsr3FrameGen.SelectedIndex == 1, staticColor: staticColor.IsChecked == true);
+                    fsr3FrameGen: fsr3FrameGen.SelectedIndex == 1, staticColor: staticColor.IsChecked == true,
+                    terrainDetail: detailLevels[terrainDetail.SelectedIndex], cliffDetail: detailLevels[cliffDetail.SelectedIndex],
+                    objectDetail: detailLevels[objectDetail.SelectedIndex], objectView: objectViewLevels[objectView.SelectedIndex],
+                    peopleView: peopleViewLevels[peopleView.SelectedIndex], pokemonView: pokemonViewLevels[pokemonView.SelectedIndex]);
             state.Colour = (string)colour.SelectedItem!;
             state.Save();
             ApplyEdition();
@@ -1497,7 +1525,7 @@ sealed partial class MainWindow : Window
         Page("Settings", "Display and performance", Card(Stack(
             Text("Performance preset", 14), performancePreset,
             applyPresetButton,
-            Text("Presets adjust shadows, lighting, population, model detail, stutter reduction and run-ahead. " +
+            Text("Presets adjust shadows, lighting, stutter reduction and run-ahead. " +
                 "Resolution, upscaling, FPS and frame generation stay unchanged; click Save settings to apply. " +
                 "Quality may reduce performance or increase memory use.", 13, "#B9AECF"),
             Text("FPS limit", 14), fps, Text("Window size (windowed mode)", 14), size,
@@ -1517,10 +1545,13 @@ sealed partial class MainWindow : Window
             Text("Ambient occlusion (0 = off; 1-3 quality)", 14), ao,
             Text("Indirect light (0 = off; 1-3 quality)", 14), indirectLight,
             Text("Screen-space GPU effects; the game's memory pools stay unchanged.", 13, "#B9AECF"),
+            Text("Terrain detail distance", 14), terrainDetail, Text("Cliff and mountain detail distance", 14), cliffDetail,
+            Text("Object detail distance", 14), objectDetail, Text("Object view distance", 14), objectView,
             Text("Wild Pokémon", 14), population,
             Text("Town people shown", 14), peopleShown,
             Text("How many static town people can have models at once. Higher counts may need more memory.", 13, "#B9AECF"),
             Text("People detail", 14), peopleDetail, Text("Pokémon detail", 14), pokemonDetail,
+            Text("People view distance", 14), peopleView, Text("Wild Pokémon view distance", 14), pokemonView,
             Text("Minimum full-detail distance; an LOD mod may already use more. Spawning is separate.", 13, "#B9AECF"),
             Text("Stutter reduction", 14), stutter,
             Text("Run-ahead", 14), runAhead,

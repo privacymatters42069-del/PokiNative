@@ -33,13 +33,24 @@ static int memory_calls, vram_calls, vram_mode;
 static uint64_t test_base, test_size;
 
 int cfg_int(const char *name) { (void)name; abort(); }
+uint64_t kern_now_ns(void) { return 0; }
 const RtLoaded *ldr_module(int i) { (void)i; abort(); }
 uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
     if (a < test_base || a - test_base >= test_size) return 1;
     *out = (RtMemoryInfo){.base = test_base, .size = test_size, .perm = 3};
     return 0;
 }
-void mem_thaw(uint64_t a, uint64_t n) { (void)a; (void)n; abort(); }
+void mem_thaw(uint64_t a, uint64_t n) { assert(a >= test_base && a + n <= test_base + test_size); }
+static double terrain_want = 1, object_want = 1, cliff_want = 1, people_want = 48;
+static unsigned terrain_version;
+unsigned cfg_version(void) { return terrain_version; }
+double cfg_double(const char *name) {
+    if (!strcmp(name, "TOTK_OBJECT_DETAIL")) return object_want;
+    if (!strcmp(name, "TOTK_CLIFF_DETAIL")) return cliff_want;
+    if (!strcmp(name, "TOTK_PEOPLE_VIEW")) return people_want;
+    assert(!strcmp(name, "TOTK_TERRAIN_DETAIL"));
+    return terrain_want;
+}
 uint32_t mem_query_local(uint64_t a, RtMemoryInfo *out) { return mem_query(a, out); }
 
 void rt_log(const char *fmt, ...) {
@@ -86,6 +97,93 @@ static float inner_only(uint64_t component, uint64_t scene, uint64_t caller) {
     float inner = sv_field_extra(component, scene, caller, &outer);
     assert(!outer);
     return inner;
+}
+
+static float terrain_base(uint64_t terrain, float base) {
+    uint32_t bits;
+    memcpy(&bits, &base, 4);
+    bits = sv_terrain_base(terrain, bits);
+    memcpy(&base, &bits, 4);
+    return base;
+}
+
+static void check_terrain(uint64_t terrain) {
+    const float game[5] = {994.3689f, 464.0388f, 198.8738f, 66.2913f, 0};
+    float *table = (float *)(uintptr_t)(terrain + 0x400);
+    memset((void *)(uintptr_t)terrain, 0, 0x500);
+    memcpy(table, game, sizeof game);
+    ST64(terrain, 0x700449d098ull);
+    ST64(terrain + 0xb8, terrain + 0x400);
+    ST64(terrain + 0xc0, terrain + 0x414);
+    *(float *)(uintptr_t)(terrain + 0x100) = 500;
+    const float steps[] = {1, 2, 2, 3, 1.5f, 1};   // repeated and live changes always start from the game's values
+    for (unsigned s = 0; s < 6; s++) {
+        terrain_want = steps[s], terrain_version++;
+        assert(terrain_base(terrain, 25) == 25 * steps[s]);
+        for (int i = 0; i < 5; i++) assert(fabsf(table[i] - game[i] * steps[s]) <= game[i] * 1e-4f);
+    }
+    terrain_want = 2, terrain_version++;
+    table[1] = 500;   // not the game's formula: untouched
+    assert(terrain_base(terrain, 25) == 25 && table[0] < 1000 && table[1] == 500);
+    table[1] = game[1];
+    ST64(terrain + 0xc0, terrain + 0x400);
+    assert(terrain_base(terrain, 25) == 25);
+    ST64(terrain + 0xc0, terrain + 0x414);
+    ST64(terrain, 0);
+    assert(terrain_base(terrain, 25) == 25 && table[0] < 1000);
+}
+
+static void check_objects(uint64_t map) {
+    memset((void *)(uintptr_t)map, 0, 0x500);
+    uint64_t node = map + 0x100, name = map + 0x200, rows = map + 0x300;
+    strcpy((char *)(uintptr_t)name, "field_graphic");
+    ST64(map + 0x38, node);
+    ST64(node + 0x18, name);
+    ST64(node + 0x20, 13);
+    ST64(node + 0x68, rows);
+    ST64(node + 0x70, rows + 7 * 0x18);
+    memcpy((void *)(uintptr_t)(node + 0x58), object_classes[0].d, 12);
+    for (int k = 1; k < 8; k++) memcpy((void *)(uintptr_t)(rows + (k - 1) * 0x18 + 8), &object_classes[k], 16);
+    const float steps[][2] = {{1.5f, 2}, {3, 1}, {2.5f, 2.5f}, {1, 3}, {1, 1}};
+    for (unsigned s = 0; s < 5; s++) {
+        object_want = steps[s][0], cliff_want = steps[s][1], terrain_version++;
+        update_objects(map);
+        for (int k = 0; k < 8; k++) {
+            const float *at = (const float *)(uintptr_t)(k ? rows + (k - 1) * 0x18 + 0xc : node + 0x58);
+            for (int i = 0; i < 3; i++) assert(at[i] == object_classes[k].d[i] * steps[s][k >= 5]);
+        }
+    }
+    float *mod = (float *)(uintptr_t)(rows + 0xc);   // a mod's own row stays
+    mod[0] = 90, mod[1] = 120, mod[2] = 181;
+    object_want = 2, terrain_version++;
+    update_objects(map);
+    assert(mod[0] == 90 && mod[2] == 181 && mod[6] == 80);
+    object_want = cliff_want = 1, terrain_version++;
+}
+
+static void check_people(uint64_t component, uint64_t scene, float *profile) {
+    const uint64_t caller = 0x7000c3e588ull;
+    float outer, saved[4];
+    memcpy(saved, profile, sizeof saved);
+    memcpy(profile, (float[]){47.5f, 49.5f, 67.5f, 69.5f}, sizeof saved);
+    ST64(component, 0x70044a2ab0ull);   // a script, not a model
+    ST32(component + 0x28, 0);
+    sv_field_init(0);
+    assert(!sv_field_extra(component, scene, caller, &outer) && !outer && !sv_field_wake(scene, 100));
+    people_want = 100, terrain_version++;
+    assert(sv_field_extra(component, scene, caller, &outer) == 52.5f && outer == 52.5f);
+    assert(sv_field_wake(scene, 121) && !sv_field_wake(scene, 122));
+    ST32(component + 0x28, 4);
+    people_want = 48, terrain_version++;
+    assert(!sv_field_extra(component, scene, caller, &outer) && sv_field_wake(scene, 121));   // still loaded: let it go
+    ST32(component + 0x28, 0);
+    assert(!sv_field_wake(scene, 121));
+    profile[0] = 50;
+    people_want = 100, terrain_version++;
+    assert(!sv_field_extra(component, scene, caller, &outer));
+    people_want = 48, terrain_version++;
+    memcpy(profile, saved, sizeof saved);
+    ST64(component, 0x70044a1f38ull);
 }
 
 static void check_field_bounds(void) {
@@ -181,6 +279,9 @@ static void check_field_bounds(void) {
         assert(sv_field_extra(component, scene, caller, &outer) == shift[i]);
         assert(outer == shift[i]);
     }
+    sv_field_init(2);
+    assert(sv_field_extra(component, scene, caller, &outer) == 1.5f * 1100 - 110 + 50);
+    sv_field_init(1);
     ST32(component + 0x28, 0);
     ST64(component + 0x308, 0);
     assert(sv_field_wake(scene, 1314));
@@ -193,6 +294,9 @@ static void check_field_bounds(void) {
     ST32(table + 8, UINT32_MAX);
     assert(!sv_field_wake(scene, 500));
     assert(profile[0] == 110 && profile[3] == 275);
+    check_people(component, scene, profile);
+    check_terrain(test_base);
+    check_objects(test_base);
 #ifdef _WIN32
     VirtualFree(guest, 0, MEM_RELEASE);
 #else

@@ -1,5 +1,14 @@
 # Progress
 
+## Add distance and detail settings and their F1 tab (2026-12-24)
+
+- `recomp/gen.py`, `runtime/cpu.h`, `runtime/sv_detail.c`, `runtime/cfg.c`: new live `[display]` settings `terrain_detail` (default 2, 1 is the original game), `cliff_detail`, `object_detail` and `people_view` (defaults as in the original game). `people_detail` and `pokemon_detail` now also change at once. `field_promotion = 2` lets larger objects appear earlier still. `runtime/data_patch.c`: `pokemon_view` sets how far away wild Pokémon appear, after a restart. See `docs/memory-hierarchy.md`. Needs a re-lift and rebuild.
+- `runtime/ui/menu.cpp`, `runtime/ui/option_rows.*`, `runtime/ui_text.*`: new F1 tab with these rows, the people and Pokémon settings, and Original Game, Recommended and Ultra presets. The Balanced, Performance and Quality presets no longer change people or Pokémon settings. Both launchers have the new rows and the same preset change.
+- Verification: `tests/sv_detail_memory.c`, `tools/check_launcher.py` and `tools/check_content.py` passed. A Linux savestate replay switched the six live settings up and back without errors. The tab was viewed in English and German.
+- Cost on RADV's null Van Gogh device (real driver CPU cost, no GPU), 720 presents, two to four runs per setting: identical runs with the original values ranged from 45.4 to 59.5 ms per frame, more than any difference between settings (Ultra values of the live settings: 48.6 to 56.8 ms), so no CPU cost could be established. An earlier set of two runs per factor suggested about 4% more frame time for terrain at 2 and 7% at 3. RAM rose by about 30 MiB with `people_view = 100` and about 40 MiB with all live settings at their Ultra values. Ultra's restart settings (people shown, population, object and wild Pokémon view distance) were not part of this.
+- Limits: GPU cost is unmeasured. No real GPU or Windows test. The savestate replay starts after the data files load, so `pokemon_view` has not run in the game. No image shows a clear benefit of the terrain setting yet, because the cliff in the savestate is close. The C# launchers were not compiled because dotnet is missing here. The Russian texts need a native check.
+- Next: a Deck run at a spot with distant hills, switching the settings live, then choose the defaults.
+
 ## Reduce render-thread work while recording a frame (2026-12-23)
 
 - `runtime/vk_usnap.c`, `runtime/vk_memory.c`, `runtime/vk.h`, `runtime/cfg.c`: uniform ranges of 8 to 128 KiB keep their copy across submissions while the write watch reports no write to their pages, and a changed range takes only the pages written since. `TOTK_UBO_KEEP=0` copies every range each time as before; `=check` compares every kept copy with guest memory and logs differences. With `trace = perf`, the `vk_usnap:` summary comes every 600 submissions.

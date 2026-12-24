@@ -40,7 +40,7 @@ The top runtime ceiling is an application-memory accounting limit, not 3285 MiB 
 
 The Violet 4.0.0 component sensor can have model metadata before the first draw. `runtime/sv_detail.c` reads the model handle at component `+0x308`, the local sphere radius at model `+0x30c`, the scale at scene `+0xc0` and the existing distance offset at scene `+0x7b0`. The extra distance is the scaled radius minus the offset, with a minimum of zero. The largest absolute scale accounts for nonuniform scaling.
 
-Set `field_promotion = 0` under `[display]` in `pokinative.ini` or set `TOTK_FIELD_PROMOTION=0` and restart to disable automatic promotion. The default is `1`. Re-lift and rebuild when upgrading from a build without these sensor hooks.
+Set `field_promotion = 0` under `[display]` in `pokinative.ini` or set `TOTK_FIELD_PROMOTION=0` and restart to disable automatic promotion. The default is `1`; `2` multiplies the base activation distances below by 1.5. Re-lift and rebuild when upgrading from a build without these sensor hooks.
 
 Promotion applies to individual `objects_un_` models using the 110/165/220/275 m profile on the direct sensor path. The scaled radius selects the minimum activation distance before extent compensation:
 
@@ -58,6 +58,22 @@ For promoted models, `recomp/gen.py` shifts activation, removal, preload and rel
 Setup's shader census writes `field-bounds.bin` next to `romfs-index.bin`. The runtime looks up each model path as the scene is evaluated, applying the current scale. A missing index, different image or active RomFS mods cause the runtime to learn bounds from live models instead. Unknown models initially preload at the game's distance. Valid paths can reuse the learned radius for the rest of the session. Instance groups (`ins_`) are excluded.
 
 With promotion disabled, for smaller objects and for the three larger profiles, only the inner thresholds get extent compensation from loaded metadata. Corrections that would reach the outer thresholds are skipped in this mode.
+
+## Terrain detail distance
+
+The ground is a quadtree of tiles, 500 m at the coarsest level. A tile splits into four while the camera is closer than the distance for its level. The terrain object (vtable main+0x449d098) holds these distances as a float table at `+0xb8`, coarsest first (994.4, 464.0, 198.9, 66.3, 0), and a base distance (25) at `+0xf0` that is added to each entry. The terrain update main+0xc4fbc0 stores the base every frame. The split test main+0x208b038 and the tile walk main+0xb7ae24, which writes the tile list for the GPU, both read the same two fields.
+
+`recomp/gen.py` routes the store of the base through `sv_terrain_base` in `runtime/sv_detail.c`, which multiplies the table and the base by `terrain_detail`. It only changes a table that matches the game's formula for the tile size; any other table keeps the game's distances and is logged once. Set `terrain_detail` under `[display]` in `pokinative.ini` or in the F1 menu (Distance & Detail). It changes at once. `1` is the original game.
+
+Software-rendered savestate replays showed broken cliffs at every factor, including `1`. The test stand-in for the write watch caused this: an older build without the terrain code showed it too, and the current build was correct in 3 of 3 runs with the stand-in off and in 3 of 3 with all writing threads paused during its scans. With paused threads the terrain was correct at 1, 1.5, 2, 2.5 and 3. The tile list was not full at 3 (208 of 4,096 entries at most).
+
+## Object, cliff and people distances
+
+These settings are in `[display]` and in F1 under Distance & Detail. All but `pokemon_view` change at once.
+
+- `object_detail` and `cliff_detail` (1, 1.5, 2, 2.5 or 3) multiply the mesh switch distances of the game's `field_graphic` table. Objects are the entry itself and the size classes below 60 m; cliffs and mountains are the three larger classes. They change which mesh is drawn, not when an object appears. Rows that do not hold the game's distances, such as those of a LOD mod, stay as loaded.
+- `people_view` (48, 70 or 100 m) moves the thresholds at which town people and placed Pokémon appear and leave. They share the sensor profile 47.5/49.5/67.5/69.5 m; in the savestate examined, all 168 components with it belonged to them. All four thresholds move together.
+- `pokemon_view` (auto, 40, 60, 100 or 150 m) sets how far away wild Pokémon appear, in `runtime/data_patch.c`. It is applied when the data file loads, so it needs a restart. `auto` is the game's 40 m, or 60 m with a higher population. In an earlier test 150 m caused flicker and vanishing trees; it has not been retested since the memory model changed.
 
 ## Long-session diagnostics
 
