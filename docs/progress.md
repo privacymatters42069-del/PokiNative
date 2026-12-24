@@ -1,5 +1,12 @@
 # Progress
 
+## Mailbox default and Steam Deck performance (2026-12-24)
+
+- `runtime/cfg.c`, `runtime/lua/menu_mod.lua`, `launcher/MainForm.cs`, `launcher-linux/MainWindow.cs`, `launcher-linux/Services.cs` and `recomplauncher.json` use Mailbox by default, including the Steam Deck profile. Explicit FIFO and Immediate settings take priority. Startup shortcuts remain visible for six seconds.
+- Built both launchers and the Linux runtime. The settings probe confirmed all three modes. `tests/cfg_settings_log.c`, selftest, syntax, launcher and content checks passed. `runtime/cfg_probe.c` reported the same six file persistence and permission failures on Perf7 and the Mailbox build.
+- All five Deck logs ended normally. The latest session averaged 36–37 FPS over its final 169 seconds. Both recorded F5 captures predate the disk-only memory release fix.
+- Next: compare CPU and GPU timings along the same city route with fixed settings, and check private memory before and after F5 on the current build.
+
 ## Ground item visibility and detail defaults (2026-12-24)
 
 - `runtime/cfg.c`, `runtime/sv_detail.c`, `runtime/ui/menu.cpp`, `runtime/ui_text.{c,h}`, both launcher settings screens and Linux `Services.cs` now offer live `item_view` in F1 and use 2x item visibility, 2x object detail and 3x tree detail for Recommended. Existing explicit selections still take priority. Updated both launcher guides, the memory hierarchy and LOD reference.
