@@ -708,6 +708,9 @@ static int rewind_arm_run(Cpu *c) {
         plat_file_mkdir_p(rw_dir);
         int written = rw_threads && mem_rewind_stream_extra(path, recordings, recording_bytes);
         free(recordings);
+        // Disk-only captures never restore from RAM. The thread and meta writers
+        // use separate buffers. Keep the snapshot for a pending in-session rewind.
+        if (rw_capture || rw_f5_window) mem_rewind_release();
         if (!written) {
             rt_log("rewind: the capture write failed (%s) - the window runs on unrewound", path);
             capture_threads_bin(0);
