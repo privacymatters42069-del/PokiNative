@@ -2055,7 +2055,7 @@ static void perf_full_draw(const MenuTarget *t, float scale) {
 // list, over everything). A live toast keeps the frame machinery running even with the menu closed and
 // the perf overlay off - the early return below yields to it.
 static PlatMutex toast_lock = PLAT_MUTEX_INIT;
-static char toast_text[192];
+static char toast_text[320];
 static uint64_t toast_until;
 static bool startup_pending, startup_savestates;
 
@@ -2072,7 +2072,7 @@ static void show_startup_hint() {
 #else
     if (input_deck_mode() && input_deck_paddle_available()) key = "L4";
 #endif
-    char keys[192];
+    char keys[sizeof toast_text];
     snprintf(keys, sizeof keys, menu_text(UI_MENU_KEYS), key, startup_savestates ? menu_text(UI_MENU_STATE_KEYS) : "");
     plat_mutex_lock(&toast_lock);
     uint64_t now = plat_now_ns();
@@ -2100,7 +2100,7 @@ static int toast_live(void) {
 }
 
 static void toast_draw(float scale) {
-    char text[192];
+    char text[sizeof toast_text];
     plat_mutex_lock(&toast_lock);
     int live = plat_now_ns() < toast_until;
     if (live) memcpy(text, toast_text, sizeof text);

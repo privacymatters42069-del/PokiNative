@@ -24,8 +24,8 @@ typedef struct { const char *lang; const char *const *text; } Row;
     [UI_SWKBD_CANCEL] = cancel, [UI_SWKBD_PAD_HINT] = hint, LANG_NAMES
 
 static const char *const text_en[UI_TEXT_COUNT] = {
-    [UI_MENU_KEYS] = "%s Menu%s\nF10 Performance overlay    F11 Fullscreen",
-    [UI_MENU_STATE_KEYS] = "    F5 Save state    F7 Load state",
+    [UI_MENU_KEYS] = "%s Menu    F10 Performance overlay    F11 Fullscreen%s",
+    [UI_MENU_STATE_KEYS] = "\nExperimental: F5 Save state    F7 Load state",
     [UI_MENU_INPUT_KEYS] = "\nF2 Record inputs    F3 Replay inputs",
     SWKBD("Text entry", "Enter a name", "Horse", "OK", "Cancel", "Controller: A = OK, B = Cancel"),
 
@@ -450,8 +450,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
 };
 
 static const char *const text_ru[UI_TEXT_COUNT] = {
-    [UI_MENU_KEYS] = "%s Меню%s\nF10 Производительность    F11 Полный экран",
-    [UI_MENU_STATE_KEYS] = "    F5 Сохранить состояние    F7 Загрузить",
+    [UI_MENU_KEYS] = "%s Меню    F10 Производительность    F11 Полный экран%s",
+    [UI_MENU_STATE_KEYS] = "\nЭкспериментально: F5 Сохранить состояние    F7 Загрузить",
     [UI_MENU_INPUT_KEYS] = "\nF2 Запись ввода    F3 Повтор ввода",
     SWKBD("Ввод текста", "Введите имя", "Лошадь", "ОК", "Отмена", "Контроллер: A — ОК, B — отмена"),
 
@@ -874,8 +874,8 @@ SWKBD_ONLY(text_ko, "문자 입력", "이름을 입력하세요", "말", "확인
 
 // German: what the Controls page shows (ui/menu.cpp layout_controls); the rest of the menu falls back to English.
 static const char *const text_de[UI_TEXT_COUNT] = {
-    [UI_MENU_KEYS] = "%s Menü%s\nF10 Leistungsanzeige    F11 Vollbild",
-    [UI_MENU_STATE_KEYS] = "    F5 Zustand speichern    F7 Zustand laden",
+    [UI_MENU_KEYS] = "%s Menü    F10 Leistungsanzeige    F11 Vollbild%s",
+    [UI_MENU_STATE_KEYS] = "\nExperimentell: F5 Zustand speichern    F7 Zustand laden",
     [UI_MENU_INPUT_KEYS] = "\nF2 Eingaben aufnehmen    F3 Eingaben abspielen",
     SWKBD("Texteingabe", "Gib einen Namen ein", "Pferd", "OK", "Abbrechen", "Controller: A = OK, B = Abbrechen"),
     [UI_MENU_TAB_CONTROLS] = "Steuerung", [UI_MENU_CONTINUE] = "Zurück", [UI_MENU_QUIT] = "Spiel beenden",
