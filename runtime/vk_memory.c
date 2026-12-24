@@ -919,7 +919,7 @@ static int query_stamp(uint64_t lo, uint64_t hi, uint32_t g) {
 // wrote once stayed lost until it wrote it again. So each range's shadow bytes are kept at the submit (base); at the
 // fence only the words the GPU changed go to guest memory, and the words the CPU changed meanwhile go to the shadow.
 // =0: the whole range is copied back as before.
-typedef struct { uint64_t lo, hi, seq; uint8_t *base; } SRange;
+typedef struct { uint64_t lo, hi, seq, serial; uint8_t *base; } SRange;
 static PlatMutex shadow_lock = PLAT_MUTEX_INIT;   // after pool_lock; before gen_lock
 // Base copies of the ranges the GPU writes, reused by size (powers of two from 4 KiB): about 2 MiB a frame.
 #define BASE_CLASSES 11                           // the last one 4 MiB; larger ones are allocated and freed each time
@@ -1059,7 +1059,7 @@ static void shadow_refresh(PoolRec *r, uint64_t a, uint64_t b, const SRange *w) 
 // shadow_lock held: copy [a, b) except for pending GPU writes (spend from index i on).
 static void shadow_copy(PoolRec *r, uint64_t a, uint64_t b, int i) {
     for (; i < nspend_submitted; i++)
-        if (spend[i].lo < b && spend[i].hi > a) {
+        if (spend[i].lo < b && spend[i].hi > a && spend[i].serial == r->serial) {
             if (spend[i].lo > a) shadow_copy(r, a, spend[i].lo, i + 1);
             if (spend[i].hi < b) shadow_copy(r, spend[i].hi, b, i + 1);
             if (s_refresh > 0)   // the dirty run reaches into the pending range: refresh its shadow bytes
@@ -1141,7 +1141,7 @@ void vk_mem_shadow_sync(void) {
         if (!s_merge) continue;
         const pidx_ent *e = pidx_find(&pool_index, w->lo, w->hi - w->lo);
         PoolRec *r = e ? e->buf : NULL;
-        if (!r || !r->smap || w->lo < r->import_lo || w->hi > r->import_hi) continue;
+        if (!r || r->serial != w->serial || !r->smap || w->lo < r->import_lo || w->hi > r->import_hi) continue;
         if ((w->base = base_get(w->hi - w->lo))) memcpy(w->base, r->smap + (w->lo - r->import_lo), w->hi - w->lo);
     }
     nspend_submitted = nspend;
@@ -1184,9 +1184,15 @@ void vk_mem_gpu_pending(uint64_t addr, uint64_t size, uint64_t fence) {
     static int rbw_asked = -1;
     if (rbw_asked < 0) rbw_asked = cfg_is_set("TOTK_READBACK_WATCH") || cfg_is_set("TOTK_READBACK_GUARD");
     if (rbw_asked) rbw_arm_range(addr, size, fence);
+    // The guest can recycle the address before submission or before the completion callback.
+    // Keep retired entries in fence order, but never refresh or merge them into a new pool.
+    plat_mutex_lock_shared(&pool_lock);
+    const pidx_ent *e = pidx_find(&pool_index, addr, size);
+    uint64_t serial = e ? ((PoolRec *)e->buf)->serial : 0;
+    plat_mutex_unlock_shared(&pool_lock);
     plat_mutex_lock(&shadow_lock);
     if (nspend == cspend) grow((void **)&spend, &cspend, sizeof *spend);
-    spend[nspend++] = (SRange){.lo = addr, .hi = addr + size};
+    spend[nspend++] = (SRange){.lo = addr, .hi = addr + size, .serial = serial};
     shadow_writeback = 1;
     plat_mutex_unlock(&shadow_lock);
 }
@@ -1239,7 +1245,7 @@ void vk_gpu_written(uint64_t addr, uint64_t size) {
         for (int i = 0; i < nspend_submitted; i++)
             if (spend[i].lo == addr && spend[i].hi == addr + size && (w < 0 || spend[i].seq < spend[w].seq)) w = i;
         uint8_t *base = w >= 0 ? spend[w].base : NULL;
-        if (r && r->smap && addr >= r->import_lo && addr + size <= r->import_hi) {
+        if (w >= 0 && r && r->serial == spend[w].serial && r->smap && addr >= r->import_lo && addr + size <= r->import_hi) {
             mem_thaw(addr, size);
             if (base) shadow_merge((uint8_t *)(uintptr_t)addr, r->smap + (addr - r->import_lo), base, size), s_merged++;
             else memcpy((void *)(uintptr_t)addr, r->smap + (addr - r->import_lo), size), s_nobase += s_merge > 0;
