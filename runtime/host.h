@@ -240,6 +240,7 @@ void plugin_init_done(const RtLoaded *m);                    // after a plugin m
 void plugin_inits_done(void);                                // after all module inits
 void lod_init(void);                                       // PokiNative lod.c: from rt_patches_init
 void cmd_trace_init(void);                                 // PokiNative cmd_trace.c: from rt_patches_init
+int cmd_camera_selftest(void);                             // nonzero on success
 int cmd_storm_guard_mode(void);                            // 0 off, 1 log, 2 skip (TOTK_LOD_STORM_GUARD)
 void cmd_cam_height_present(uint64_t frame);               // TOTK_CAM_HEIGHT: log candidate objects' float
                                                            // triples while a storm window is open (nvn_api_obj.c)
