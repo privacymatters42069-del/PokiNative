@@ -3745,14 +3745,14 @@ static void entry_cpu(Cpu *c, RtThread *t) {
 // text of both launch functions (sdk_table.c: the trampoline 0x700537e9f0 spans
 // 0x74 bytes to 0x700537ea64, the CreateThread wrapper 0x70053783c0 spans 0xd4
 // bytes to 0x7005378494). Dispatching a reborn thread into either range is
-// always the crossing, never honest work. Called from rt_dispatch on every
-// dispatch; cheap: one atomic load plus the record check.
+// always the crossing, never honest work. rt_dispatch first filters for
+// the 32 KiB region containing both ranges.
 int kern_rewind_launch_gate(const Cpu *c) {
     if (!rewind_replaying()) return 0;
     RtThread *t = (RtThread *)c->thread;
     if (!t || !t->rw_rec) return 0;
-    return (c->pc >= 0x700537e9f0ull && c->pc < 0x700537ea64ull) ||
-           (c->pc >= 0x70053783c0ull && c->pc < 0x7005378494ull);
+    return (c->pc >= RW_TRAMPOLINE_PC && c->pc < RW_TRAMPOLINE_END) ||
+           (c->pc >= RW_WRAPPER_PC && c->pc < RW_WRAPPER_END);
 }
 
 void kern_rewind_launch_park(Cpu *c) {

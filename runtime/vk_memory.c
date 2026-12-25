@@ -13,6 +13,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(__AVX2__)
+#include <immintrin.h>
+#endif
 
 #include "cfg.h"
 #include "gfx.h"
@@ -46,7 +49,7 @@ typedef struct PoolRec {
     VPage *pt;                         // POOL_VIRT: size / 64 KiB entries
     uint64_t npages;
     volatile int32_t used;                // resolved at least once: the GPU may still read it at finalize
-    // TOTK_TRACE=perf dirty census (vk_mem_dirty_submit), replay thread under the submit lock only:
+    // Optional dirty census (vk_mem_dirty_submit), replay thread under the submit lock only:
     uint32_t bound_sub;                // last submit that bound it as a buffer (dirty_sub), 0 never
     uint32_t synced_gen;               // page generation its lazy-mirror count covers; DIRTY_UNSYNCED until scanned
     uint8_t bufbound;                  // ever bound as a vertex, index, uniform, storage or indirect buffer
@@ -83,6 +86,7 @@ typedef struct PoolRec {
     uint8_t *smap;                     // its mapping; offsets as in buf (from import_lo)
     uint32_t sgen;                     // gen_lock: every page write stamped up to this generation is in the shadow
     volatile uint8_t stouched;         // on the touched list: the GPU may use it in the submission being recorded
+    uint8_t scached;                   // CPU reads of the mapped shadow are cached
 } PoolRec;
 
 static void mirror_forget(PoolRec *r);   // pool_lock exclusive: off the mirrored list
@@ -526,7 +530,7 @@ static void vram_log(uint64_t frame);
 void vk_mem_census(uint64_t frame) {
     static uint64_t window_start;
     if ((rt_trace & RT_TRACE_PERF) && frame % 600 == 0) vram_log(frame);
-    if ((rt_trace & RT_TRACE_PERF) && !vk_mirror_on) dirty_frame(frame);
+    if (vk_dirty_census_on) dirty_frame(frame);
     // PokiNative: every 1800 frames after the first two (30 s at 60 fps), so a long run shows what changed along the way
     if ((rt_trace & RT_TRACE_PERF) ? frame % 60 == 0 : frame == 600 || (frame && frame % 1800 == 0))
         mirror_log(frame), shadow_log(frame);   // mirror_log also logs the write-watch line
@@ -844,7 +848,7 @@ void vk_mem_snap_stats(uint64_t *checks, uint64_t *calls, uint64_t *untracked) {
     *untracked = __atomic_exchange_n(&n_snap_untracked, 0, __ATOMIC_RELAXED);
 }
 
-// ---------------------------------------------------------------- dirty census (TOTK_TRACE=perf)
+// ---------------------------------------------------------------- dirty census (TOTK_TRACE=perf + TOTK_DIRTY_CENSUS=1)
 // What a device-local mirror of the buffer-bound pools would upload. The replay notes every
 // imported pool it binds as a vertex, index, uniform, storage or indirect buffer (vk_mem_bound_note). At the start of
 // each submit one write-watch query per run of such pools stamps the pages written since with a new generation, in the
@@ -916,7 +920,7 @@ static int query_stamp(uint64_t lo, uint64_t hi, uint32_t g) {
 // wrote once stayed lost until it wrote it again. So each range's shadow bytes are kept at the submit (base); at the
 // fence only the words the GPU changed go to guest memory, and the words the CPU changed meanwhile go to the shadow.
 // =0: the whole range is copied back as before.
-typedef struct { uint64_t lo, hi, seq; uint8_t *base; } SRange;
+typedef struct { uint64_t lo, hi, seq, serial; uint8_t *base; } SRange;
 static PlatMutex shadow_lock = PLAT_MUTEX_INIT;   // after pool_lock; before gen_lock
 // Base copies of the ranges the GPU writes, reused by size (powers of two from 4 KiB): about 2 MiB a frame.
 #define BASE_CLASSES 11                           // the last one 4 MiB; larger ones are allocated and freed each time
@@ -960,6 +964,9 @@ static int shadow_pool(VkCtx *c, PoolRec *r, uint64_t addr, uint64_t size) {
         return 0;
     }
     r->smap = info.pMappedData;
+    VkMemoryPropertyFlags props;
+    vmaGetAllocationMemoryProperties(c->vma, r->salloc, &props);
+    r->scached = (props & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0;
     plat_mutex_lock(&gen_lock);
     r->sgen = gen_now;   // the copy below holds every write stamped so far; later stamps are copied again
     plat_mutex_unlock(&gen_lock);
@@ -1014,31 +1021,76 @@ static void base_put(uint8_t *b, uint64_t n) {   // shadow_lock held; n: as in b
     base_kept += 4096ull << k;
 }
 
-// shadow_lock held: copies guest [a, b) into the shadow, leaving out GPU writes that were submitted and have
-// yet to be copied back (spend from index i on).
+// Use the same word boundaries at refresh and completion. A partial word at either edge
+// only participates through the bytes inside the range.
+static inline void merge_words(uint8_t *g, uint8_t *s, const uint8_t *base, uint64_t n, int refresh,
+                               uint64_t *kept, uint64_t *conflict) {
+    uint64_t k = 0;
+    for (; k + 4 <= n; k += 4) {
+        uint32_t gw, sw, bw;
+        memcpy(&gw, g + k, 4), memcpy(&sw, s + k, 4), memcpy(&bw, base + k, 4);
+        if (sw != bw) {
+            if (!refresh) {
+                *conflict += gw != bw;
+                if (gw != sw) memcpy(g + k, &sw, 4);
+            }
+        } else if (gw != bw) {
+            (*kept)++;
+            memcpy(s + k, &gw, 4);
+        }
+    }
+    for (; k < n; k++) {
+        if (s[k] != base[k]) {
+            if (!refresh && g[k] != s[k]) g[k] = s[k];
+        } else if (g[k] != base[k]) s[k] = g[k], (*kept)++;
+    }
+}
+
 // shadow_lock and gen_lock held, pool_lock shared (s_merge's lock): pulls the CPU's newer words of [a, b) into the
 // shadow bytes a still-pending GPU-write range covers. The word rule is the merge's, read backwards: a word goes to
 // the shadow only where the guest left the base AND the shadow still is the base - the shadow != base words are the
 // GPU's own writes, which stay the GPU's until the fence merge takes them.
 static void shadow_refresh(PoolRec *r, uint64_t a, uint64_t b, const SRange *w) {
-    uint8_t *s = r->smap + (a - r->import_lo);
-    const uint8_t *g = (const uint8_t *)(uintptr_t)a, *base = w->base + (a - w->lo);
-    for (uint64_t k = 0, n = b - a; k < n; k++) {
-        if (g[k] != base[k] && s[k] == base[k]) s[k] = g[k], s_refreshed++;
-    }
+    if (!w->base) return;
+    // Dirty pages may split a word of an unaligned binding. Leave split words to the fence.
+    a += (w->lo - a) & 3;
+    if (b < w->hi) b -= (b - w->lo) & 3;
+    if (a >= b) return;
+    merge_words((uint8_t *)(uintptr_t)a, r->smap + (a - r->import_lo), w->base + (a - w->lo),
+                b - a, 1, &s_refreshed, NULL);
 }
 
+// shadow_lock held: copy [a, b) except for pending GPU writes (spend from index i on).
 static void shadow_copy(PoolRec *r, uint64_t a, uint64_t b, int i) {
     for (; i < nspend_submitted; i++)
-        if (spend[i].lo < b && spend[i].hi > a) {
+        if (spend[i].lo < b && spend[i].hi > a && spend[i].serial == r->serial) {
             if (spend[i].lo > a) shadow_copy(r, a, spend[i].lo, i + 1);
             if (spend[i].hi < b) shadow_copy(r, spend[i].hi, b, i + 1);
             if (s_refresh > 0)   // the dirty run reaches into the pending range: refresh its shadow bytes
                 shadow_refresh(r, spend[i].lo > a ? spend[i].lo : a, spend[i].hi < b ? spend[i].hi : b, &spend[i]);
             return;
         }
-    memcpy(r->smap + (a - r->import_lo), (const void *)(uintptr_t)a, b - a);
-    s_copied += b - a;
+    // A write stamp can cover pages already mirrored by fence completion. Avoid
+    // rewriting those pages, but never scan uncached mappings for equality.
+    uint8_t *dst = r->smap + (a - r->import_lo);
+    const uint8_t *src = (const uint8_t *)(uintptr_t)a;
+    const size_t page = 1u << GEN_PAGE_SHIFT;
+    size_t n = b - a;
+    if (r->scached) {
+        while (n >= page) {
+            if (memcmp(dst, src, page)) {
+                memcpy(dst, src, page);
+                s_copied += page;
+            }
+            dst += page;
+            src += page;
+            n -= page;
+        }
+    }
+    if (n) {
+        memcpy(dst, src, n);
+        s_copied += n;
+    }
 }
 
 // shadow_lock and gen_lock held: stamps the pool's written pages and copies those newer than its shadow.
@@ -1112,7 +1164,7 @@ void vk_mem_shadow_sync(void) {
         if (!s_merge) continue;
         const pidx_ent *e = pidx_find(&pool_index, w->lo, w->hi - w->lo);
         PoolRec *r = e ? e->buf : NULL;
-        if (!r || !r->smap || w->lo < r->import_lo || w->hi > r->import_hi) continue;
+        if (!r || r->serial != w->serial || !r->smap || w->lo < r->import_lo || w->hi > r->import_hi) continue;
         if ((w->base = base_get(w->hi - w->lo))) memcpy(w->base, r->smap + (w->lo - r->import_lo), w->hi - w->lo);
     }
     nspend_submitted = nspend;
@@ -1155,9 +1207,15 @@ void vk_mem_gpu_pending(uint64_t addr, uint64_t size, uint64_t fence) {
     static int rbw_asked = -1;
     if (rbw_asked < 0) rbw_asked = cfg_is_set("TOTK_READBACK_WATCH") || cfg_is_set("TOTK_READBACK_GUARD");
     if (rbw_asked) rbw_arm_range(addr, size, fence);
+    // The guest can recycle the address before submission or before the completion callback.
+    // Keep retired entries in fence order, but never refresh or merge them into a new pool.
+    plat_mutex_lock_shared(&pool_lock);
+    const pidx_ent *e = pidx_find(&pool_index, addr, size);
+    uint64_t serial = e ? ((PoolRec *)e->buf)->serial : 0;
+    plat_mutex_unlock_shared(&pool_lock);
     plat_mutex_lock(&shadow_lock);
     if (nspend == cspend) grow((void **)&spend, &cspend, sizeof *spend);
-    spend[nspend++] = (SRange){.lo = addr, .hi = addr + size};
+    spend[nspend++] = (SRange){.lo = addr, .hi = addr + size, .serial = serial};
     shadow_writeback = 1;
     plat_mutex_unlock(&shadow_lock);
 }
@@ -1167,21 +1225,36 @@ void vk_mem_gpu_pending(uint64_t addr, uint64_t size, uint64_t fence) {
 // changed takes the GPU's.
 static void shadow_merge(uint8_t *g, uint8_t *s, const uint8_t *b, uint64_t n) {
     uint64_t kept = 0, conflict = 0, i = 0;
+#if defined(__AVX2__)
+    // Compare eight whole words at once. Masked stores leave unrelated words alone,
+    // including guest memory the game may be writing while the fence completes.
+    for (; i + 32 <= n; i += 32) {
+        __m256i base = _mm256_loadu_si256((const __m256i *)(b + i));
+        __m256i guest = _mm256_loadu_si256((const __m256i *)(g + i));
+        __m256i shadow = _mm256_loadu_si256((const __m256i *)(s + i));
+        __m256i cpu_same = _mm256_cmpeq_epi32(guest, base);
+        __m256i gpu_same = _mm256_cmpeq_epi32(shadow, base);
+        unsigned cpu = (unsigned)_mm256_movemask_ps(_mm256_castsi256_ps(cpu_same));
+        unsigned gpu = (unsigned)_mm256_movemask_ps(_mm256_castsi256_ps(gpu_same));
+        if ((cpu & gpu) == 255) continue;
+        conflict += __builtin_popcount(~(cpu | gpu) & 255u);
+        kept += __builtin_popcount(~cpu & gpu);
+        if (gpu != 255) {
+            __m256i equal = _mm256_cmpeq_epi32(guest, shadow);
+            __m256i write = _mm256_andnot_si256(_mm256_or_si256(equal, gpu_same), _mm256_set1_epi32(-1));
+            if (!_mm256_testz_si256(write, write)) _mm256_maskstore_epi32((int *)(g + i), write, shadow);
+        }
+        if (~cpu & gpu) _mm256_maskstore_epi32((int *)(s + i), _mm256_andnot_si256(cpu_same, gpu_same), guest);
+    }
+#else
     for (; i + 64 <= n; i += 64) {
         int gpu = memcmp(s + i, b + i, 64) != 0, cpu = memcmp(g + i, b + i, 64) != 0;
         if (!gpu && !cpu) continue;
         if (!cpu) { memcpy(g + i, s + i, 64); continue; }
-        for (uint64_t k = i; k < i + 64; k += 4) {
-            uint32_t gw, sw, bw;
-            memcpy(&gw, g + k, 4), memcpy(&sw, s + k, 4), memcpy(&bw, b + k, 4);
-            if (sw != bw) conflict += gw != bw, memcpy(g + k, &sw, 4);
-            else if (gw != bw) kept++, memcpy(s + k, &gw, 4);
-        }
+        merge_words(g + i, s + i, b + i, 64, 0, &kept, &conflict);
     }
-    for (; i < n; i++) {
-        if (s[i] != b[i]) g[i] = s[i];
-        else if (g[i] != b[i]) s[i] = g[i], kept++;
-    }
+#endif
+    merge_words(g + i, s + i, b + i, n - i, 0, &kept, &conflict);
     s_kept += kept, s_conflict += conflict;
 }
 
@@ -1195,7 +1268,7 @@ void vk_gpu_written(uint64_t addr, uint64_t size) {
         for (int i = 0; i < nspend_submitted; i++)
             if (spend[i].lo == addr && spend[i].hi == addr + size && (w < 0 || spend[i].seq < spend[w].seq)) w = i;
         uint8_t *base = w >= 0 ? spend[w].base : NULL;
-        if (r && r->smap && addr >= r->import_lo && addr + size <= r->import_hi) {
+        if (w >= 0 && r && r->serial == spend[w].serial && r->smap && addr >= r->import_lo && addr + size <= r->import_hi) {
             mem_thaw(addr, size);
             if (base) shadow_merge((uint8_t *)(uintptr_t)addr, r->smap + (addr - r->import_lo), base, size), s_merged++;
             else memcpy((void *)(uintptr_t)addr, r->smap + (addr - r->import_lo), size), s_nobase += s_merge > 0;
@@ -1234,7 +1307,7 @@ static void shadow_log(uint64_t frame) {
 }
 
 void vk_mem_dirty_submit(void) {
-    if (!(rt_trace & RT_TRACE_PERF) || vk_mirror_on) return;   // the mirror's own line replaces the census
+    if (!vk_dirty_census_on) return;
     uint64_t t0 = kern_now_ns();
     uint32_t prev = dirty_sub;   // the submit whose replay noted the bindings
     dirty_sub = prev + 1 ? prev + 1 : 1;
@@ -1382,6 +1455,7 @@ static void dirty_frame(uint64_t frame) {
 enum { MR_BUDGET, MR_UNTRACKED, MR_OVERLAP, MR_ALLOC, MR_N };
 
 int vk_mirror_on;
+int vk_dirty_census_on;
 static int mirror_verify;
 // PokiNative: pools that give up their mirror (TOTK_MIRROR_DEMOTE, default 1), queued by the late sync, done at the next
 // vk_mem_mirror_begin.
@@ -1444,6 +1518,10 @@ static void mirror_mode(int discrete) {
     // The mirror's hot bindings assume r->buf directly aliases guest memory. With shadow storage, those
     // bindings read a second copy that can be stale while newer GPU output is still in the mirror.
     vk_mirror_on = !shadow_on && mode > 0;
+    // Scanning every previously bound pool distorts frame timings. Real mirrors report their own uploads.
+    vk_dirty_census_on = !vk_mirror_on && (rt_trace & RT_TRACE_PERF) && rt_knob("DIRTY_CENSUS", "0");
+    if (rt_trace & RT_TRACE_PERF)
+        rt_log("mem: dirty census %s (TOTK_DIRTY_CENSUS)", vk_dirty_census_on ? "on" : "off");
     mirror_verify = !shadow_on && mode == 2;
     if (shadow_on) {
         rt_log("mem: mode shadow: CPU-visible pools use host-visible copies (VRAM mirrors off)");

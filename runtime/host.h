@@ -240,6 +240,7 @@ void plugin_init_done(const RtLoaded *m);                    // after a plugin m
 void plugin_inits_done(void);                                // after all module inits
 void lod_init(void);                                       // PokiNative lod.c: from rt_patches_init
 void cmd_trace_init(void);                                 // PokiNative cmd_trace.c: from rt_patches_init
+int cmd_camera_selftest(void);                             // nonzero on success
 int cmd_storm_guard_mode(void);                            // 0 off, 1 log, 2 skip (TOTK_LOD_STORM_GUARD)
 void cmd_cam_height_present(uint64_t frame);               // TOTK_CAM_HEIGHT: log candidate objects' float
                                                            // triples while a storm window is open (nvn_api_obj.c)
@@ -528,6 +529,11 @@ const Cpu *rewind_record_cpu(void *rec);       // the record's captured Cpu (the
 void kern_rewind_redo_hook(int (*fn)(void *t));   // rewind.c registers the record-redo for fault skips
 void kern_rewind_note_record(void *t, void *rec);  // the thread's rebirth record, for the fault redo
 void kern_rewind_main_entry_hook(uint64_t fn);     // the main's nnMain: the fault pump's entry for the main
+// bar378: include interior returns into either SDK launch function.
+#define RW_TRAMPOLINE_PC 0x700537e9f0ull
+#define RW_TRAMPOLINE_END 0x700537ea64ull
+#define RW_WRAPPER_PC 0x70053783c0ull
+#define RW_WRAPPER_END 0x7005378494ull
 int kern_rewind_launch_gate(const Cpu *c);         // bar378: the dispatch target is the thread-start launch machinery
 void kern_rewind_launch_park(Cpu *c);              // bar378: park at that boundary (the initial frame is one-shot)
 void kern_rewind_shape(void *t, int64_t *prio, int64_t *core, uint64_t *mask);   // P0: the boot-shape assert

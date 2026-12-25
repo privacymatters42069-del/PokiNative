@@ -1598,7 +1598,9 @@ typedef struct {
     uint8_t apages[ALIAS_PAGES], aseens[ALIAS_PAGES];
 } SnapHead;
 
-static SnapHead *snap_head;   // the snapshot buffer, kept for reuse across arms (plat_mem_alloc has no free)
+static SnapHead *snap_head;   // readable snapshot only
+static SnapHead *snap_spare;  // decommitted reservation, never exposed to readers
+static uint64_t snap_spare_cap;
 static uint64_t snap_cap;
 static int snap_foreign;      // the buffer is a foreign read-only view (the replay's mapped capture file)
 static int snap_hold_evidence;   // TOTK_REWIND_EVIDENCE: the capture bytes stay committed for the
@@ -1817,7 +1819,13 @@ int mem_rewind_snapshot(uint64_t *out_runs, uint64_t *out_bytes) {
     for (uint64_t i = 0; i < rw_scratch_n; i++)
         if (rw_scratch[i].addr >= mods_lo && rw_scratch[i].addr < mods_hi)
             plat_mem_protect(rw_scratch[i].addr, rw_scratch[i].size, PLAT_PROT_READ);
-    if (!snap_head || snap_foreign || need > snap_cap) {
+    if ((!snap_head || snap_foreign) && snap_spare && need <= snap_spare_cap &&
+        plat_mem_commit((uintptr_t)snap_spare, need)) {
+        snap_head = snap_spare;
+        snap_cap = snap_spare_cap;
+        snap_spare = NULL;
+        snap_foreign = 0;
+    } else if (!snap_head || snap_foreign || need > snap_cap) {
         SnapHead *p = plat_mem_alloc(need);   // a foreign buffer is the read-only capture file: never a snapshot
         if (!p) {                             // target, allocate fresh; the old buffer is kept when this fails (a
                                               // pending rewind may still restore from it, alloc has no free)
@@ -1833,8 +1841,7 @@ int mem_rewind_snapshot(uint64_t *out_runs, uint64_t *out_bytes) {
         snap_cap = need;
         snap_foreign = 0;
     } else {
-        // v27m.6: the reuse path - the buffer may be decommitted (mem_rewind_release after the last
-        // restore); bring it back before this arm's copy writes into it.
+        // A smaller capture may have recommitted only part of the reservation.
         plat_mem_commit((uintptr_t)snap_head, need);
     }
     uint8_t *mp = (uint8_t *)snap_head + sizeof(SnapHead);
@@ -2104,7 +2111,12 @@ void mem_rewind_release(void) {
                (double)snap_cap / (1024.0 * 1024.0));
         return;
     }
-    plat_mem_decommit((uintptr_t)snap_head, snap_cap);
+    if (plat_mem_decommit((uintptr_t)snap_head, snap_cap)) {
+        snap_spare = snap_head;
+        snap_spare_cap = snap_cap;
+        snap_head = NULL;
+        snap_cap = 0;
+    }
 }
 
 // Streams the live snapshot buffer to path (v27n capture): SnapHead + the module-perm tables + the runs + the
@@ -2253,6 +2265,14 @@ int mem_rewind_test(void) {
     memcpy((void *)(uintptr_t)a, pat, sizeof pat);   // page 0; page 1 stays zero
     uint64_t runs = 0, bytes = 0;
     if (!mem_rewind_snapshot(&runs, &bytes)) return 2;
+    // A disk-only capture releases its pages. A later arm can reuse the reservation.
+    void *first_capture = mem_rewind_buffer();
+    int held = snap_hold_evidence;
+    mem_rewind_capture_hold(0);
+    mem_rewind_release();
+    mem_rewind_capture_hold(held);
+    if (mem_rewind_buffer() || mem_rewind_restore(&runs, &bytes)) return 10;
+    if (!mem_rewind_snapshot(&runs, &bytes) || mem_rewind_buffer() != first_capture) return 11;
     memset((void *)(uintptr_t)a, 0xaa, 0x2000);
     if (mem_unmap_physical(a, 0x1000)) return 3;   // drops the first page and its alias bookkeeping
     if (mem_query_local(a + PAGE - 1, &local) || local.perm || local.size != PAGE) return 9;
