@@ -48,7 +48,12 @@ partial class MainForm : Form
     readonly CheckBox noExclusives = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Card,
                                            Text = "No version exclusives (the other edition's wild Pokémon spawn here too)" };
     readonly CheckBox noTradeEvo = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Card,
-                                           Text = "No trade evolutions (they evolve on a level, holding the item they needed if there was one)" };
+                                           Text = "No trade evolutions (they evolve on a level instead)" };
+    readonly Label noTradeEvoNote = Theme.Label(
+        "Items are held while leveling up by day. "
+        + "Politoed and Slowking need Leader's Crest instead of King's Rock, Huntail Prism Scale, "
+        + "Gorebyss Splash Plate. Onix, Scyther, Spritzee and Swirlix need no item.",
+        9.5f, muted: true);
     // run_ahead holds up to N GPU submissions in flight where the game waits for the display each frame; replay_async
     // records the next frame's command buffers on a second thread (the game's Advanced tab changes both, too).
     readonly CheckBox replayAsync = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Card,
@@ -772,6 +777,9 @@ partial class MainForm : Form
         SettingRow(grid, "", modelDetailNote);
         SettingRow(grid, "", noExclusives);
         SettingRow(grid, "", noTradeEvo);
+        noTradeEvoNote.MaximumSize = new Size(560, 0);
+        noTradeEvoNote.AutoSize = true;
+        SettingRow(grid, "", noTradeEvoNote);
         SettingRow(grid, "Stutter reduction", stutter);
         stutterNote.MaximumSize = new Size(560, 0);
         stutterNote.AutoSize = true;
