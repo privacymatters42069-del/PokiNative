@@ -35,7 +35,8 @@ the system compiler), so it needs the toolchain the launcher's "Clean setup file
 was done.
 
 Then start the game with `--mod somemod` (or `TOTK_MOD_PACK=somemod`). The plugin loads only with its mod pack;
-without `--mod` the game runs unchanged. The mod's `romfs/` folder, if it has one, becomes the pack's RomFS overlay
+without `--mod` the game runs unchanged. The launcher's Mods page has a **Mod pack** choice for the same thing
+(`mod_pack` in `pokinative.ini`). The mod's `romfs/` folder, if it has one, becomes the pack's RomFS overlay
 (`tools/mod_overlay.py`). `--step setup|lift|capture|hooks|relift` runs one step; `--force` captures again.
 
 The capture is cached by the SHA-256 of the plugin and of main. The loader checks the plugin file against the

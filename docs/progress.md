@@ -1,5 +1,13 @@
 # Progress
 
+## Choose a mod pack in the launcher, and warn about hidden mod files (2026-12-27)
+
+- `launcher/ModPacks.cs` (new, shared), `launcher/ModsPage.cs` and `launcher-linux/ModsPage.cs`: the Mods page lists the folders in `build/game/mods` and writes `mod_pack` to `pokinative.ini`, which the game already reads (issue #164: Play never passed `--mod`). The card is hidden when there is no pack.
+- `tools/mod_overlay.py` warns when `arc/data.trpfd` (the mod's, else the game's) lists files of the mod, which the game would then read from the archive instead. `tests/test_mod_overlay.py` covers it with made-up tables.
+- Verification: `tests/test_mod_overlay.py` and `tests/test_mod_plugin.py` pass, both launchers build without warnings, the Linux self-check and `tools/check_launcher.py` pass. In the Linux launcher on a virtual display, with two empty pack folders, picking one wrote `mod_pack` to `pokinative.ini`.
+- Limitations: not tried with a real mod or in the game, and the Windows launcher was only built, not run. Packs made by an outside converter do not go through `tools/mod_overlay.py`, so they get no warning.
+- Next: install a mod pack, pick it in the launcher and check that the log has its `mod pack` line.
+
 ## Ground item visibility and detail defaults (2026-12-24)
 
 - `runtime/cfg.c`, `runtime/sv_detail.c`, `runtime/ui/menu.cpp`, `runtime/ui_text.{c,h}`, both launcher settings screens and Linux `Services.cs` now offer live `item_view` in F1 and use 2x item visibility, 2x object detail and 3x tree detail for Recommended. Existing explicit selections still take priority. Updated both launcher guides, the memory hierarchy and LOD reference.
