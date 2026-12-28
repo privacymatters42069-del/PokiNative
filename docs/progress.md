@@ -1,11 +1,11 @@
 # Progress
 
-## Say which item each trade evolution needs (2026-12-26)
+## Name the core holder in long scheduler waits (#165) (2026-12-27)
 
-- `README.md`, `runtime/ui_text.c` (English and Russian), `launcher/MainForm.cs` and `launcher-linux/MainWindow.cs` now say that Politoed and Slowking take Leader's Crest, Huntail Prism Scale and Gorebyss Splash Plate, and that held items count on a level-up by day. The old texts said the Pokémon held the item they needed, so a player would try King's Rock (issue #125).
-- Text only: `runtime/data_patch.c` is unchanged. Item numbers 2345, 537 and 299 match Leader's Crest, Prism Scale and Splash Plate in PKHeX's item list.
-- Limitation: not tested in play. The substitute items were already noted as untested, and whether Slowpoke at level 37 or higher becomes Slowbro first is unknown. The version-exclusive starters and Charcadet armors from #125 are not addressed.
-- Next: evolve Poliwhirl and Slowpoke with Leader's Crest by day in Scarlet 4.0.0.
+- `runtime/kernel.c`: with `sched` in the trace, a thread that has waited 100 ms for a virtual core logs `sched: core stall:` with each holder of a core it may run on (handle, priority, whether it is the main thread, the function or module it is in, guest lr) and, once it runs, the whole wait. At most 100 lines a run. Scheduling is unchanged. This covers waits behind a thread of equal priority, which `TOTK_CORE_DIAG` does not list one by one.
+- `docs/memory-hierarchy.md` describes the lines. `tests/core_stall.c` (new) builds `kernel.c` on Linux: an equal-priority holder is named after a 300 ms wait, and nothing is logged for a 30 ms wait or without the sched trace. The test fails without the change. `tools/check_compile.py`: 140 files, 0 failed.
+- Limitations: not run in the game or on Windows. The test has no thread handle, so reading the holder's position was not exercised. This does not fix the stall, the shop abort or the write-watch slowdown.
+- Next: a run with `trace = perf,sched` on the affected PC, then read the `core stall` lines to see which thread holds the core and where.
 
 ## Ground item visibility and detail defaults (2026-12-24)
 
