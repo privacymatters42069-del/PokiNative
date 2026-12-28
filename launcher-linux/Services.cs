@@ -533,7 +533,7 @@ static class Install
         bool fsr2 = false, bool fsr2Window = false, string peopleDetail = "1", string pokemonDetail = "1",
         string peopleShown = "12", string ao = "0", string indirectLight = "0", bool keepHotMemory = false,
         string outputRes = "1920x1080", string runAhead = "1", bool replayAsync = false,
-        bool fsr3 = false, bool fsr3Window = false, bool fsr3FrameGen = false, bool staticColor = false,
+        bool fsr3 = false, bool fsr3Window = false, bool fsr3FrameGen = false, bool staticColor = false, bool intelNoHiz = false,
         string terrainDetail = "2", string cliffDetail = "2", string objectDetail = "2", string objectView = "1",
         string peopleView = "48", string pokemonView = "auto", string clodDetail = "1.5",
         string treeDetail = "3", string treeView = "1", string itemView = "2")
@@ -605,6 +605,7 @@ static class Install
         ini.SetDefault("compatibility", "submit_defer", safeSubmit ? "0" : "1", safeSubmit);
         ini.SetDefault("compatibility", "hot_cool", keepHotMemory ? "0" : "300", keepHotMemory);
         ini.SetDefault("compatibility", "vk_static_color", staticColor ? "1" : "0", staticColor);
+        ini.SetDefault("compatibility", "intel_no_hiz", intelNoHiz ? "1" : "0", intelNoHiz);
         ini.SetDefault("performance", "run_ahead", runAhead, runAhead != "1");
         ini.SetDefault("performance", "replay_async", replayAsync ? "1" : "0", replayAsync);
         return ini.SaveWithSettingsLog(Path.Combine(root, "launcher-linux.log"));

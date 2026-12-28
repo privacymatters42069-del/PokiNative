@@ -73,6 +73,7 @@ int main(void) {
     CHECK(strstr(output, "SHADOW_RES = 0 (default; matches default; default 0; restart required"));
     CHECK(strstr(output, "OUTPUT_RES = 1920x1080 (default; matches default"));
     CHECK(!cfg_bool("TOTK_VK_STATIC_COLOR"));
+    CHECK(!cfg_bool("TOTK_INTEL_NO_HIZ"));
     CHECK(!cfg_bool("TOTK_CAMERA_TRACE"));
     CHECK(!cfg_bool("TOTK_MORE_GAME_MEMORY"));
     used = 0; output[0] = 0;
@@ -105,12 +106,13 @@ int main(void) {
     CHECK(cfg_reset(&key, 1) == 1);
     CHECK(strstr(output, "settings: startup/current configuration"));
 
-    ini_text = strdup("; pokinative_config_version = 0\n[compatibility]\nvk_static_color = 1\nmore_game_memory = 1\n[diagnostics]\ncamera_trace = 1\n[display]\nvolume = 75\n");
+    ini_text = strdup("; pokinative_config_version = 0\n[compatibility]\nvk_static_color = 1\nmore_game_memory = 1\nintel_no_hiz = 1\n[diagnostics]\ncamera_trace = 1\n[display]\nvolume = 75\n");
     used = 0; output[0] = 0;
     CHECK(cfg_load("test.ini"));
     CHECK(cfg_bool("TOTK_VK_STATIC_COLOR"));
     CHECK(cfg_bool("TOTK_CAMERA_TRACE"));
     CHECK(cfg_bool("TOTK_MORE_GAME_MEMORY"));
+    CHECK(cfg_bool("TOTK_INTEL_NO_HIZ"));
     CHECK(!strstr(output, "unknown key"));
     log_setting("VK_STATIC_COLOR", "snapshot");
     CHECK(strstr(output, "VK_STATIC_COLOR = 1 (config/menu; differs from default; default 0; restart required"));
