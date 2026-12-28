@@ -601,6 +601,8 @@ void movie_tick(Cpu *c);                                   // at every present, 
 uint64_t res_heap_extra_bytes(void);                       // added to the application pool (mem_init), 2 MiB steps
 uint32_t res_shadow_budget_extra_bytes(void);              // opt-in 4096 shadow budget experiment; 0 normally
 int res_shadow_budget_active(void);
+uint32_t res_global_heap_extra_bytes(void);                // more_game_memory or the shadow budget; 0 normally
+void res_global_heap_init(void);                           // after res_shadow_init: the "global_heap" set
 int res_sv_host_active(void);                               // Violet host-owned render-target experiment; no pool growth
 void res_sv_host_size(unsigned out[2]);                     // selected Violet output size, or zero when inactive
 int res_sv_ui_fit(void);                                     // non-16:9 Violet output needs a centred 16:9 UI

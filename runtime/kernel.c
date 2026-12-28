@@ -1489,6 +1489,36 @@ static void core_kick(void) {
     }
 }
 
+// ---- TOTK_TRACE=sched: a core wait long enough to be a visible stall names the holder (#165). The 120-frame
+// percentages do not say who held the core, and TOTK_CORE_DIAG's line per wait leaves out waits behind a thread of
+// equal priority, which is never asked to give its core up.
+#define STALL_NS 100000000ull
+#define STALL_LINES 100
+static unsigned g_stall_lines;
+
+// Holding G, STALL_NS into t's wait. A holder is stopped only to read where it is, as dg_sample does.
+static void stall_report(const RtThread *t, uint64_t ns) {
+    for (int i = 0; i < NCORE && g_stall_lines < STALL_LINES; i++) {
+        RtThread *o = core_allowed(t, i) ? g_core_owner[i] : NULL;
+        if (!o) continue;
+        int depth = __atomic_load_n(&o->host_depth, __ATOMIC_RELAXED);
+        uint64_t rip = 0, rsp = 0;
+        if (o->hthr && plat_intr_stop(o->hthr, &rip, &rsp)) plat_intr_resume(o->hthr, 0);
+        else rip = 0;
+        char at[192] = "?", lr[128] = "-", mn[128] = "?";
+        uint64_t fn = rip ? rt_lifted_function((uintptr_t)rip) : 0;
+        uintptr_t base = 0;
+        if (fn) ldr_describe(fn, at, sizeof at);
+        else if (rip && plat_module_of((uintptr_t)rip, mn, sizeof mn, &base))
+            snprintf(at, sizeof at, "host %s+%#llx", mn, (unsigned long long)(rip - base));
+        if (o->cur) ldr_describe(o->cur->x[30], lr, sizeof lr);
+        g_stall_lines++;
+        rt_log("sched: core stall: thread %#x p%d has waited %llu ms for core %d, held by thread %#x p%d%s%s at %s, "
+               "guest lr %s", t->handle, prio_of(t), (unsigned long long)(ns / 1000000), i, o->handle, prio_of(o),
+               o->is_main ? " (main)" : "", depth > 0 ? " in a host call" : "", at, lr);
+    }
+}
+
 static void core_take(RtThread *t) {
     if (t->cur_core >= 0) return;
     if (!cores_enabled() || (core_lazy() && !t->need_core)) {
@@ -1525,18 +1555,29 @@ static void core_take(RtThread *t) {
         lock();
         if (t->cur_core >= 0) g_ap_spin_ok++;
     }
-    int sampled = 0;
+    int sampled = 0, stalled = 0;
+    uint64_t stall_from = rt_trace & RT_TRACE_SCHED ? kern_now_ns() : 0;
     while (t->cur_core < 0) {
         uint32_t ms = 0;   // 0: until signalled
         if (g_ap_int && ap_try(t) != AP_NONE) ms = 1;   // the owner keeps its core: again in a millisecond
         int sample = g_diag > 0 && !sampled && (t->dg_cls == DG_GAME || t->dg_cls == DG_HOST);
         if (sample && !ms) ms = 2;
+        if (stall_from && !stalled && !ms) ms = STALL_NS / 1000000;
         if (ms) plat_cond_wait_ms(&t->cv, &G, ms);
         else plat_cond_wait(&t->cv, &G);
         if (sample && t->cur_core < 0 && kern_now_ns() - t->dg_since >= 2000000) {
             sampled = 1;
             dg_sample(t);
         }
+        if (stall_from && !stalled && t->cur_core < 0 && kern_now_ns() - stall_from >= STALL_NS) {
+            stalled = 1;
+            stall_report(t, kern_now_ns() - stall_from);
+        }
+    }
+    if (stalled && g_stall_lines < STALL_LINES) {
+        g_stall_lines++;
+        rt_log("sched: core stall over: thread %#x waited %llu ms", t->handle,
+               (unsigned long long)((kern_now_ns() - stall_from) / 1000000));
     }
     if (g_diag > 0) dg_done(t);
     if (t->grant_at) {

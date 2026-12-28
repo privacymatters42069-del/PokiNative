@@ -20,10 +20,12 @@ import hashlib
 import json
 import os
 import shutil
+import struct
 import sys
 from pathlib import Path
 
 CHUNK = 8 << 20
+TABLE = 'arc/data.trpfd'
 
 
 def sha256_file(path):
@@ -52,6 +54,53 @@ def sha256_range(path, offset, size):
 def mod_romfs(mod):
     r = mod / 'romfs'
     return r if r.is_dir() else mod
+
+
+def fnv1a64(text):
+    """The hash data.trpfd names a file by (tools/trpfs.py)."""
+    h = 0xCBF29CE484222645
+    for b in text.encode('utf-8'):
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def archive_hashes(data):
+    """The file hashes data.trpfd lists: field 0 of its FlatBuffers root table (format: tools/trpfs.py)."""
+    root = struct.unpack_from('<I', data)[0]
+    vtable = root - struct.unpack_from('<i', data, root)[0]
+    slot = struct.unpack_from('<H', data, vtable + 4)[0]
+    if not slot:
+        return set()
+    vector = root + slot + struct.unpack_from('<I', data, root + slot)[0]
+    count = struct.unpack_from('<I', data, vector)[0]
+    return set(struct.unpack_from(f'<{count}Q', data, vector + 4))
+
+
+def warn_shadowed(files, known, image):
+    """Names the files the game would never open: a file data.trpfd lists is read from arc/data.trpfs, whatever the
+    overlay holds. The mod's own table counts when it brings one, else the game's."""
+    if TABLE in files:
+        data, whose = files[TABLE].read_bytes(), "the mod's"
+    elif TABLE in known:
+        with open(image, 'rb') as f:
+            f.seek(known[TABLE]['offset'])
+            data, whose = f.read(known[TABLE]['size']), "the game's"
+    else:
+        return
+    try:
+        listed = archive_hashes(data)
+    except struct.error:
+        print(f'{whose} {TABLE} could not be read: not checked whether it hides any of the mod\'s files')
+        return
+    hidden = [rel for rel in sorted(files) if rel != TABLE and fnv1a64(rel) in listed]
+    if not hidden:
+        return
+    print(f'WARNING: {len(hidden)} of the mod\'s files are listed in {whose} {TABLE}, so the game reads them from '
+          'arc/data.trpfs and never opens the mod\'s copy:')
+    for rel in hidden[:10]:
+        print(f'  hidden {rel}')
+    if len(hidden) > 10:
+        print(f'  and {len(hidden) - 10} more')
 
 
 def main():
@@ -114,6 +163,7 @@ def main():
     for rel in sorted(files):
         if rel in known:
             print(f'  replaces {rel}')
+    warn_shadowed(files, known, image)
 
 
 if __name__ == '__main__':
