@@ -130,6 +130,7 @@ PAGE_CMD_AUX_HOST = 0xf30     # cmd_trace: the executor's queue helper 2
 # only when TOTK_CMD_TRACE=1 also registers, which is exactly why the full-env boot smoke is mandatory).
 PAGE_SHADOW_RES = 76   # patch page byte offset of the shadow map side in pixels (runtime/resolution.c)
 PAGE_SHADOW_BUDGET_POOL = 80  # opt-in 4096-shadow budget experiment (runtime/resolution.c)
+PAGE_GLOBAL_HEAP = 84   # the constant in Violet's GlobalHeap size (runtime/resolution.c res_global_heap_init)
 
 
 def movz_w(rd, imm16, shift):
@@ -213,10 +214,10 @@ SITES = [
     # Only for the reversible budget experiment. The normal shadow path leaves this game instruction untouched.
     ('shadow_budget', 'TOTK_SHADOW_BUDGET_TEST', 0, 0x146e770, 0x52a21809,
      ['@page:x9', ldr_w(9, 9, PAGE_SHADOW_BUDGET_POOL)]),
-    # Violet's GlobalHeap adds a fixed 2920 MiB to the SDK memory-info field.
-    # Increase that constant by the same 180 MiB only in the matched-budget test.
-    ('shadow_global', 'TOTK_SHADOW_BUDGET_TEST', 0, 0x2b7db00, movz_w(10, 0xb680, 16),
-     [movz_w(10, 0xc1c0, 16)]),
+    # Violet's GlobalHeap adds a fixed 2920 MiB to the SDK memory-info field. The patch page holds that constant,
+    # raised by what the runtime added to the application pool (more_game_memory, or the shadow budget test).
+    ('global_heap', 'TOTK_MORE_GAME_MEMORY', 0, 0x2b7db00, movz_w(10, 0xb680, 16),
+     ['@page:x10', ldr_w(10, 10, PAGE_GLOBAL_HEAP)]),
     # interval_one (test): main+0x2b7a874 `add w1, w20, #1` (w20 read from [x10, #0x20]) is the argument of a virtual
     # call in the frame-mode function main+0x2b79f60; the third-party 3.0.1 60 fps patch sets w1 = 1 at this offset
     ('interval_one', 'TOTK_INTERVAL_ONE', 0, 0x2b7a874, 0x11000000 | 1 << 10 | 20 << 5 | 1, [movz_w(1, 1, 0)]),
@@ -229,7 +230,7 @@ SITES = [
     # stays intact in every other build.
     ('no_leakcheck', 'TOTK_NO_LEAKCHECK', 0, 0x27bd0ec, 0x36000160, [0xd503201f]),
 ]
-OPTIONAL = {'lod_bias', 'lod_freeze', 'lod_combine', 'cmd_trace', 'data_watch', 'step_ten', 'indoor_fix', 'dynres_full', 'interval_one', 'lua_mod', 'no_leakcheck', 'shadow', 'shadow_budget', 'shadow_global'}
+OPTIONAL = {'lod_bias', 'lod_freeze', 'lod_combine', 'cmd_trace', 'data_watch', 'step_ten', 'indoor_fix', 'dynres_full', 'interval_one', 'lua_mod', 'no_leakcheck', 'shadow', 'shadow_budget', 'global_heap'}
 OODLE_DECOMPRESS = 0xcc8750   # main offset of OodleLZ_Decompress in 4.0.0 (calls.py --string oodle, 2026-11-02)
 PAGE_OODLE_HOST = 0xfd0       # patch page offset of the host wrapper (runtime/data_watch.c)
 # The scene-combine LOD worker (gflib3 scene/combine_lod_entity.cpp; the assert string sits inside it). logs104

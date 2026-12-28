@@ -1,12 +1,11 @@
 # Progress
 
-## Choose a mod pack in the launcher, and warn about hidden mod files (2026-12-27)
+## Optional larger game memory for OnAllocationFailed (2026-12-28, issue #159)
 
-- `launcher/ModPacks.cs` (new, shared), `launcher/ModsPage.cs` and `launcher-linux/ModsPage.cs`: the Mods page lists the folders in `build/game/mods` and writes `mod_pack` to `pokinative.ini`, which the game already reads (issue #164: Play never passed `--mod`). The card is hidden when there is no pack.
-- `tools/mod_overlay.py` warns when `arc/data.trpfd` (the mod's, else the game's) lists files of the mod, which the game would then read from the archive instead. `tests/test_mod_overlay.py` covers it with made-up tables.
-- Verification: `tests/test_mod_overlay.py` and `tests/test_mod_plugin.py` pass, both launchers build without warnings, the Linux self-check and `tools/check_launcher.py` pass. In the Linux launcher on a virtual display, with two empty pack folders, picking one wrote `mod_pack` to `pokinative.ini`.
-- Limitations: not tried with a real mod or in the game, and the Windows launcher was only built, not run. Packs made by an outside converter do not go through `tools/mod_overlay.py`, so they get no warning.
-- Next: install a mod pack, pick it in the launcher and check that the log has its `mod pack` line.
+- `more_game_memory = 1` (`[compatibility]`, off by default) adds 1084 MiB to the application pool and to the GlobalHeap constant at `main+0x2b7db00`. Files: `runtime/{resolution,memory,boot,cfg,main}.c`, `runtime/host.h`, `tools/fps_patches.py`, `docs/memory-hierarchy.md`, both launcher guides.
+- Patch set `shadow_global` is now `global_heap` and reads the constant from patch page +84; the 4096-shadow budget test uses it with its own 180 MiB as before. The memory selftest asks for one page more than the configured pool instead of 4 GiB.
+- Checked without game files (Linux container): content and syntax checks, `test_extract`, `test_romfs`, the lifter test and the setup plan tests. A throwaway harness around `mem_init` gave 3285 MiB / constant 2920 MiB with the key unset and 4369 / 4004 MiB with it set (from the environment and from `pokinative.ini`), where a 3500 MiB map succeeds. Not run in the game; launchers unchanged.
+- Next: a player with the abort sets the key on a rebuilt game and reports the `game memory:` line, the GlobalHeap figures and whether people and Pokémon still appear.
 
 ## Ground item visibility and detail defaults (2026-12-24)
 

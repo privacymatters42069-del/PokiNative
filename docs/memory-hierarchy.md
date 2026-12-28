@@ -126,6 +126,12 @@ The game's config, `GlobalHeap` calculation, SDK allocator, and runtime ceiling 
 
 The opt-in 4096-shadow experiment recorded in `docs/progress.md` later raised the runtime report, the SDK's initial map, Violet's GlobalHeap and its compressible NVN pool by the same 180 MiB. The SDK map grew automatically from its memory query; no SDK binary patch was needed. GlobalHeap required its own game patch. Despite all four increases, the early `0x10801` request still had about 0.164 MiB of headroom in both modes. This startup result does not establish whether the larger budgets preserve world objects during play.
 
+## More game memory (`more_game_memory`)
+
+Issue #159: with mods, 4K output or large crowds the SDK can ask for more than the application pool still has (`MapPhysicalMemory` fails with `0x10801`) and Violet aborts in `OnAllocationFailed`. `more_game_memory = 1` under `[compatibility]` raises two numbers by the same 1084 MiB: the application pool (`runtime/memory.c`) and the fixed term of GlobalHeap at `main+0x2b7db00` (patch set `global_heap`, the value comes from the patch page). The NVN pools and the named Trinity heaps keep their sizes, unlike the retired tests below. It is off by default, does nothing when `TOTK_APP_POOL` is set, and does nothing where the generator did not find the GlobalHeap instruction.
+
+The pair of amounts is the one a player reported in issue #159 (Violet on Linux, 1080p, one session of almost two hours on their own modified build, GlobalHeap peak 3090 of 4095 MiB). This implementation has not been run with the game. Still to check: a loaded world on Violet and Scarlet, the reporter's 4K texture pack, whether people and Pokémon keep appearing, and savestates taken with the other setting.
+
 ## Retired +512 MiB stress test (2026-11-16)
 
 The removed `Test-Memory-Plus512.cmd` launched the preview launcher with `TOTK_MEMORY_PLUS512_TEST=1` for one process. It raised the runtime application ceiling 3285 -> 3797 MiB, the fixed term in GlobalHeap 2920 -> 3432 MiB, all ten verified Trinity named heap values by 512 MiB each, and four verified nested graphics values (18/350/268/50 -> 530/862/780/562 MiB). The SDK's initial physical map grew from its memory query; there was no separate SDK binary patch. The test was deliberately overcommitted if these heap requests drew from one parent: the ten named sizes alone grew from 2462 to 7582 MiB. It did not alter unrelated dynamic allocations, unverified config fields, host VRAM, or the 64 GiB virtual reservation.

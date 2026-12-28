@@ -831,7 +831,7 @@ void mem_init(void) {
         .kernel = {RT_KERNEL_BASE, RT_KERNEL_SIZE},
         .hostfn = {RT_HOSTFN_BASE, RT_HOSTFN_SIZE},
         .pool = pool && *pool ? strtoull(pool, NULL, 0) : DEFAULT_POOL + res_heap_extra_bytes() +
-                res_shadow_budget_extra_bytes(),
+                res_global_heap_extra_bytes(),
     };
     if (!L.pool) rt_fatal("memory: TOTK_APP_POOL is 0");
     if (res_shadow_budget_extra_bytes())

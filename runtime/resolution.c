@@ -242,6 +242,39 @@ uint32_t res_shadow_budget_extra_bytes(void) {
 
 int res_shadow_budget_active(void) { return rt_patch_enabled(rt_patch_set("shadow_budget")); }
 
+// Mods, 4K output and large crowds can use up the retail application pool, and Violet then aborts in
+// OnAllocationFailed (issue #159). more_game_memory raises the pool and the game's GlobalHeap by the same amount;
+// the SDK maps the larger pool by itself. 1084 MiB keeps the measured 3011 MiB GlobalHeap just below 4 GiB.
+#define VIOLET_GLOBAL_HEAP_FIXED 0xB6800000u   // 2920 MiB, main+0x2b7db00
+#define MORE_GAME_MEMORY_BYTES (1084u * 1024u * 1024u)
+
+// Added to the application pool (mem_init) and to the GlobalHeap constant. 0 where the generated code has no
+// GlobalHeap patch or TOTK_APP_POOL sets the pool, so that the two never differ.
+uint32_t res_global_heap_extra_bytes(void) {
+    const char *pool = cfg_get("TOTK_APP_POOL");
+    if (rt_patch_set("global_heap") < 0 || (pool && *pool)) return 0;
+    uint32_t shadow = res_shadow_budget_extra_bytes();
+    if (shadow) return shadow;
+    return cfg_bool("TOTK_MORE_GAME_MEMORY") ? MORE_GAME_MEMORY_BYTES : 0;
+}
+
+void res_global_heap_init(void) {
+    int set = rt_patch_set("global_heap");
+    uint32_t extra = res_global_heap_extra_bytes();
+    if (set >= 0) {
+        if (extra) {
+            uint32_t fixed = VIOLET_GLOBAL_HEAP_FIXED + extra;
+            memcpy((uint8_t *)rt_patch_page() + 84, &fixed, sizeof fixed);
+        }
+        rt_patch_switch(set, extra != 0);
+    }
+    if (extra)
+        rt_log("game memory: application pool and GlobalHeap +%u MiB", extra >> 20);
+    else if (cfg_bool("TOTK_MORE_GAME_MEMORY"))
+        rt_log("game memory: more_game_memory does nothing here, %s",
+               set < 0 ? "this game build has no GlobalHeap patch" : "TOTK_APP_POOL sets the pool");
+}
+
 // ---- the HeapDef table. BYML version 2..7, little endian ("YB"): a hash node is {u8 0xC1, u24 count} and count
 // entries {u24 key index, u8 type, u32 value}; an int (type 0xD1) is stored in the entry, so a size changes in place.
 typedef struct { uint8_t *p; size_t n; uint32_t keys; } Byml;
@@ -487,7 +520,7 @@ void res_shadow_init(void) {
     uint32_t extra = res_shadow_budget_extra_bytes();
     if (extra) {
         int budget = rt_patch_set("shadow_budget");
-        int global = rt_patch_set("shadow_global");
+        int global = rt_patch_set("global_heap");
         uint8_t *page = rt_patch_page();
         const char *pool = cfg_get("TOTK_APP_POOL");
         if (budget < 0 || global < 0 || !page || (pool && *pool))
@@ -495,7 +528,6 @@ void res_shadow_init(void) {
         uint32_t size = 0x10c00000u + extra;  // game's 268 MiB pool plus 180 MiB
         memcpy(page + 80, &size, sizeof size);
         rt_patch_switch(budget, 1);
-        rt_patch_switch(global, 1);
         rt_log("shadow budget test: application +180 MiB, GlobalHeap +180 MiB, game GPU pool 268 -> 448 MiB, shadow storage truthful");
     }
     // The map costs the game nothing: nvn_api_obj.c reports its storage as the 1024 map's, which is all the game
