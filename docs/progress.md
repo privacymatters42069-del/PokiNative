@@ -1,5 +1,11 @@
 # Progress
 
+## Register more game memory setting (2026-12-28)
+
+- `runtime/cfg.c` gives `MORE_GAME_MEMORY` the documented off-by-default, restart-required setting metadata. This prevents a missing-default fatal error when the setting is unset on Windows or Linux. `tests/cfg_settings_log.c` covers the unset value, enabling it in the compatibility section, and the environment override.
+- Verification: `python tools/check_launcher.py`, `python -m unittest tests.test_check_launcher_elapsed` and `python tools/check_content.py` passed. `python tools/check_compile.py` could not run because Clang is not available; the native settings test also could not be built because the installed Visual Studio toolchain lacks standard C headers. No game build or gameplay was tested.
+- Next: run the native settings test and compile checks with a complete C toolchain, then rebuild the game and verify startup with the option unset and enabled.
+
 ## Throw camera attachment (2026-12-25)
 
 - `runtime/cmd_trace.c` checks the attachment at composition time. The correction no longer needs a Play notification, a track name or a three-second timer. It still requires the known caller, camera and linked node, an exact copy of the cached world translation and an offset longer than 64 units. The copied position must also be within 16 units of the parent (about 2.3 in the 21:17 trace). Only that getter result changes. Performance tracing logs each correction.
