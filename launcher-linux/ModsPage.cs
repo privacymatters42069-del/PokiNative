@@ -183,7 +183,7 @@ sealed partial class MainWindow
             await ApplyMods();
         };
 
-        Page("Mods", "Your mods (experimental)",
+        List<Control> cards = [
             Card(Stack(Text("Installed mods", 18), Text("Enabled mods are used when the game reads a matching original file. Changes apply at the next game start.", 13, MutedText),
                 actions, statusControl)),
             Card(Stack(Text("Mod list", 18), modRows)),
@@ -191,7 +191,47 @@ sealed partial class MainWindow
                 Text("Optional for large texture packs. Excluded files stay in their original mod folders; these filters do not change game memory limits.", 13, MutedText),
                 Text("Maximum replacement file size", 12, MutedText), sizeFilter, bntxFilter)),
             Card(Stack(Text("Before you play", 18),
-                Text("Mods are experimental and may cause crashes or unexpected behavior. Only supported file replacements are used; added files and code mods (exefs) are not supported. If a mod causes trouble, disable it and report which one you used.", 13, MutedText))));
+                Text("Mods are experimental and may cause crashes or unexpected behavior. Only supported file replacements are used; added files and code mods (exefs) are not supported. If a mod causes trouble, disable it and report which one you used.", 13, MutedText)))];
+        if (ModPackCard(built) is { } packCard) cards.Insert(1, packCard);
+        Page("Mods", "Your mods (experimental)", cards.ToArray());
+    }
+
+    // Shown only when there is a pack to choose, or pokinative.ini names one.
+    Control? ModPackCard(bool built)
+    {
+        if (!built) return null;
+        string? selected;
+        (string Value, string Name)[] packs;
+        try
+        {
+            selected = new Ini(GameIniFile).Get("mod_pack");
+            packs = ModPacks.Choices(Path.GetDirectoryName(GameIniFile)!, selected);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ModMessage("Could not read the mod packs: " + e.Message, true);
+            return null;
+        }
+        if (packs.Length == 1) return null;
+        string current = ModPacks.Current(selected);
+        var choice = ChoiceBox(packs.Select(pack => pack.Name));
+        choice.SelectedIndex = Array.FindIndex(packs, pack => pack.Value == current);   // names may differ only in case
+        choice.IsEnabled = !busy && !modsBusy;
+        choice.SelectionChanged += (_, _) =>
+        {
+            if (choice.SelectedIndex < 0) return;
+            try
+            {
+                var ini = new Ini(GameIniFile);
+                ini.Set("compatibility", "mod_pack", packs[choice.SelectedIndex].Value);
+                ini.Save();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                ModMessage("Could not save the mod pack: " + e.Message, true);
+            }
+        };
+        return Card(Stack(Text("Mod pack", 18), Text(ModPacks.Note, 13, MutedText), choice));
     }
 
     Button ModAction(string title, Func<Task> action, bool built, bool primary = false)

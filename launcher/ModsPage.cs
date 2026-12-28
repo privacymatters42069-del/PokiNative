@@ -94,8 +94,10 @@ partial class MainForm
     readonly ComboBox modMaxSize = Combo();
     readonly CheckBox modBntxOnly = new ChoiceBox { AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Card,
                                                     Text = "Only .bntx texture replacements" };
+    readonly ComboBox modPack = Combo();
+    Control? modPackCard, modPackGap;
     List<ModEntry> mods = new();
-    bool modsBusy, loadingModFilters;
+    bool modsBusy, loadingModFilters, loadingModPack;
 
     Control ModsPage()
     {
@@ -130,10 +132,23 @@ partial class MainForm
         var filterTitle = Theme.Label("Large-pack filters", 11f, style: FontStyle.Bold);
         filterTitle.Dock = DockStyle.Top;
         filterTitle.Padding = new Padding(0, 0, 0, 8);
+        var packTitle = Theme.Label("Mod pack", 11f, style: FontStyle.Bold);
+        packTitle.Dock = DockStyle.Top;
+        packTitle.Padding = new Padding(0, 0, 0, 8);
+        var packGrid = Grid(2);
+        SettingRow(packGrid, "Load at start", modPack);
+        var packNote = Theme.Label(ModPacks.Note, 9.5f, muted: true);
+        packNote.MaximumSize = new Size(720, 0);
+        packNote.Dock = DockStyle.Top;
+        modPackCard = CardOf(packTitle, packGrid, packNote);
+        modPackGap = Spacer(14);
+        modPack.SelectedIndexChanged += (_, _) => { if (!loadingModPack) SaveModPack(); };
         page.Controls.Add(modList);
         page.Controls.Add(Spacer(14));
         page.Controls.Add(CardOf(filterTitle, filters, filterNote));
         page.Controls.Add(Spacer(14));
+        page.Controls.Add(modPackCard);
+        page.Controls.Add(modPackGap);
         page.Controls.Add(CardOf(how, actions, modNote));
         page.Controls.Add(Header("Mods (experimental)", "Your own mods for the game, each switched on or off. Changes apply at the next start of the game."));
         actions.BackColor = Theme.Card;
@@ -193,7 +208,40 @@ partial class MainForm
         try { mods = JsonSerializer.Deserialize<List<ModEntry>>(File.ReadAllText(ModsFile)) ?? new(); }
         catch { mods = new(); }
         FollowIni();
+        ShowModPacks();
         RenderMods();
+    }
+
+    // The card shows only when there is a pack to choose, or pokinative.ini names one.
+    void ShowModPacks()
+    {
+        bool show = false;
+        if (targetBox.Text != "")
+        {
+            string ini = Builder.Ini(targetBox.Text);
+            string? selected = new Ini(ini).Get("mod_pack");
+            var choices = ModPacks.Choices(Path.GetDirectoryName(ini)!, selected);
+            show = choices.Length > 1;
+            loadingModPack = true;
+            Fill(modPack, choices);
+            Select(modPack, ModPacks.Current(selected), ModPacks.None);
+            loadingModPack = false;
+        }
+        modPackCard!.Visible = modPackGap!.Visible = show;
+    }
+
+    void SaveModPack()
+    {
+        try
+        {
+            var ini = new Ini(Builder.Ini(targetBox.Text));
+            ini.Set("compatibility", "mod_pack", Value(modPack));
+            ini.Save();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ModMessage("Could not save the mod pack: " + e.Message, true);
+        }
     }
 
     // pokinative.ini is the game's actual switch. It can change outside this page,

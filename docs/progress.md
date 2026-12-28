@@ -1,11 +1,12 @@
 # Progress
 
-## Name the core holder in long scheduler waits (#165) (2026-12-27)
+## Choose a mod pack in the launcher, and warn about hidden mod files (2026-12-27)
 
-- `runtime/kernel.c`: with `sched` in the trace, a thread that has waited 100 ms for a virtual core logs `sched: core stall:` with each holder of a core it may run on (handle, priority, whether it is the main thread, the function or module it is in, guest lr) and, once it runs, the whole wait. At most 100 lines a run. Scheduling is unchanged. This covers waits behind a thread of equal priority, which `TOTK_CORE_DIAG` does not list one by one.
-- `docs/memory-hierarchy.md` describes the lines. `tests/core_stall.c` (new) builds `kernel.c` on Linux: an equal-priority holder is named after a 300 ms wait, and nothing is logged for a 30 ms wait or without the sched trace. The test fails without the change. `tools/check_compile.py`: 140 files, 0 failed.
-- Limitations: not run in the game or on Windows. The test has no thread handle, so reading the holder's position was not exercised. This does not fix the stall, the shop abort or the write-watch slowdown.
-- Next: a run with `trace = perf,sched` on the affected PC, then read the `core stall` lines to see which thread holds the core and where.
+- `launcher/ModPacks.cs` (new, shared), `launcher/ModsPage.cs` and `launcher-linux/ModsPage.cs`: the Mods page lists the folders in `build/game/mods` and writes `mod_pack` to `pokinative.ini`, which the game already reads (issue #164: Play never passed `--mod`). The card is hidden when there is no pack.
+- `tools/mod_overlay.py` warns when `arc/data.trpfd` (the mod's, else the game's) lists files of the mod, which the game would then read from the archive instead. `tests/test_mod_overlay.py` covers it with made-up tables.
+- Verification: `tests/test_mod_overlay.py` and `tests/test_mod_plugin.py` pass, both launchers build without warnings, the Linux self-check and `tools/check_launcher.py` pass. In the Linux launcher on a virtual display, with two empty pack folders, picking one wrote `mod_pack` to `pokinative.ini`.
+- Limitations: not tried with a real mod or in the game, and the Windows launcher was only built, not run. Packs made by an outside converter do not go through `tools/mod_overlay.py`, so they get no warning.
+- Next: install a mod pack, pick it in the launcher and check that the log has its `mod pack` line.
 
 ## Ground item visibility and detail defaults (2026-12-24)
 
