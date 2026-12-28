@@ -1,5 +1,12 @@
 # Progress
 
+## Optional larger game memory for OnAllocationFailed (2026-12-28, issue #159)
+
+- `more_game_memory = 1` (`[compatibility]`, off by default) adds 1084 MiB to the application pool and to the GlobalHeap constant at `main+0x2b7db00`. Files: `runtime/{resolution,memory,boot,cfg,main}.c`, `runtime/host.h`, `tools/fps_patches.py`, `docs/memory-hierarchy.md`, both launcher guides.
+- Patch set `shadow_global` is now `global_heap` and reads the constant from patch page +84; the 4096-shadow budget test uses it with its own 180 MiB as before. The memory selftest asks for one page more than the configured pool instead of 4 GiB.
+- Checked without game files (Linux container): content and syntax checks, `test_extract`, `test_romfs`, the lifter test and the setup plan tests. A throwaway harness around `mem_init` gave 3285 MiB / constant 2920 MiB with the key unset and 4369 / 4004 MiB with it set (from the environment and from `pokinative.ini`), where a 3500 MiB map succeeds. Not run in the game; launchers unchanged.
+- Next: a player with the abort sets the key on a rebuilt game and reports the `game memory:` line, the GlobalHeap figures and whether people and Pokémon still appear.
+
 ## Ground item visibility and detail defaults (2026-12-24)
 
 - `runtime/cfg.c`, `runtime/sv_detail.c`, `runtime/ui/menu.cpp`, `runtime/ui_text.{c,h}`, both launcher settings screens and Linux `Services.cs` now offer live `item_view` in F1 and use 2x item visibility, 2x object detail and 3x tree detail for Recommended. Existing explicit selections still take priority. Updated both launcher guides, the memory hierarchy and LOD reference.

@@ -46,7 +46,7 @@ static const char *const known[] = {
     "FLIGHT_THUMBS", "FOV", "FOV_PATCH", "FPS60", "FPS_DT_NS", "FPS_DT_SNAP", "FPS_LIMIT", "FREEZE_IDLE", "FREE_CORES", "FULLSCREEN", "GAME_BARRIER", "GPL", "HOT_BIND_MAX", "HOT_COOL", "HOT_EXACT", "HOT_KB", "HOT_LATE_SUBS", "HOT_SAFE", "HOT_REFRESH", "GPL_DRAW_BUILD", "GPU",
     "GPU_INDEX", "GPU_NAME", "HIGHFPS_FIX", "HOSTCALLS", "IND_BASE", "INDOOR_FIX", "INPUT", "INTERVAL_ONE", "INPUT_RECORD", "INPUT_SCRIPT", "LANG", "LIB_PREBUILD", "LUA_MOD", "LUA_MOD_FILE", "LUA_PRELUDE", "MOVE_ARRIVAL",
     "LIB_PREBUILD_KEEP", "LIB_PREBUILD_THREADS", "LOCALE", "LOD", "LOD_BIAS", "LOD_GUARD", "MEMORY", "MEM_LIMIT_TRACE", "MENU_LANG", "MENU_LOCK", "MIRROR_DEMOTE", "MIRROR_DEMOTE_MAX", "MIRROR_HOT", "MIRROR_LATE", "MIRROR_RACE", "MENU_TEST",
-    "MENU_TEST_DIR", "MENU_TEST_SET", "MINIMAL_LAYOUT", "MIRROR_GAP", "MOD_DRY", "MOD_FILES", "MOD_PACK", "MOD_VALUES", "MOTION", "MOUSE_CAPTURE", "MOUSE_SENS", "MOVIE_HOST", "MOVIE_PACE",
+    "MENU_TEST_DIR", "MENU_TEST_SET", "MINIMAL_LAYOUT", "MIRROR_GAP", "MOD_DRY", "MOD_FILES", "MOD_PACK", "MOD_VALUES", "MORE_GAME_MEMORY", "MOTION", "MOUSE_CAPTURE", "MOUSE_SENS", "MOVIE_HOST", "MOVIE_PACE",
     "ONE_PER_CORE", "OPERATION_MODE", "OUTPUT_RES", "SVHOST_TEST", "PAD_LAYOUT", "PAD_PROMPTS", "PATCH_BISECT", "PATCH_OUTPUT", "PATCH_SCENE", "PERF_OVERLAY", "PERF_SLOW_MS", "PHOTOS_DIR", "POPULATION", "PEOPLE_DETAIL", "POKEMON_DETAIL", "PEOPLE_SHOWN", "NO_EXCLUSIVES", "NO_TRADE_EVO", "PIPELINE_CACHE", "PIPE_MEMO", "PIPE_PREBUILD", "PIPE_SKIP", "PIPE_SYNC", "PIPE_WAIT", "POKE", "POKE_SCAN",
     "PASS_TIME", "COMPUTE_VRAM", "HOT_PASS", "XFB_MIRROR", "SKIP_MODE", "VB_VRAM", "PCIE_RANK", "VS_VRAM", "PRESENT_INTERVAL", "PREWARM_XLATE", "PROBE_MOVIE", "PROBE_MOVIE_SHOT", "PROFILE", "PROFILE_CHAINS", "PROFILE_DIR", "PROFILE_FRAMES",
     "KWAIT_SPIN_US", "KLOCK_SPIN",
@@ -95,7 +95,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"BIND_SKIP", "performance"}, {"SHADER_MEMO", "performance"}, {"PIPE_MEMO", "performance"}, {"TEX_MEMO", "performance"}, {"DESC_TEMPLATE", "performance"},
     {"PUSH_SKIP", "performance"}, {"SPLIT_DRAWS", "performance"}, {"SPLIT_US", "performance"}, {"VK_VALIDATION", "performance"},
     {"VK_DYN_VERTEX", "performance"}, {"VK_DYN_A2C", "performance"}, {"VK_SUBGROUP_PIN", "performance"},
-    {"SUBMIT_DEFER", "compatibility"}, {"HOT_COOL", "compatibility"}, {"VK_STATIC_COLOR", "compatibility"},
+    {"MORE_GAME_MEMORY", "compatibility"}, {"SUBMIT_DEFER", "compatibility"}, {"HOT_COOL", "compatibility"}, {"VK_STATIC_COLOR", "compatibility"},
     {"LOGGING", "diagnostics"}, {"HIDE_CONSOLE", "diagnostics"}, {"TRACE", "diagnostics"}, {"FLIGHT", "diagnostics"}, {"FLIGHT_SPIKE_MS", "diagnostics"},
     {"WB_FENCE_LIMIT", "diagnostics"}, {"WB_EXACT", "diagnostics"},
 };
@@ -163,6 +163,7 @@ static const CfgMeta metas[] = {
 #endif
     {"MOTION", "1", "0|1", LIVE}, {"RUMBLE_STRENGTH", "130", "0..300", LIVE}, {"RUMBLE_CURVE", "0.6", "0.2..1.5", LIVE},
     {"SAVE_SLOTS", "0", "0|1", RESTART},     // fs_host.c: up to 8 save slots, the Saves page (F1 menu)
+    {"MORE_GAME_MEMORY", "0", "0|1", RESTART},   // resolution.c: +1084 MiB for mods, 4K and large crowds
     {"RUMBLE_TRIGGERS", "0", "0|1", LIVE}, {"PAD_LAYOUT", "auto", "auto|nintendo|xbox|xbox_prompts", LIVE},
     {"PAD_PROMPTS", "nintendo", "nintendo|auto|xbox", RESTART},   // data_patch.c: chosen at boot
     {"STICK_DEADZONE", "8", "0..50", LIVE}, {"MOUSE_CAPTURE", "1", "0|1", RESTART}, {"MOUSE_SENS", "1", "0..10", LIVE},
