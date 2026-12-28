@@ -32,6 +32,16 @@ static class SelfCheck
                 !versionLines.Contains("; pokinative_config_version = 0") && versionLines.Contains("volume = 75"),
                 "INI saves refresh the schema version without duplicating the marker or changing settings");
 
+            string packGame = Path.Combine(root, "pack-game");
+            Check(ModPacks.Choices(packGame, null).Length == 1 && ModPacks.Choices(packGame, "0").Length == 1,
+                "no mod pack choice without installed packs");
+            Directory.CreateDirectory(Path.Combine(packGame, "mods", "compass"));
+            Directory.CreateDirectory(Path.Combine(packGame, "mods", "has space"));
+            Check(ModPacks.Choices(packGame, "compass").Select(pack => pack.Value).SequenceEqual(["off", "compass"]),
+                "mod pack choices are None and the folders the game accepts");
+            Check(ModPacks.Choices(packGame, "gone").Last() == ("gone", "gone (folder missing)"),
+                "a mod pack named in pokinative.ini stays visible when its folder is gone");
+
             PerformancePresetSettings balanced = PerformancePresets.Get("Balanced");
             PerformancePresetSettings performance = PerformancePresets.Get("Performance");
             PerformancePresetSettings quality = PerformancePresets.Get("Quality");
