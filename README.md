@@ -151,8 +151,18 @@ as well — 66 spawn entries across Paldea, Kitakami and the Blueberry Academy, 
 Pokémon and Tauros' two breeds. Your own edition's Pokémon are unaffected.
 
 - **No trade evolutions** (off by default): the 28 evolutions that can only happen through a trade work without one.
-16 of them on reaching a level, 12 by holding the item they needed and gaining a level. Both settings change values
+16 of them on reaching a level, 12 by holding an item and gaining a level during the day. Eight of those 12 use the
+item they needed; the other four use a different one (see the table below). Both settings change values
 in the data your own copy of the game already contains; PokiNative adds none.
+
+| Evolution | Hold this | Instead of |
+|---|---|---|
+| Poliwhirl → Politoed | Leader's Crest | King's Rock |
+| Slowpoke → Slowking | Leader's Crest | King's Rock |
+| Clamperl → Huntail | Prism Scale | Deep Sea Tooth |
+| Clamperl → Gorebyss | Splash Plate | Deep Sea Scale |
+
+Onix, Scyther, Spritzee and Swirlix need no item.
 
 ### 🕹️ Controls
 - **Mouse and keyboard or controller**; the mouse turns the camera.
@@ -299,7 +309,7 @@ You add a few words, and with *Attach log* the end of the game's log. **Open on 
 
 - Render scale changes the game's internal output resolution. The character creation preview and ID photo are currently reliable at 1920×1080; switch scales after creating your character. Wide, tall and portrait layouts remain experimental.
 - Online features (Union Circle, trading, Tera Raid matchmaking) are not available. **We are working on implemenation in the future**
-- The evolutions that would need a trade have an offline route instead (**No trade evolutions** in Settings); four of them take a level rather than their own item, because the game cannot name those items in an evolution condition.
+- The evolutions that would need a trade have an offline route instead (**No trade evolutions** in Settings); because the game cannot name some items in an evolution condition, four of them take a level instead of an item and four take a different item.
 - People and Pokémon detail distance and the number of town people are configurable. Tree and grass visibility still follows the game's own streaming and culling decisions.
 - PokiNative can run experimental RomFS replacement mods: mods that replace a file already in the game, such as textures (.bntx), if the game’s file format is supported. You can add them as a folder or .zip in the launcher’s Mods tab. Mods that add new files aren’t supported, and only a few mods have been tested, so they may cause crashes. [See launcher mod notes.](https://github.com/privacymatters42069-del/PokiNative/blob/testing/docs/launcher.md)
 - There’s also a separate, more advanced tool for some exefs plugin mods. It has limits—including one plugin per mod, and no replacement of the game’s main, sdk, or subsdk0 modules. It’s not the same as enabling a code mod in the launcher’s Mods tab. Details: [exefs plugin instructions.](https://github.com/privacymatters42069-del/PokiNative/blob/testing/docs/exefs-plugins.md)

@@ -216,7 +216,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_NO_EXCLUSIVES] = "Allow both versions' exclusives", [UI_MENU_NO_EXCLUSIVES_DESC] = "Allows wild Pokémon "
         "exclusive to either edition to appear. Takes effect after a restart.",
     [UI_MENU_NO_TRADE_EVO] = "Trade evolutions without trading", [UI_MENU_NO_TRADE_EVO_DESC] = "Lets trade-only evolutions "
-        "evolve by leveling up instead. Takes effect after a restart.",
+        "happen on level-up instead. Most that needed an item still need it held, leveling up by day. Politoed and "
+        "Slowking need Leader's Crest, Huntail Prism Scale, Gorebyss Splash Plate. Onix, Scyther, Spritzee and "
+        "Swirlix need no item. Takes effect after a restart.",
     [UI_MENU_ACQUIRE_AHEAD] = "Acquire display frames early", [UI_MENU_ACQUIRE_AHEAD_DESC] = "Reuses a display slot "
         "as soon as its own display time arrives. One part of the launcher's stutter-reduction options; restart required.",
     [UI_MENU_CORE_LAZY] = "Assign virtual cores on demand", [UI_MENU_CORE_LAZY_DESC] = "Keeps a thread off a virtual "
@@ -669,7 +671,10 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_NO_EXCLUSIVES] = "Эксклюзивы обеих версий", [UI_MENU_NO_EXCLUSIVES_DESC] = "Позволяет появляться диким "
         "покемонам, эксклюзивным для любой версии. Действует после перезапуска.",
     [UI_MENU_NO_TRADE_EVO] = "Эволюция без обмена", [UI_MENU_NO_TRADE_EVO_DESC] = "Покемоны, эволюционирующие только "
-        "при обмене, смогут эволюционировать при повышении уровня. Действует после перезапуска.",
+        "при обмене, смогут эволюционировать при повышении уровня. Большинству из тех, кому был нужен предмет, он нужен "
+        "и теперь: повышайте уровень днём, держа его. Politoed и Slowking — Leader's Crest, Huntail — Prism Scale, "
+        "Gorebyss — Splash Plate. Onix, Scyther, Spritzee и Swirlix обходятся без предмета. Действует после "
+        "перезапуска.",
     [UI_MENU_ACQUIRE_AHEAD] = "Заранее получать кадры экрана", [UI_MENU_ACQUIRE_AHEAD_DESC] = "Повторно использует "
         "слот вывода сразу по наступлении его времени. Один из параметров снижения подёргиваний в лаунчере; нужен перезапуск.",
     [UI_MENU_CORE_LAZY] = "Назначать виртуальные ядра по запросу", [UI_MENU_CORE_LAZY_DESC] = "Не назначает потоку "
