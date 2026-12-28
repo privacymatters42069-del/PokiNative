@@ -1,5 +1,12 @@
 # Progress
 
+## Say which item each trade evolution needs (2026-12-26)
+
+- `README.md`, `runtime/ui_text.c` (English and Russian), `launcher/MainForm.cs` and `launcher-linux/MainWindow.cs` now say that Politoed and Slowking take Leader's Crest, Huntail Prism Scale and Gorebyss Splash Plate, and that held items count on a level-up by day. The old texts said the Pokémon held the item they needed, so a player would try King's Rock (issue #125).
+- Text only: `runtime/data_patch.c` is unchanged. Item numbers 2345, 537 and 299 match Leader's Crest, Prism Scale and Splash Plate in PKHeX's item list.
+- Limitation: not tested in play. The substitute items were already noted as untested, and whether Slowpoke at level 37 or higher becomes Slowbro first is unknown. The version-exclusive starters and Charcadet armors from #125 are not addressed.
+- Next: evolve Poliwhirl and Slowpoke with Leader's Crest by day in Scarlet 4.0.0.
+
 ## Ground item visibility and detail defaults (2026-12-24)
 
 - `runtime/cfg.c`, `runtime/sv_detail.c`, `runtime/ui/menu.cpp`, `runtime/ui_text.{c,h}`, both launcher settings screens and Linux `Services.cs` now offer live `item_view` in F1 and use 2x item visibility, 2x object detail and 3x tree detail for Recommended. Existing explicit selections still take priority. Updated both launcher guides, the memory hierarchy and LOD reference.

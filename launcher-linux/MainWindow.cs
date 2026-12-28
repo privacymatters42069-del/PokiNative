@@ -1581,6 +1581,7 @@ sealed partial class MainWindow : Window
             staticColor,
             Text("Fixes the all black gemotery pass, where the player and terrain is all black for AMD GPU users. Experimental; may not work on every GPU.", 13, "#B9AECF"),
             noExclusives, noTradeEvo,
+            Text("Items are held while leveling up by day. Politoed and Slowking need Leader's Crest instead of King's Rock, Huntail Prism Scale, Gorebyss Splash Plate. Onix, Scyther, Spritzee and Swirlix need no item.", 13, "#B9AECF"),
             Text("Launcher colour", 14), colour,
             settingsActions)));
         _ = DetectGpus(gpu, ini.Get("gpu_name") ?? "");
