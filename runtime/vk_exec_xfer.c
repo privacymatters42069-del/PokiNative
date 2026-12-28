@@ -136,12 +136,13 @@ static int oq_open = -1;                 // replay: the slot whose query is acti
 static uint32_t *oq_seg;                 // replay: slots closed since the last report or reset
 static uint32_t oq_nseg, oq_capseg;
 static int oq_lost;                      // replay: the segment missed a draw (ring full)
+static int oq_pending_reset;             // replay: empty reset folded into the next segment
 static uint64_t oq_count;                // completion thread: samples since the last reset
 
 typedef struct OqSegment {
     struct OqSegment *next;   // in oq_free
     uint64_t addr;
-    int reset, lost;
+    int reset, lost, reset_before;
     uint32_t n, cap;
     uint32_t q[];
 } OqSegment;
@@ -208,7 +209,7 @@ void vk_exec_oq_pass_end(VkExec *ex) { oq_close(ex); }
 void vk_exec_xfer_shutdown(void) {
     if (oq_state > 0) vkDestroyQueryPool(vk_ctx()->device, oq_pool, NULL);
     oq_pool = VK_NULL_HANDLE, oq_state = 0, oq_next = 0, oq_counting = oq_reported = oq_keep = 0, oq_open = -1;
-    oq_nseg = 0, oq_lost = 0, oq_count = 0;
+    oq_nseg = 0, oq_lost = 0, oq_pending_reset = 0, oq_count = 0;
     memset((void *)oq_busy, 0, sizeof oq_busy);
 }
 
@@ -240,6 +241,7 @@ static void oq_cb(void *arg) {
     }
     if (s->reset) oq_count = 0;
     else {
+        if (s->reset_before) oq_count = 0;
         oq_count += sum;
         if (s->lost && !oq_count) oq_count = 1;
         if (s->addr) write_counter(s->addr, oq_count);
@@ -252,6 +254,14 @@ static void oq_cb(void *arg) {
 // Hands the segment to the completion thread with a report (addr; 0: no CPU-visible memory) or a reset.
 static void oq_segment(VkExec *ex, uint64_t addr, int reset) {
     oq_close(ex);
+    // Only the next report can observe a reset. With no slots to retire, carry it forward
+    // in replay order instead of queuing a callback for every proxy. Earlier reports may
+    // still be in flight, so only the completion thread may change oq_count.
+    if (reset && !oq_nseg) {
+        oq_pending_reset = 1;
+        oq_lost = 0;
+        return;
+    }
     plat_mutex_lock(&oq_free_lock);
     OqSegment *s = oq_free;
     if (s) oq_free = s->next;
@@ -264,8 +274,9 @@ static void oq_segment(VkExec *ex, uint64_t addr, int reset) {
         s->cap = cap;
     }
     s->addr = addr, s->reset = reset, s->lost = oq_lost, s->n = oq_nseg;
-    memcpy(s->q, oq_seg, sizeof *s->q * oq_nseg);
-    oq_nseg = 0, oq_lost = 0;
+    s->reset_before = oq_pending_reset;
+    if (oq_nseg) memcpy(s->q, oq_seg, sizeof *s->q * oq_nseg);
+    oq_nseg = 0, oq_lost = 0, oq_pending_reset = 0;
     vk_completion_add(ex->fence, oq_cb, s);
 }
 

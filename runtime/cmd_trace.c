@@ -546,8 +546,10 @@ static int anim_dump_n;
 static uint64_t cmd_rd64_guarded(uint64_t a) {
     uint64_t v = 0;
     RtMemoryInfo info;
-    if (!a || a >= RT_ADDRESS_LIMIT || mem_query(a, &info)) return 0;
-    if (a - info.base <= info.size - sizeof v && (info.perm & 1u))
+    // The throw hook reads thousands of pointers. Even an unaligned word spans
+    // at most two pages, so it never needs the full alias allocation's bounds.
+    if (!a || a > RT_ADDRESS_LIMIT - sizeof v || mem_query_local(a, &info)) return 0;
+    if (a >= info.base && info.size >= sizeof v && a - info.base <= info.size - sizeof v && (info.perm & 1u))
         memcpy(&v, (const void *)(uintptr_t)a, sizeof v);
     return v;
 }
@@ -806,44 +808,48 @@ static void host_cmd_camanim_play(Cpu *c) {
 // A throw can briefly supply a world pose while the attachment composer
 // still treats it as local. Applying the parent again moves the camera far
 // enough to unload the scene. Keep this independent of command tracing.
-enum { THROW_PLAY, THROW_PARENT };
-static RtDispatchHook throw_hooks[2];
-static uint64_t throw_until_ns;
+static RtDispatchHook throw_hook;
 
-static void throw_play(Cpu *c) {
-    // Bound the handoff to this track. A different Play cancels it immediately.
-    uint64_t until = 0;
-    if (c->x[2] && (camanim_named(c->x[1], "NoRideFall") || camanim_named(c->x[1], "NoRide Fall")))
-        until = plat_now_ns() + 3000000000ull;
-    __atomic_store_n(&throw_until_ns, until, __ATOMIC_RELAXED);
-    __attribute__((musttail)) return throw_hooks[THROW_PLAY].original(c);
+// The detach sample copies the cached world translation into the local
+// slot. Require a large offset that also lies near the parent's world
+// position. This survives a missed Play or a mid-animation restore.
+static int camera_world_offset(const float pos[3], const float cached[3], const float parent[3]) {
+    if (memcmp(pos, cached, 3 * sizeof(float)) ||
+        !(pos[0] * pos[0] + pos[1] * pos[1] + pos[2] * pos[2] > 64.f * 64.f)) return 0;
+    float dx = pos[0] - parent[0], dy = pos[1] - parent[1], dz = pos[2] - parent[2];
+    return dx * dx + dy * dy + dz * dz <= 16.f * 16.f;
+}
+
+int cmd_camera_selftest(void) {
+    const float world[3] = {2400, 80, -1200}, parent[3] = {2402, 80, -1201};
+    const float local[3] = {-2, 0, 1};
+    return camera_world_offset(world, world, parent) &&
+           !camera_world_offset(world, parent, parent) &&
+           !camera_world_offset(local, local, local) &&
+           !camera_world_offset(world, world, local);
 }
 
 static void throw_parent(Cpu *c) {
-    GuestFn original = throw_hooks[THROW_PARENT].original;
+    GuestFn original = throw_hook.original;
     if (c->x[30] != main_base + 0xb68d70)
         __attribute__((musttail)) return original(c);
-    uint64_t until = __atomic_load_n(&throw_until_ns, __ATOMIC_RELAXED);
-    if (!until)
-        __attribute__((musttail)) return original(c);
-    if (plat_now_ns() >= until) {
-        __atomic_compare_exchange_n(&throw_until_ns, &until, 0, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED);
-        __attribute__((musttail)) return original(c);
-    }
 
-    // The attachment composer keeps the child in x19 and its node in x22.
+    // Validate the camera before reading its cached and local positions.
+    // The composer holds the child in x19 and its attachment node in x22.
     uint64_t child = c->x[19], node = c->x[22];
-    original(c);
-    if (cmd_rd64_guarded(node) != main_base + 0x44e8f38 ||
+    if (!cmd_guest_ptr(child) || child > RT_ADDRESS_LIMIT - 0x3a0 ||
         cmd_rd64_guarded(child) != main_base + 0x44a2bf0 ||
-        cmd_rd64_guarded(child + 0x398) != node) return;
+        cmd_rd64_guarded(child + 0x398) != node ||
+        cmd_rd64_guarded(node) != main_base + 0x44e8f38)
+        __attribute__((musttail)) return original(c);
+    original(c);
 
-    // Only the detach sample copies the cached world translation verbatim
-    // into the local slot. Exclude ordinary short offsets, including zero.
-    float pos[3];
+    float pos[3], cached[3], parent[3];
     memcpy(pos, (const void *)(uintptr_t)(child + 0xe0), sizeof pos);
-    if (memcmp(pos, (const void *)(uintptr_t)(child + 0xb0), sizeof pos) ||
-        !(pos[0] * pos[0] + pos[1] * pos[1] + pos[2] * pos[2] > 64.f * 64.f)) return;
+    memcpy(cached, (const void *)(uintptr_t)(child + 0xb0), sizeof cached);
+    memcpy(parent, &c->v[3], sizeof parent);
+    if (!camera_world_offset(pos, cached, parent)) return;
+    if (rt_trace & RT_TRACE_PERF) rt_log("camera: corrected duplicate parent translation");
     // Return identity in v0-v3 for this composition only; preserve the hierarchy.
     static const float identity[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     memcpy(c->v, identity, sizeof identity);
@@ -851,9 +857,8 @@ static void throw_parent(Cpu *c) {
 
 void cmd_trace_init(void) {
     main_base = ldr_module(0)->base;
-    throw_hooks[THROW_PLAY] = (RtDispatchHook){main_base + 0x2141b9c, throw_play, NULL};
-    throw_hooks[THROW_PARENT] = (RtDispatchHook){main_base + 0x2a5d1c8, throw_parent, NULL};
-    rt_dispatch_set_hooks(throw_hooks, 2);
+    throw_hook = (RtDispatchHook){main_base + 0x2a5d1c8, throw_parent, NULL};
+    rt_dispatch_set_hooks(&throw_hook, 1);
     int set = rt_patch_set("cmd_trace");
     if (set < 0 || !rt_patch_page()) {
         rt_log("cmd: patch set cmd_trace %s - the instrumentation stays INERT (no CameraAnimation/Play page host: "

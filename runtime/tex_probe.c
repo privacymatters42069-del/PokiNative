@@ -703,6 +703,59 @@ static int test_race_refresh(void) {
     RSCHECK(!gbad, "the fence merge converges in both arms: the GPU's first half, the CPU's second half");
     g_rs_checks += 1;
 
+    // Both writers change different bytes of one word, once in a full cache line and once in its tail.
+    // A byte-wise merge would manufacture 0x22111133, a value neither writer supplied.
+    if (merge) {
+        uint32_t guest[17], gpu[17];
+        memset(gpu, 0x11, sizeof gpu);
+        gpu[0] = gpu[16] = 0x11111133;
+        vk_mem_gpu_pending(a + off, sizeof gpu, 0);
+        vk_mem_shadow_sync();
+        memcpy(st, gpu, sizeof gpu);
+        vmaFlushAllocation(c->vma, sa, 0, VK_WHOLE_SIZE);
+        copy_wait(sb, 0, sp.buffer, sp.offset, sizeof gpu);
+        memset(guest, 0x11, sizeof guest);
+        guest[0] = guest[16] = 0x22111111;
+        memcpy(m + off, guest, sizeof guest);
+        RSCHECK(vk_mem_resolve(a + off, sizeof gpu, &sp) && sp.buffer, "resolve conflicting words");
+        vk_mem_shadow_sync();
+        vk_gpu_written(a + off, sizeof gpu);
+        memcpy(guest, m + off, sizeof guest);
+        RSCHECK(guest[0] == gpu[0] && guest[16] == gpu[16],
+                "GPU wins whole words in both the body and tail: got %#x and %#x", guest[0], guest[16]);
+        g_rs_checks += 2;
+    }
+
+    // Recycle the guest address either side of submission, before the completion callback.
+    for (int submitted = 0; submitted <= 1; submitted++) {
+        vk_mem_gpu_pending(a + off, RS_N, 0);
+        if (submitted) vk_mem_shadow_sync();
+        vk_pool_fini(&pool);
+        memset(m + off, 0x66, RS_N);
+        RSCHECK(vk_pool_init(&pool), "create a replacement pool");
+        if (!submitted) vk_mem_shadow_sync();
+        memset(m + off, 0x88, RS_N);
+        vk_guest_written(a + off, RS_N);
+        RSCHECK(vk_mem_resolve(a + off, RS_N, &sp) && sp.buffer, "resolve the replacement");
+        vk_mem_shadow_sync();
+        RSCHECK(!rs_shadow_read(c, sb, sa, st, a + off, RS_N, seen) && !memcmp(seen, m + off, RS_N),
+                "a retired write blocked the replacement's upload");
+        // Both callbacks now name the same bytes. Only the second may publish the new GPU result.
+        vk_mem_gpu_pending(a + off, RS_N, 0);
+        vk_mem_shadow_sync();
+        memset(st, 0x55, RS_N);
+        vmaFlushAllocation(c->vma, sa, 0, VK_WHOLE_SIZE);
+        copy_wait(sb, 0, sp.buffer, sp.offset, RS_N);
+        memset(m + off, 0x99, RS_N);
+        vk_gpu_written(a + off, RS_N);
+        memset(snap, 0x99, RS_N);
+        RSCHECK(!memcmp(m + off, snap, RS_N), "retired completion overwrote the replacement (submitted=%d)", submitted);
+        vk_gpu_written(a + off, RS_N);
+        memset(snap, 0x55, RS_N);
+        RSCHECK(!memcmp(m + off, snap, RS_N), "replacement's own completion was lost (submitted=%d)", submitted);
+        g_rs_checks += 5;
+    }
+
     vmaDestroyBuffer(c->vma, sb, sa);   // the probe owns its staging allocation (vk_staging with an alloc hands it over)
     vk_pool_fini(&pool);
     return 0;

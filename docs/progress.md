@@ -1,11 +1,17 @@
 # Progress
 
-## Optional larger game memory for OnAllocationFailed (2026-12-28, issue #159)
+## Throw camera attachment (2026-12-25)
 
-- `more_game_memory = 1` (`[compatibility]`, off by default) adds 1084 MiB to the application pool and to the GlobalHeap constant at `main+0x2b7db00`. Files: `runtime/{resolution,memory,boot,cfg,main}.c`, `runtime/host.h`, `tools/fps_patches.py`, `docs/memory-hierarchy.md`, both launcher guides.
-- Patch set `shadow_global` is now `global_heap` and reads the constant from patch page +84; the 4096-shadow budget test uses it with its own 180 MiB as before. The memory selftest asks for one page more than the configured pool instead of 4 GiB.
-- Checked without game files (Linux container): content and syntax checks, `test_extract`, `test_romfs`, the lifter test and the setup plan tests. A throwaway harness around `mem_init` gave 3285 MiB / constant 2920 MiB with the key unset and 4369 / 4004 MiB with it set (from the environment and from `pokinative.ini`), where a 3500 MiB map succeeds. Not run in the game; launchers unchanged.
-- Next: a player with the abort sets the key on a rebuilt game and reports the `game memory:` line, the GlobalHeap figures and whether people and Pokémon still appear.
+- `runtime/cmd_trace.c` checks the attachment at composition time. The correction no longer needs a Play notification, a track name or a three-second timer. It still requires the known caller, camera and linked node, an exact copy of the cached world translation and an offset longer than 64 units. The copied position must also be within 16 units of the parent (about 2.3 in the 21:17 trace). Only that getter result changes. Performance tracing logs each correction.
+- With the correction disabled, a 40 FPS cap replay of the 21:17 save produced six matching samples and at least 1,681 texture releases. With the new check, three 120-present runs had zero, zero and six corrections and 11–20 releases each. The 21:39 and 16:05 controls had no corrections. These runs used simulated Vulkan, local restore helpers and a counter sampled every ten releases starting at frame 45. The old guard also caught the observed pose when armed. No particular optimization has been shown to cause the reported recurrence.
+- Linux build, selftest (including the new camera cases), a separate synthetic getter test without Play, NVN (823 checks), NVN texture (133 cases) and syntax checks passed. The ordinary 21:17 software Vulkan restore stalled. Next: check repeated throws and normal camera transitions on Deck. The check now runs outside throws too; monitor CPU cost, camera continuity and any unexpected corrections.
+
+## Mailbox default and Steam Deck performance (2026-12-24)
+
+- `runtime/cfg.c`, `runtime/lua/menu_mod.lua`, `launcher/MainForm.cs`, `launcher-linux/MainWindow.cs`, `launcher-linux/Services.cs` and `recomplauncher.json` use Mailbox by default, including the Steam Deck profile. Explicit FIFO and Immediate settings take priority. Startup shortcuts remain visible for six seconds.
+- Built both launchers and the Linux runtime. The settings probe confirmed all three modes. `tests/cfg_settings_log.c`, selftest, syntax, launcher and content checks passed. `runtime/cfg_probe.c` reported the same six file persistence and permission failures on Perf7 and the Mailbox build.
+- All five Deck logs ended normally. The latest session averaged 36–37 FPS over its final 169 seconds. Both recorded F5 captures predate the disk-only memory release fix.
+- Next: compare CPU and GPU timings along the same city route with fixed settings, and check private memory before and after F5 on the current build.
 
 ## Ground item visibility and detail defaults (2026-12-24)
 

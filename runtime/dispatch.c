@@ -247,17 +247,29 @@ static __attribute__((noinline)) void dispatch_preempt(Cpu *c) {
     __attribute__((musttail)) return rt_dispatch(c);
 }
 
-// Jump to the guest address in c->pc. Always a tail call, so chains of indirect jumps keep the host stack flat. A
-// pending preempt request costs two loads and a branch to check.
-void rt_dispatch(Cpu *c) {
-    if (__builtin_expect(c->thread && kern_preempt_pending(c->thread), 0))
-        __attribute__((musttail)) return dispatch_preempt(c);
-    if (__builtin_expect(kern_rewind_launch_gate(c), 0)) kern_rewind_launch_park(c);
+static inline __attribute__((always_inline)) void dispatch_target(Cpu *c) {
     uint64_t i = __builtin_rotateright64(c->pc - D.lo, 2);
     uint32_t off = i < D.slots ? D.slot[i] : 0;
     if (__builtin_expect(!off, 0)) __attribute__((musttail)) return dispatch_slow(c);
     GuestFn f = (GuestFn)(D.anchor + off);
     __attribute__((musttail)) return f(c);
+}
+
+static __attribute__((noinline)) void dispatch_launch(Cpu *c) {
+    if (kern_rewind_launch_gate(c)) kern_rewind_launch_park(c);
+    __attribute__((musttail)) return dispatch_target(c);
+}
+
+// Both SDK launch functions lie in this 32 KiB region. Keep ordinary jumps
+// stackless; kernel.c checks the exact ranges, including interior returns.
+_Static_assert((RW_WRAPPER_PC >> 15) == ((RW_TRAMPOLINE_END - 1) >> 15) &&
+               RW_WRAPPER_END <= RW_TRAMPOLINE_PC, "rewind launch ranges must share a dispatch region");
+void rt_dispatch(Cpu *c) {
+    if (__builtin_expect(c->thread && kern_preempt_pending(c->thread), 0))
+        __attribute__((musttail)) return dispatch_preempt(c);
+    if (__builtin_expect((c->pc >> 15) == (RW_WRAPPER_PC >> 15), 0))
+        __attribute__((musttail)) return dispatch_launch(c);
+    __attribute__((musttail)) return dispatch_target(c);
 }
 
 RtDispatchStats rt_dispatch_stats(void) {

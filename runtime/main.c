@@ -764,6 +764,7 @@ static int selftest(void) {
     CHECK(rt_dispatch_lookup(RT_RET_HOST), "the rt_call return sentinel is not registered");
     plat_aligned_free(c);
     CHECK(data_patch_script_step_selftest() == 0, "SCRIPT_STEP does not patch overlay constants across read boundaries");
+    CHECK(cmd_camera_selftest(), "camera attachment distinguishes a copied world position from a local offset");
     bench(mods, n);
 
     void *k1 = mem_kernel_alloc(0x200, 16), *k2 = mem_kernel_alloc(0x2000, 0x1000);
