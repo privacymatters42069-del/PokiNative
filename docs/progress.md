@@ -1,5 +1,12 @@
 # Progress
 
+## Intel blue layer workaround (2026-12-28, issue #175)
+
+- `intel_no_hiz = 1` (`[compatibility]`, off by default, restart required) makes the game add `nohiz` to Mesa's `INTEL_DEBUG` before it creates the Vulkan instance. Files: `runtime/{cfg,vk_device}.c`, `launcher-linux/{MainWindow,Services,SelfCheck}.cs`, `tests/cfg_settings_log.c`, `docs/launcher-linux.md`.
+- Linux launcher only: `INTEL_DEBUG` is read by Mesa's Intel drivers, so the Windows launcher has no row. No in-game F1 switch.
+- This hides the symptom. The cause in the renderer or the driver has not been found, and the setting has not been tried in the game. The report of `nohiz` removing the layer is from a Skylake GT2 laptop with Mesa 26.2.4.
+- Next: the reporter turns the setting on in a rebuilt game and says whether the layer is gone and what it costs in FPS.
+
 ## Register more game memory setting (2026-12-28)
 
 - `runtime/cfg.c` gives `MORE_GAME_MEMORY` the documented off-by-default, restart-required setting metadata. This prevents a missing-default fatal error when the setting is unset on Windows or Linux. `tests/cfg_settings_log.c` covers the unset value, enabling it in the compatibility section, and the environment override.

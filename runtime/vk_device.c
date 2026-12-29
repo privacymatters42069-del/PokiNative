@@ -59,8 +59,20 @@ static void mesa_cache_beside_exe(void) {
     plat_setenv("MESA_SHADER_CACHE_DIR", dir);
 }
 
+// TOTK_INTEL_NO_HIZ: on some Intel integrated GPUs a translucent blue layer covers terrain and characters outdoors, and
+// Mesa's INTEL_DEBUG=nohiz removes it (issue #175). Only Mesa's Intel drivers read it, and it must be set before they load.
+static void intel_no_hiz(void) {
+    if (!cfg_bool("TOTK_INTEL_NO_HIZ")) return;
+    char old[512], flags[sizeof old + 8];
+    int had = plat_getenv("INTEL_DEBUG", old, sizeof old) && *old;
+    snprintf(flags, sizeof flags, "%s%snohiz", had ? old : "", had ? "," : "");
+    plat_setenv("INTEL_DEBUG", flags);
+    rt_log("vk: INTEL_DEBUG=%s (TOTK_INTEL_NO_HIZ=1)", flags);
+}
+
 static int create_instance(void) {
     mesa_cache_beside_exe();
+    intel_no_hiz();
     const char *ext[24];
     uint32_t n_ext = (uint32_t)gfx_window_vk_extensions(ext, 7);
     const char *layers[] = {"VK_LAYER_KHRONOS_validation"};

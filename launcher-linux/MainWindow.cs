@@ -1434,6 +1434,7 @@ sealed partial class MainWindow : Window
         var safeSubmit = new CheckBox { Content = "Submit GPU work immediately (compatibility)", IsChecked = ini.Get("submit_defer") == "0" };
         var keepHotMemory = new CheckBox { Content = "Keep hot memory active (compatibility)", IsChecked = ini.Get("hot_cool") == "0" };
         var staticColor = new CheckBox { Content = "AMD black geometry workaround", IsChecked = ini.Get("vk_static_color") == "1" };
+        var intelNoHiz = new CheckBox { Content = "Intel blue layer workaround", IsChecked = ini.Get("intel_no_hiz") == "1" };
         bool fsr3Active = ini.Get("fsr3") == "1";
         var fsr2 = new CheckBox { Content = "AMD FSR 2 (temporal anti-aliasing)",
             IsChecked = ini.Get("fsr2") == "1" && !fsr3Active };
@@ -1483,6 +1484,7 @@ sealed partial class MainWindow : Window
             safeSubmit.IsChecked = false;
             keepHotMemory.IsChecked = false;
             staticColor.IsChecked = false;
+            intelNoHiz.IsChecked = false;
             fsr2.IsChecked = false;
             fsr2Window.IsChecked = false;
             fsr3.IsChecked = false;
@@ -1491,7 +1493,7 @@ sealed partial class MainWindow : Window
             size.IsEnabled = true;
         }
         foreach (var option in new[] { handheld, fullscreen, noExclusives, noTradeEvo, safeSubmit, keepHotMemory, staticColor,
-                     fsr2, fsr2Window, fsr3, fsr3Window })
+                     intelNoHiz, fsr2, fsr2Window, fsr3, fsr3Window })
             StyleOption(option);
         fsr2.IsCheckedChanged += (_, _) => fsr2Window.IsEnabled = fsr2.IsChecked == true;
         fsr2.IsCheckedChanged += (_, _) =>
@@ -1519,6 +1521,7 @@ sealed partial class MainWindow : Window
                     (string)runAhead.SelectedItem!, replayAsync.IsChecked == true,
                     fsr3.IsChecked == true, fsr3Window.IsChecked == true,
                     fsr3FrameGen: fsr3FrameGen.SelectedIndex == 1, staticColor: staticColor.IsChecked == true,
+                    intelNoHiz: intelNoHiz.IsChecked == true,
                     terrainDetail: detailLevels[terrainDetail.SelectedIndex], cliffDetail: detailLevels[cliffDetail.SelectedIndex],
                     clodDetail: clodLevels[clodDetail.SelectedIndex],
                     treeDetail: detailLevels[treeDetail.SelectedIndex], treeView: detailLevels[treeView.SelectedIndex],
@@ -1580,6 +1583,8 @@ sealed partial class MainWindow : Window
             Text("Keep hot memory active sets hot_cool = 0; turning it off restores 300. It may reduce performance over longer play.", 13, "#B9AECF"),
             staticColor,
             Text("Fixes the all black gemotery pass, where the player and terrain is all black for AMD GPU users. Experimental; may not work on every GPU.", 13, "#B9AECF"),
+            intelNoHiz,
+            Text("For a translucent blue layer over terrain and characters on Intel graphics. Turns off HiZ, which may lower FPS.", 13, "#B9AECF"),
             noExclusives, noTradeEvo,
             Text("Items are held while leveling up by day. Politoed and Slowking need Leader's Crest instead of King's Rock, Huntail Prism Scale, Gorebyss Splash Plate. Onix, Scyther, Spritzee and Swirlix need no item.", 13, "#B9AECF"),
             Text("Launcher colour", 14), colour,
